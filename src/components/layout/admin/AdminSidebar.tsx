@@ -2,113 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname, useParams, useRouter } from 'next/navigation';
-import { permissionService } from '@/services/permission.service';
-import {
-  LayoutDashboard,
-  Users,
-  GroupIcon,
-  ShieldCheck,
-  FileText,
-  CircleUserRound,
-  CheckSquare,
-  MenuIcon,
-  FolderTree,
-  Image as ImageIcon,
-  Mail,
-  Settings,
-  LogOut,
-  Handshake,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { localizePath } from '@/components/navigation/LocalizedLink';
-import { useEffect, useState } from 'react';
+import {
+  ADMIN_PERMISSION_ITEMS,
+  ADMIN_SIDEBAR_ITEMS,
+  ADMIN_VIEW_ACTION,
+} from '@/config/admin-navigation';
+import { permissionService } from '@/services/permission.service';
 
 interface AdminSidebarProps {
   sidebarOpen: boolean;
   onToggle: () => void;
 }
-const actionName = 'VIEW';
-
-const navItems = [
-  {
-    label: 'Tổng quan',
-    icon: LayoutDashboard,
-    path: '/admin/tong-quan',
-    apiLink: 'dashboard',
-  },
-  {
-    label: 'Quản lý Nhân sự',
-    icon: Users,
-    path: '/admin/nhan-su',
-    apiLink: 'user',
-  },
-  {
-    label: 'Quản lý Nhóm nhân sự',
-    icon: GroupIcon,
-    path: '/admin/nhom-nhan-su',
-    apiLink: 'role',
-  },
-  {
-    label: 'Quản lý Phân quyền',
-    icon: ShieldCheck,
-    path: '/admin/phan-quyen',
-    apiLink: 'permission',
-  },
-  {
-    label: 'Quản lý Bài viết',
-    icon: FileText,
-    path: '/admin/bai-viet',
-    apiLink: 'post',
-  },
-  {
-    label: 'Quản lý Kiểm duyệt',
-    icon: CheckSquare,
-    path: '/admin/kiem-duyet',
-    apiLink: 'post-review',
-  },
-  {
-    label: 'Quản lý Danh mục',
-    icon: FolderTree,
-    path: '/admin/danh-muc',
-    apiLink: 'category',
-  },
-  {
-    label: 'Quản lý Media',
-    icon: ImageIcon,
-    path: '/admin/media',
-    apiLink: 'media',
-  },
-  {
-    label: 'Quản lý Menu',
-    icon: MenuIcon,
-    path: '/admin/menu',
-    apiLink: 'menu',
-  },
-  {
-    label: 'Quản lý Đối tác',
-    icon: Handshake,
-    path: '/admin/doi-tac',
-    apiLink: 'partner',
-  },
-  {
-    label: 'Quản lý Biểu mẫu',
-    icon: Mail,
-    path: '/admin/bieu-mau',
-    apiLink: 'form',
-  },
-  {
-    label: 'Cài đặt',
-    icon: Settings,
-    path: '/admin/cai-dat',
-    apiLink: 'setting',
-  },
-  {
-    label: 'Hồ sơ',
-    icon: CircleUserRound,
-    path: '/admin/ho-so',
-    apiLink: 'profile',
-  },
-];
 
 export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProps) {
   const params = useParams();
@@ -116,23 +24,20 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
   const router = useRouter();
 
   const language = typeof params?.language === 'string' ? params.language : 'vi';
-  const EXCLUDED_PERMISSION_APIS = ['dashboard', 'profile', 'setting'];
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
   const [checkingPermissions, setCheckingPermissions] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     const checkPermissions = async () => {
       try {
-        const permissionItems = navItems.filter(
-          (item) => !EXCLUDED_PERMISSION_APIS.includes(item.apiLink)
-        );
-
         const results = await Promise.all(
-          permissionItems.map(async (item) => {
+          ADMIN_PERMISSION_ITEMS.map(async (item) => {
             try {
               const allowed = await permissionService.checkPermission({
                 apiLink: item.apiLink,
-                actionName: actionName,
+                actionName: ADMIN_VIEW_ACTION,
               });
 
               return [item.path, allowed] as const;
@@ -142,13 +47,21 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
           })
         );
 
-        setPermissions(Object.fromEntries(results));
+        if (!cancelled) {
+          setPermissions(Object.fromEntries(results));
+        }
       } finally {
-        setCheckingPermissions(false);
+        if (!cancelled) {
+          setCheckingPermissions(false);
+        }
       }
     };
 
     checkPermissions();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -163,7 +76,7 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
     <>
       {/* Mobile overlay */}
       {sidebarOpen && (
-        <div onClick={onToggle} className="fixed inset-0 bg-slate-900/50 z-20 lg:hidden" />
+        <div onClick={onToggle} className="fixed inset-0 z-20 bg-slate-900/50 lg:hidden" />
       )}
 
       <aside
@@ -219,91 +132,47 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
           </div>
 
           {sidebarOpen && (
-            <span className="font-bold text-white text-lg tracking-tight">CMS Admin</span>
+            <span className="text-lg font-bold tracking-tight text-white">CMS Admin</span>
           )}
         </div>
 
-        {/* Navigation */}
-        {/* <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
-          {navItems.map((item) => {
-            const href = localizePath(item.path, language);
-
-            const isActive = pathname === href || pathname.startsWith(`${href}/`);
-
-            return (
-              <Link
-                key={item.path}
-                href={href}
-                title={!sidebarOpen ? item.label : undefined}
-                className="
-                  flex
-                  items-center
-                  gap-3
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-sm
-                  font-medium
-                  transition-all
-                  hover:text-[var(--dark-text)]
-                "
-                style={{
-                  background: isActive ? 'var(--primary)' : undefined,
-                  color: isActive ? 'var(--primary-foreground)' : 'var(--dark-text-secondary)',
-                  boxShadow: isActive ? '0 4px 6px -1px rgb(30 58 138 / 0.2)' : undefined,
-                }}
-              >
-                <item.icon size={20} className="shrink-0" />
-
-                {sidebarOpen && <span className="truncate">{item.label}</span>}
-              </Link>
-            );
-          })}
-        </nav> */}
-
         <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
           {!checkingPermissions &&
-            navItems
-              .filter(
-                (item) =>
-                  EXCLUDED_PERMISSION_APIS.includes(item.apiLink) || permissions[item.path] === true
-              )
-              .map((item) => {
-                const href = localizePath(item.path, language);
+            ADMIN_SIDEBAR_ITEMS.filter(
+              (item) => !item.requiresPermission || permissions[item.path] === true
+            ).map((item) => {
+              const href = localizePath(item.path, language);
+              const isActive = pathname === href || pathname.startsWith(`${href}/`);
 
-                const isActive = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={item.path}
+                  href={href}
+                  title={!sidebarOpen ? item.label : undefined}
+                  className="
+                    flex
+                    items-center
+                    gap-3
+                    rounded-xl
+                    px-4
+                    py-3
+                    text-sm
+                    font-medium
+                    transition-all
+                    hover:text-[var(--dark-text)]
+                  "
+                  style={{
+                    background: isActive ? 'var(--primary)' : undefined,
+                    color: isActive ? 'var(--primary-foreground)' : 'var(--dark-text-secondary)',
+                    boxShadow: isActive ? '0 4px 6px -1px rgb(30 58 138 / 0.2)' : undefined,
+                  }}
+                >
+                  <item.icon size={20} className="shrink-0" />
 
-                return (
-                  <Link
-                    key={item.path}
-                    href={href}
-                    title={!sidebarOpen ? item.label : undefined}
-                    className="
-                      flex
-                      items-center
-                      gap-3
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-sm
-                      font-medium
-                      transition-all
-                      hover:text-[var(--dark-text)]
-                    "
-                    style={{
-                      background: isActive ? 'var(--primary)' : undefined,
-
-                      color: isActive ? 'var(--primary-foreground)' : 'var(--dark-text-secondary)',
-
-                      boxShadow: isActive ? '0 4px 6px -1px rgb(30 58 138 / 0.2)' : undefined,
-                    }}
-                  >
-                    <item.icon size={20} className="shrink-0" />
-
-                    {sidebarOpen && <span className="truncate">{item.label}</span>}
-                  </Link>
-                );
-              })}
+                  {sidebarOpen && <span className="truncate">{item.label}</span>}
+                </Link>
+              );
+            })}
         </nav>
 
         {/* Logout */}
