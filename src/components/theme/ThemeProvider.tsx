@@ -20,6 +20,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     if (savedTheme === 'dark' || savedTheme === 'light') {
       setTheme(savedTheme);
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+    } else if (document.documentElement.classList.contains('dark')) {
+      setTheme('dark');
     }
 
     setMounted(true);
