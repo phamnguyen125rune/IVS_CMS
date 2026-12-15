@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { permissionService } from '@/services/permission.service';
 import { clearUserSessionToken, setUserSessionToken } from '@/utils/session-auth';
 
 type ModalStep = 'forgot-email' | 'forgot-otp' | 'reset-password' | 'reset-success' | null;
@@ -43,8 +44,8 @@ export default function AuthPage() {
   const callbackUrl = searchParams.get('callbackUrl');
   const lockedReason = searchParams.get('reason') === 'locked';
 
-  const [loginId, setLoginId] = useState('cms@gmail.com');
-  const [loginPassword, setLoginPassword] = useState('123456');
+  const [loginId, setLoginId] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [forgotEmail, setForgotEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -129,6 +130,7 @@ export default function AuthPage() {
         method: 'POST',
         body: JSON.stringify({ loginId, password: loginPassword }),
       });
+      permissionService.clearPermissionCache();
       setUserSessionToken(data.accessToken);
       const isAdmin = isAdminRoleName(data.user?.role?.name);
       const profilePath = `/${language}/admin/ho-so`;
@@ -289,10 +291,6 @@ export default function AuthPage() {
               </button>
             </div>
             <PrimaryButton loading={isLoading}>Đăng nhập</PrimaryButton>
-            <p className="text-center text-xs text-slate-400">
-              Tài khoản demo: <span className="font-semibold text-slate-600">cms@gmail.com</span> /{' '}
-              <span className="font-semibold text-slate-600">123456</span>
-            </p>
             <p className="text-center text-sm text-slate-500">
               Khách hàng?{' '}
               <Link

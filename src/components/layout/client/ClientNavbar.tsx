@@ -82,6 +82,7 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [langOpen, setLangOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -625,7 +626,15 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
             borderColor: 'var(--border)',
           }}
         >
-          <div
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchQuery.trim();
+              if (!q) return;
+              setSearchOpen(false);
+              setSearchQuery('');
+              router.push(`/${language}/bai-viet?q=${encodeURIComponent(q)}`);
+            }}
             className="
               mx-auto
               flex
@@ -643,6 +652,8 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
 
             <input
               autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm bài viết, dự án..."
               className="
                 flex-1
@@ -678,7 +689,7 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
             >
               <X size={16} />
             </button>
-          </div>
+          </form>
         </div>
       )}
 
