@@ -13,6 +13,7 @@ import {
   Mail,
   Settings,
   Handshake,
+  LayoutTemplate,
   History,
 } from 'lucide-react';
 
@@ -87,6 +88,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     requiresPermission: true,
   },
   {
+    label: 'Quản lý Banner',
+    icon: LayoutTemplate,
+    path: '/admin/banner',
+    apiLink: 'banner',
+    requiresPermission: true,
+  },
+  {
     label: 'Quản lý Menu',
     icon: MenuIcon,
     path: '/admin/menu',
@@ -120,7 +128,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     path: '/admin/nhat-ky',
     apiLink: 'setting',
     requiresPermission: false,
-    showInSidebar: false,
   },
   {
     label: 'Hồ sơ',
