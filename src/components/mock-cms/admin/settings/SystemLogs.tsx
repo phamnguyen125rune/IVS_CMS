@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useToast } from '@/components/ui';
 import { auditLogService } from '@/services/audit-log.service';
 import type {
   AuditLog,
@@ -26,6 +27,7 @@ import type {
 } from '@/types/audit-log.type';
 
 export default function SystemLogs() {
+  const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<AuditLogSearchResponse | null>(null);
@@ -269,9 +271,10 @@ export default function SystemLogs() {
         anonymousOnly: anonymousOnly ? true : undefined,
       };
       await auditLogService.exportAuditLogs(params, 5000);
+      toast.success('Đã xuất file nhật ký CSV.');
     } catch (error) {
       console.error('Lỗi khi xuất CSV:', error);
-      alert('Không thể xuất file CSV. Vui lòng thử lại.');
+      toast.error('Không thể xuất file CSV. Vui lòng thử lại.');
     } finally {
       setExporting(false);
     }

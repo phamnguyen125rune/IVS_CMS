@@ -15,13 +15,10 @@ import {
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
+import { useToast } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 
-import type {
-  FormDetail,
-  FormDetailPaginationResponse,
-  SingleFormDetailResponse,
-} from '@/types/contact.type';
+import type { FormDetail } from '@/types/contact.type';
 
 /* =========================================================
    STATUS CONFIG
@@ -87,6 +84,8 @@ function formatDate(value?: string) {
 ========================================================= */
 
 export default function Contacts() {
+  const toast = useToast();
+
   /* =======================================================
      LIST STATE
   ======================================================== */
@@ -284,12 +283,13 @@ export default function Contacts() {
 
       setReplyContact(null);
       setReplyMessage('');
+      toast.success('Đã gửi phản hồi thành công.');
 
       await fetchContacts();
     } catch (err: unknown) {
       console.error('Lỗi khi phản hồi form:', err);
 
-      alert(err instanceof Error ? err.message : 'Gửi phản hồi thất bại.');
+      toast.error(err instanceof Error ? err.message : 'Gửi phản hồi thất bại.');
     } finally {
       setActionLoading(false);
     }
@@ -316,6 +316,7 @@ export default function Contacts() {
       await FormDetailService.deleteFormDetail(id);
 
       setDeleteContact(null);
+      toast.success('Đã xóa biểu mẫu.');
 
       /*
        * Reload dữ liệu sau khi xóa.
@@ -324,7 +325,7 @@ export default function Contacts() {
     } catch (err: unknown) {
       console.error('Lỗi khi xóa form:', err);
 
-      alert(err instanceof Error ? err.message : 'Xóa biểu mẫu thất bại.');
+      toast.error(err instanceof Error ? err.message : 'Xóa biểu mẫu thất bại.');
     } finally {
       setActionLoading(false);
     }
