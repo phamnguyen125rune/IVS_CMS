@@ -8,6 +8,7 @@ import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
 import { getPostDisplayTags } from '@/utils/post-display-tags';
 import { postDate, postListPath, postSectionPath } from '@/utils/post-seo';
 import { formatPostDate } from '@/utils/post-view';
+import { sanitizeHtmlContent } from '@/utils/sanitize';
 
 interface PostDetailViewProps {
   post: ResPostDTO;
@@ -82,7 +83,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
             )}
             <div
               className="text-slate-700 text-base leading-relaxed space-y-5 content-html"
-              dangerouslySetInnerHTML={{ __html: post.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(post.content) }}
             />
           </div>
 

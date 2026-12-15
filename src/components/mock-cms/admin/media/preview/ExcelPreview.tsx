@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 
 import { Media } from '@/types/media.type';
 import '@/components/layout/admin/media_styles/ExcelPreview.css';
+import { sanitizeHtmlContent } from '@/utils/sanitize';
 
 interface ExcelSheet {
   name: string;
@@ -107,7 +108,7 @@ export default function ExcelPreview({ file, onDownload }: ExcelPreviewProps) {
         <div
           className="excel-table"
           dangerouslySetInnerHTML={{
-            __html: sheets[activeSheet]?.html || '',
+            __html: sanitizeHtmlContent(sheets[activeSheet]?.html),
           }}
         />
       </div>

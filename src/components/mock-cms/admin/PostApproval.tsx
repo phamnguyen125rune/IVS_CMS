@@ -20,6 +20,7 @@ import {
 
 import { postService } from '@/services/post.service';
 import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
+import { sanitizeHtmlContent } from '@/utils/sanitize';
 
 type ModalType = 'preview' | 'reject' | null;
 type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -1030,7 +1031,7 @@ export default function PostApproval() {
                             leading-relaxed
                           "
                           dangerouslySetInnerHTML={{
-                            __html: modal.post.content,
+                            __html: sanitizeHtmlContent(modal.post.content),
                           }}
                         />
                       ) : (
