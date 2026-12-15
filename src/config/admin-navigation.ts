@@ -70,7 +70,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Quản lý Kiểm duyệt',
     icon: CheckSquare,
     path: '/admin/kiem-duyet',
-    apiLink: 'post-review',
+    apiLink: 'post',
     requiresPermission: true,
   },
   {
@@ -105,14 +105,14 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Quản lý Đối tác',
     icon: Handshake,
     path: '/admin/doi-tac',
-    apiLink: 'partner',
+    apiLink: 'collaborator',
     requiresPermission: true,
   },
   {
     label: 'Quản lý Biểu mẫu',
     icon: Mail,
     path: '/admin/bieu-mau',
-    apiLink: 'form',
+    apiLink: 'contact',
     requiresPermission: true,
   },
   {
@@ -126,8 +126,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Nhật ký hệ thống',
     icon: History,
     path: '/admin/nhat-ky',
-    apiLink: 'setting',
-    requiresPermission: false,
+    apiLink: 'logs',
+    requiresPermission: true,
   },
   {
     label: 'Hồ sơ',

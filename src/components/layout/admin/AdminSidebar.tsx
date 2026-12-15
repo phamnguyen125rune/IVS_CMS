@@ -65,6 +65,7 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
   }, []);
 
   const handleLogout = async () => {
+    permissionService.clearPermissionCache();
     await fetch('/api/auth/logout', {
       method: 'POST',
     }).catch(() => null);
