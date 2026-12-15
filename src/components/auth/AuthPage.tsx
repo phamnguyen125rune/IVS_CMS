@@ -44,8 +44,8 @@ export default function AuthPage() {
   const callbackUrl = searchParams.get('callbackUrl');
   const lockedReason = searchParams.get('reason') === 'locked';
 
-  const [loginId, setLoginId] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
+  const [loginId, setLoginId] = useState('cms@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('123456');
   const [forgotEmail, setForgotEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -291,6 +291,10 @@ export default function AuthPage() {
               </button>
             </div>
             <PrimaryButton loading={isLoading}>Đăng nhập</PrimaryButton>
+            <p className="text-center text-xs text-slate-400">
+              Tài khoản demo: <span className="font-semibold text-slate-600">cms@gmail.com</span> /{' '}
+              <span className="font-semibold text-slate-600">123456</span>
+            </p>
             <p className="text-center text-sm text-slate-500">
               Khách hàng?{' '}
               <Link
