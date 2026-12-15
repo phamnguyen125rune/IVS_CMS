@@ -7,11 +7,13 @@ import { Phone, Mail, MapPin } from 'lucide-react';
 import { FaFacebook, FaYoutube, FaLinkedin } from 'react-icons/fa';
 import { SiZalo } from 'react-icons/si';
 
+import { localizePath } from '@/components/navigation/LocalizedLink';
 import { settingService } from '@/services/setting.service';
 import type { GeneralInfo } from '@/types/setting.type';
 
 interface ClientFooterProps {
   language: string;
+  initialGeneralInfo?: GeneralInfo | null;
 }
 
 const defaultGeneralInfo: GeneralInfo = {
@@ -33,14 +35,11 @@ const defaultGeneralInfo: GeneralInfo = {
   footerLinks: '',
 };
 
-export default function ClientFooter({ language }: ClientFooterProps) {
-  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(defaultGeneralInfo);
-
-  const getLocalizedPath = (path: string) => {
-    const cleanPath = path.startsWith('/') ? path : `/${path}`;
-
-    return `/${language}${cleanPath === '/' ? '' : cleanPath}`;
-  };
+export default function ClientFooter({ language, initialGeneralInfo }: ClientFooterProps) {
+  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(() => ({
+    ...defaultGeneralInfo,
+    ...(initialGeneralInfo ?? {}),
+  }));
 
   /*
    * =========================================================
@@ -48,6 +47,10 @@ export default function ClientFooter({ language }: ClientFooterProps) {
    * =========================================================
    */
   useEffect(() => {
+    if (initialGeneralInfo !== undefined) {
+      return;
+    }
+
     const fetchGeneralInfo = async () => {
       try {
         const response = await settingService.getGeneralInfo();
@@ -64,7 +67,7 @@ export default function ClientFooter({ language }: ClientFooterProps) {
     };
 
     fetchGeneralInfo();
-  }, []);
+  }, [initialGeneralInfo]);
 
   /*
    * =========================================================
@@ -285,7 +288,7 @@ export default function ClientFooter({ language }: ClientFooterProps) {
               {navigationLinks.map(([label, path]) => (
                 <li key={path}>
                   <Link
-                    href={getLocalizedPath(path)}
+                    href={localizePath(path, language)}
                     className="
                       text-sm
                       transition-colors

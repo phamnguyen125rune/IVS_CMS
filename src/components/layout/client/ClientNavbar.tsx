@@ -43,9 +43,29 @@ const languages = [
 
 interface ClientNavbarProps {
   language: string;
+  initialGeneralInfo?: GeneralInfo | null;
 }
 
-export default function ClientNavbar({ language }: ClientNavbarProps) {
+const defaultGeneralInfo: GeneralInfo = {
+  logo: 'default-logo.png',
+  companyName: 'CMS Technology',
+  websiteName: 'CMS Portal',
+  websiteDescription: '',
+  email: '',
+  facebookLink: '',
+  twitterLink: '',
+  instagramLink: '',
+  linkedinLink: '',
+  youtubeLink: '',
+  zaloLink: '',
+  companyPhoneNumber: '',
+  address: '',
+  workingHours: '',
+  mapEmbedUrl: '',
+  footerLinks: '',
+};
+
+export default function ClientNavbar({ language, initialGeneralInfo }: ClientNavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -55,36 +75,29 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
   const [langOpen, setLangOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>({
-    logo: 'default-logo.png',
-    companyName: 'CMS Technology',
-    websiteName: 'CMS Portal',
-    websiteDescription: '',
-    email: '',
-    facebookLink: '',
-    twitterLink: '',
-    instagramLink: '',
-    linkedinLink: '',
-    youtubeLink: '',
-    zaloLink: '',
-    companyPhoneNumber: '',
-    address: '',
-    workingHours: '',
-    mapEmbedUrl: '',
-    footerLinks: '',
-  });
+  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(() => ({
+    ...defaultGeneralInfo,
+    ...(initialGeneralInfo ?? {}),
+  }));
 
   const dropdownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const activeLang = languages.find((lang) => lang.code === language) || languages[0];
 
   useEffect(() => {
+    if (initialGeneralInfo !== undefined) {
+      return;
+    }
+
     const fetchGeneralInfo = async () => {
       try {
         const response = await settingService.getGeneralInfo();
 
         if (response?.data) {
-          setGeneralInfo(response.data);
+          setGeneralInfo({
+            ...defaultGeneralInfo,
+            ...response.data,
+          });
         }
       } catch (error) {
         console.error('Fetch general info error:', error);
@@ -92,7 +105,7 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
     };
 
     fetchGeneralInfo();
-  }, []);
+  }, [initialGeneralInfo]);
 
   useEffect(() => {
     const fetchMenus = async () => {
