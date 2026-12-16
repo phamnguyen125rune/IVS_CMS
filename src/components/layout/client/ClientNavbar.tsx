@@ -33,6 +33,72 @@ interface MenuItem {
   updatedBy?: number;
 }
 
+const DEFAULT_CLIENT_MENUS: MenuItem[] = [
+  {
+    menuId: -1,
+    parentId: null,
+    title: 'Trang chủ',
+    url: '/',
+    displayOrder: 1,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -2,
+    parentId: null,
+    title: 'Giới thiệu',
+    url: '/gioi-thieu',
+    displayOrder: 2,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -3,
+    parentId: null,
+    title: 'Bài viết',
+    url: '/bai-viet',
+    displayOrder: 3,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -4,
+    parentId: null,
+    title: 'Dự án',
+    url: '/du-an',
+    displayOrder: 4,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -5,
+    parentId: null,
+    title: 'Khách hàng',
+    url: '/khach-hang',
+    displayOrder: 5,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -6,
+    parentId: null,
+    title: 'Tuyển dụng',
+    url: '/tuyen-dung',
+    displayOrder: 6,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -7,
+    parentId: null,
+    title: 'Liên hệ',
+    url: '/lien-he',
+    displayOrder: 7,
+    level: 1,
+    visible: true,
+  },
+];
+
 const languages = [
   {
     code: 'vi',
@@ -136,13 +202,14 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
         }
 
         const data: MenuItem[] = await response.json();
+        const visibleMenus = data
+          .filter((menu) => menu.visible)
+          .sort((a, b) => a.displayOrder - b.displayOrder);
 
-        setMenus(
-          data.filter((menu) => menu.visible).sort((a, b) => a.displayOrder - b.displayOrder)
-        );
+        setMenus(visibleMenus.length > 0 ? visibleMenus : DEFAULT_CLIENT_MENUS);
       } catch (error) {
         console.error('Fetch menu error:', error);
-        setMenus([]);
+        setMenus(DEFAULT_CLIENT_MENUS);
       } finally {
         setLoading(false);
       }

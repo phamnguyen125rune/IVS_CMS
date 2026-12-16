@@ -1,9 +1,10 @@
 'use client';
 
 import { CheckCircle, Loader2, Save } from 'lucide-react';
-import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback } from 'react';
 
-import { type SettingsTabKey } from './constants/settings.constants';
+import { SETTINGS_TABS, type SettingsTabKey } from './constants/settings.constants';
 
 import GeneralSettings from './GeneralSettings';
 import AppearanceSettings from './AppearanceSettings';
@@ -12,8 +13,23 @@ import SystemLogs from './SystemLogs';
 
 import { useGeneralInfo } from './hooks/useGeneralInfo';
 
+const VALID_TABS = new Set<string>(SETTINGS_TABS.map((t) => t.key));
+
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<SettingsTabKey>('general');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const tabParam = searchParams.get('tab');
+  const activeTab: SettingsTabKey =
+    tabParam && VALID_TABS.has(tabParam) ? (tabParam as SettingsTabKey) : 'general';
+
+  const handleTabChange = useCallback(
+    (tab: SettingsTabKey) => {
+      router.replace(`${pathname}?tab=${tab}`);
+    },
+    [router, pathname]
+  );
 
   const { info, loading, saving, saved, handleChange, handleSave } = useGeneralInfo();
 
@@ -136,7 +152,7 @@ export default function Settings() {
         "
       >
         {/* Sidebar */}
-        <SettingsTabs activeTab={activeTab} onChange={setActiveTab} />
+        <SettingsTabs activeTab={activeTab} onChange={handleTabChange} />
 
         {/* Content */}
         <main
