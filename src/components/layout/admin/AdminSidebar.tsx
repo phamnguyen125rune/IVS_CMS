@@ -284,7 +284,7 @@ function SidebarNavContent({ sidebarOpen, onToggle, language }: SidebarNavConten
   };
 
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5">
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       {!checkingPermissions && visibleTree.map((node) => renderNode(node, 0))}
     </nav>
   );
