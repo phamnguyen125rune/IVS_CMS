@@ -30,6 +30,7 @@ export default function SystemLogs() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<AuditLogSearchResponse | null>(null);
 
   // Hidden native date input refs to trigger calendar popup
@@ -50,20 +51,42 @@ export default function SystemLogs() {
     return `${h}:${m}`;
   };
 
+  const isValidCalendarYmd = (year: number, month: number, day: number): boolean => {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    const d = new Date(year, month - 1, day);
+    return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+  };
+
   // Convert "dd/mm/yyyy" to "YYYY-MM-DD" for backend API
   const dmyToYmd = (dmy: string): string | undefined => {
-    if (!dmy) return undefined;
-    const parts = dmy.trim().split('/');
-    if (parts.length === 3) {
-      const [d, m, y] = parts;
-      if (d && m && y && y.length === 4) {
-        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const trimmed = dmy.trim();
+    if (!trimmed) return undefined;
+    const dmyMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+    if (dmyMatch) {
+      const day = Number(dmyMatch[1]);
+      const month = Number(dmyMatch[2]);
+      const year = Number(dmyMatch[3]);
+      if (isValidCalendarYmd(year, month, day)) {
+        return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+      }
+      return undefined;
+    }
+    const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (ymdMatch) {
+      const year = Number(ymdMatch[1]);
+      const month = Number(ymdMatch[2]);
+      const day = Number(ymdMatch[3]);
+      if (isValidCalendarYmd(year, month, day)) {
+        return trimmed;
       }
     }
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dmy.trim())) {
-      return dmy.trim();
-    }
     return undefined;
+  };
+
+  const isValidTime24h = (timeStr: string): boolean => {
+    const trimmed = timeStr.trim();
+    if (!trimmed) return true;
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed);
   };
 
   // Convert "YYYY-MM-DD" to "dd/mm/yyyy"
@@ -79,6 +102,7 @@ export default function SystemLogs() {
 
   // Filter states
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [preset, setPreset] = useState('7d');
   const [fromDate, setFromDate] = useState<string>(() => {
     const d = new Date();
@@ -156,6 +180,20 @@ export default function SystemLogs() {
     setPage(1);
   };
 
+  const isFromDateInvalid = preset === 'custom' && fromDate.trim() !== '' && !dmyToYmd(fromDate);
+  const isToDateInvalid = preset === 'custom' && toDate.trim() !== '' && !dmyToYmd(toDate);
+  const isFromTimeInvalid = preset === 'custom' && !isValidTime24h(fromTime);
+  const isToTimeInvalid = preset === 'custom' && !isValidTime24h(toTime);
+  const hasInvalidDateRange =
+    isFromDateInvalid || isToDateInvalid || isFromTimeInvalid || isToTimeInvalid;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedKeyword(keyword);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [keyword]);
+
   // Build params for API based on ReqAuditLogFilterDTO
   const buildDateParams = useCallback(() => {
     let fromParam: string | undefined = undefined;
@@ -169,7 +207,7 @@ export default function SystemLogs() {
     if (preset === 'custom') {
       if (fromYMD) {
         const trimmed = fromTime.trim();
-        if (trimmed && trimmed !== '00:00') {
+        if (trimmed && isValidTime24h(trimmed) && trimmed !== '00:00') {
           // Thời gian 24h khác 0: kết hợp thành LocalDateTime ISO
           fromParam = `${fromYMD}T${trimmed}:00`;
         } else {
@@ -179,7 +217,7 @@ export default function SystemLogs() {
 
       if (toYMD) {
         const trimmed = toTime.trim();
-        if (trimmed && trimmed !== '00:00' && trimmed !== '23:59') {
+        if (trimmed && isValidTime24h(trimmed) && trimmed !== '00:00' && trimmed !== '23:59') {
           // Thời gian 24h khác 0: kết hợp thành LocalDateTime ISO
           toParam = `${toYMD}T${trimmed}:00`;
         } else {
@@ -197,29 +235,43 @@ export default function SystemLogs() {
     };
   }, [preset, fromDate, fromTime, toDate, toTime]);
 
+  const buildFilterParams = useCallback(
+    (includePagination: boolean): AuditLogFilterParams => {
+      const dateParams = buildDateParams();
+      return {
+        ...(includePagination ? { page, size: pageSize } : {}),
+        ...dateParams,
+        keyword: debouncedKeyword.trim() || undefined,
+        statusGroup: statusGroup !== 'ALL' ? statusGroup : undefined,
+        entityType: entityType || undefined,
+        anonymousOnly: anonymousOnly ? true : undefined,
+      };
+    },
+    [buildDateParams, page, pageSize, debouncedKeyword, statusGroup, entityType, anonymousOnly]
+  );
+
   // Fetch logs on filter/page change
   useEffect(() => {
+    if (hasInvalidDateRange) {
+      return;
+    }
+
     let active = true;
 
     const load = async () => {
       try {
-        const dateParams = buildDateParams();
-        const params: AuditLogFilterParams = {
-          page,
-          size: pageSize,
-          ...dateParams,
-          keyword: keyword.trim() || undefined,
-          statusGroup: statusGroup !== 'ALL' ? statusGroup : undefined,
-          entityType: entityType || undefined,
-          anonymousOnly: anonymousOnly ? true : undefined,
-        };
-
-        const res = await auditLogService.getAuditLogs(params);
+        setErrorMsg(null);
+        const res = await auditLogService.getAuditLogs(buildFilterParams(true));
         if (active) {
           setData(res);
         }
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Lỗi khi tải nhật ký hệ thống:', error);
+        if (active) {
+          const message =
+            error instanceof Error ? error.message : 'Không thể tải nhật ký hệ thống.';
+          setErrorMsg(message);
+        }
       } finally {
         if (active) {
           setLoading(false);
@@ -232,45 +284,38 @@ export default function SystemLogs() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, buildDateParams, keyword, statusGroup, entityType, anonymousOnly]);
+  }, [hasInvalidDateRange, buildFilterParams]);
 
   // Manual fetch for Refresh button
   const fetchLogs = useCallback(async () => {
+    if (hasInvalidDateRange) {
+      toast.error('Định dạng ngày hoặc giờ không hợp lệ (dd/mm/yyyy, HH:mm).');
+      return;
+    }
     try {
       setLoading(true);
-      const dateParams = buildDateParams();
-      const params: AuditLogFilterParams = {
-        page,
-        size: pageSize,
-        ...dateParams,
-        keyword: keyword.trim() || undefined,
-        statusGroup: statusGroup !== 'ALL' ? statusGroup : undefined,
-        entityType: entityType || undefined,
-        anonymousOnly: anonymousOnly ? true : undefined,
-      };
-
-      const res = await auditLogService.getAuditLogs(params);
+      setErrorMsg(null);
+      const res = await auditLogService.getAuditLogs(buildFilterParams(true));
       setData(res);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Lỗi khi tải nhật ký hệ thống:', error);
+      const message = error instanceof Error ? error.message : 'Không thể tải nhật ký hệ thống.';
+      setErrorMsg(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, buildDateParams, keyword, statusGroup, entityType, anonymousOnly]);
+  }, [hasInvalidDateRange, buildFilterParams, toast]);
 
   // Handle Export CSV
   const handleExport = async () => {
+    if (hasInvalidDateRange) {
+      toast.error('Định dạng ngày hoặc giờ không hợp lệ (dd/mm/yyyy, HH:mm).');
+      return;
+    }
     try {
       setExporting(true);
-      const dateParams = buildDateParams();
-      const params: AuditLogFilterParams = {
-        ...dateParams,
-        keyword: keyword.trim() || undefined,
-        statusGroup: statusGroup !== 'ALL' ? statusGroup : undefined,
-        entityType: entityType || undefined,
-        anonymousOnly: anonymousOnly ? true : undefined,
-      };
-      await auditLogService.exportAuditLogs(params, 5000);
+      await auditLogService.exportAuditLogs(buildFilterParams(false), 5000);
       toast.success('Đã xuất file nhật ký CSV.');
     } catch (error) {
       console.error('Lỗi khi xuất CSV:', error);
@@ -517,11 +562,12 @@ export default function SystemLogs() {
               onChange={(e) => handleDateChange('from', e.target.value)}
               placeholder="dd/mm/yyyy"
               maxLength={10}
+              aria-invalid={isFromDateInvalid}
               className="w-24 rounded-md border px-1.5 py-0.5 text-center text-xs outline-none focus:border-[var(--primary)]"
               style={{
                 background: 'var(--surface)',
                 color: 'var(--text)',
-                borderColor: 'var(--border)',
+                borderColor: isFromDateInvalid ? '#f43f5e' : 'var(--border)',
               }}
             />
             <input
@@ -530,11 +576,12 @@ export default function SystemLogs() {
               onChange={(e) => handleTimeChange('from', e.target.value)}
               placeholder="HH:mm"
               maxLength={5}
+              aria-invalid={isFromTimeInvalid}
               className="w-14 rounded-md border px-1 py-0.5 text-center text-xs outline-none focus:border-[var(--primary)]"
               style={{
                 background: 'var(--surface)',
                 color: 'var(--text)',
-                borderColor: 'var(--border)',
+                borderColor: isFromTimeInvalid ? '#f43f5e' : 'var(--border)',
               }}
             />
           </div>
@@ -564,11 +611,12 @@ export default function SystemLogs() {
               onChange={(e) => handleDateChange('to', e.target.value)}
               placeholder="dd/mm/yyyy"
               maxLength={10}
+              aria-invalid={isToDateInvalid}
               className="w-24 rounded-md border px-1.5 py-0.5 text-center text-xs outline-none focus:border-[var(--primary)]"
               style={{
                 background: 'var(--surface)',
                 color: 'var(--text)',
-                borderColor: 'var(--border)',
+                borderColor: isToDateInvalid ? '#f43f5e' : 'var(--border)',
               }}
             />
             <input
@@ -577,11 +625,12 @@ export default function SystemLogs() {
               onChange={(e) => handleTimeChange('to', e.target.value)}
               placeholder="HH:mm"
               maxLength={5}
+              aria-invalid={isToTimeInvalid}
               className="w-14 rounded-md border px-1 py-0.5 text-center text-xs outline-none focus:border-[var(--primary)]"
               style={{
                 background: 'var(--surface)',
                 color: 'var(--text)',
-                borderColor: 'var(--border)',
+                borderColor: isToTimeInvalid ? '#f43f5e' : 'var(--border)',
               }}
             />
           </div>
@@ -765,6 +814,12 @@ export default function SystemLogs() {
                 >
                   <RefreshCw size={20} className="mx-auto mb-2 animate-spin" />
                   Đang tải nhật ký hệ thống...
+                </td>
+              </tr>
+            ) : errorMsg ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-12 text-center text-rose-500">
+                  {errorMsg}
                 </td>
               </tr>
             ) : items.length === 0 ? (
