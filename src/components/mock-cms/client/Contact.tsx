@@ -1,5 +1,5 @@
 'use client';
-
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { AlertCircle, CheckCircle, Clock, Loader2, Mail, MapPin, Phone, Send } from 'lucide-react';
@@ -685,21 +685,25 @@ export default function Contact() {
                         className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
 
-                      <label
-                        htmlFor="consent"
-                        className="text-xs select-none cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Tôi đồng ý với{' '}
-                        <a href="#" className="hover:underline" style={{ color: 'var(--primary)' }}>
-                          Chính sách bảo mật
-                        </a>{' '}
-                        và cho phép {generalInfo?.companyName || 'CMS'} liên hệ với tôi theo thông
-                        tin đã cung cấp.
-                      </label>
-                    </div>
+                        <label
+                          htmlFor="consent"
+                          className="text-xs select-none cursor-pointer"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Tôi đồng ý với{' '}
+                          <Link
+                            href="/chinh-sach-bao-mat"
+                            className="hover:underline"
+                            style={{ color: 'var(--primary)' }}
+                          >
+                            Chính sách bảo mật
+                          </Link>{' '}
+                          và cho phép {generalInfo?.companyName || 'CMS'} liên hệ với tôi theo thông
+                          tin đã cung cấp.
+                        </label>
+                      </div>
 
-                    {errors.consent && (
+                      {errors.consent && (
                       <p className="flex items-center gap-1 text-xs text-red-500 mt-1">
                         <AlertCircle size={11} />
                         {errors.consent}

@@ -3,6 +3,7 @@ import type {
   FormDetailFormData,
   FormDetailPaginationResponse,
   SingleFormDetailResponse,
+  SingleFormCategoryResponse,
   FormCategoryListResponse,
 } from '@/types/contact.type';
 
@@ -31,37 +32,35 @@ export const FormDetailService = {
     return apiFetch<SingleFormDetailResponse>(`/api/v1/form-details/${id}`);
   },
 
-  // 4. Phản hồi liên hệ
-  replyFormDetail: (id: number, replyMessage: string) => {
-    return apiFetch(`/api/v1/form-details/${id}/reply`, {
-      method: 'POST',
-      body: JSON.stringify({ replyMessage }),
-    });
-  },
-
-  // 5. Xóa liên hệ
+  // 4. Xóa liên hệ
   deleteFormDetail: (id: number) => {
     return apiFetch(`/api/v1/form-details/${id}`, {
       method: 'DELETE',
     });
   },
 
-  // 6. Cập nhật trạng thái thủ công (Admin tự đổi status qua Select)
-  updateFormDetailStatus: (id: number, status: string) => {
-    return apiFetch(`/api/v1/form-details/${id}/status`, {
+  // 5. Cập nhật trạng thái, có thể đính kèm ảnh minh chứng khi phản hồi
+  updateFormDetailStatus: (id: number, status: string, replyImage?: File | null) => {
+    const body = new FormData();
+    body.append('status', status);
+    if (replyImage) {
+      body.append('file', replyImage);
+    }
+
+    return apiFetch<SingleFormDetailResponse>(`/api/v1/form-details/${id}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body,
     });
   },
 
-  // 7. Lấy danh sách Danh mục Form (FormCategory) dùng cho Dropdown
+  // 6. Lấy danh sách Danh mục Form dùng cho Dropdown
   getAllCategories: () => {
     return apiFetch<FormCategoryListResponse>('/api/v1/form-categories');
   },
 
   // Thêm danh mục mới
   createCategory: (categoryName: string) => {
-    return apiFetch('/api/v1/form-categories', {
+    return apiFetch<SingleFormCategoryResponse>('/api/v1/form-categories', {
       method: 'POST',
       body: JSON.stringify({ categoryName }),
     });
@@ -69,7 +68,7 @@ export const FormDetailService = {
 
   // Sửa danh mục
   updateCategory: (id: number, categoryName: string) => {
-    return apiFetch(`/api/v1/form-categories/${id}`, {
+    return apiFetch<SingleFormCategoryResponse>(`/api/v1/form-categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify({ categoryName }),
     });

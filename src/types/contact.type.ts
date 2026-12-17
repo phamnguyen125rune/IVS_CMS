@@ -83,12 +83,16 @@ export interface FormDetail {
   message: string;
   status: 'new' | 'read' | 'replied' | string;
   replyMessage?: string;
+  replyImageUrl?: string | null;
+  repliedAt?: string | null;
   createdAt: string;
 }
 
 export interface FormCategory {
   formCategoryId: number;
   categoryName: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface PaginationMeta {
@@ -117,4 +121,10 @@ export interface FormCategoryListResponse {
   statusCode: number;
   message: string;
   data: FormCategory[];
+}
+
+export interface SingleFormCategoryResponse {
+  statusCode: number;
+  message: string;
+  data: FormCategory;
 }
