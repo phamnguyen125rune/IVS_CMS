@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ImageMinus,
   ImagePlus,
   KeyRound,
   Loader2,
@@ -56,6 +57,7 @@ export default function Profile() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -147,6 +149,26 @@ export default function Profile() {
     } finally {
       setUploadingAvatar(false);
       event.target.value = '';
+    }
+  }
+
+  async function removeAvatar() {
+    if (!form.avatarUrl || removingAvatar) {
+      return;
+    }
+
+    setRemovingAvatar(true);
+    clearFeedback();
+
+    try {
+      await fetch('/api/users/avatar', { method: 'DELETE' }).then(readJson);
+      setForm((value) => ({ ...value, avatarUrl: '' }));
+      setProfile((value) => (value ? { ...value, avatarUrl: '' } : value));
+      setMessage('Đã bỏ ảnh đại diện');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không bỏ được ảnh đại diện');
+    } finally {
+      setRemovingAvatar(false);
     }
   }
 
@@ -268,24 +290,39 @@ export default function Profile() {
               <div className="min-w-56 flex-1">
                 <div className="text-sm font-semibold text-text">Ảnh đại diện</div>
                 <p className="mt-1 text-xs text-text-muted">
-                  Chọn ảnh từ thư mục máy tính để đưa vào dự án.
+                  Chọn ảnh từ thư mục máy tính để đặt làm ảnh đại diện.
                 </p>
               </div>
-              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover">
-                {uploadingAvatar ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <ImagePlus size={16} />
-                )}
-                Chọn ảnh
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  onChange={uploadAvatar}
-                  className="hidden"
-                  disabled={uploadingAvatar}
-                />
-              </label>
+              <div className="mt-5 grid gap-4 md:grid-rows-2">
+                <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover">
+                  {uploadingAvatar ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <ImagePlus size={16} />
+                  )}
+                  Chọn ảnh
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    onChange={uploadAvatar}
+                    className="hidden"
+                    disabled={uploadingAvatar || removingAvatar}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={removeAvatar}
+                  disabled={removingAvatar || uploadingAvatar || !form.avatarUrl}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-error px-4 text-sm font-semibold text-primary-foreground transition hover:bg-error-hover disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {removingAvatar ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <ImageMinus size={16} />
+                  )}
+                  Bỏ ảnh
+                </button>
+              </div>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <Field label="Họ và tên">
