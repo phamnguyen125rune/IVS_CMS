@@ -28,41 +28,39 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
         <article className="lg:col-span-2 min-w-0">
           <Link
             href={postListPath(section.basePath)}
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600 mb-6 transition-colors"
+            className="mb-6 inline-flex items-center gap-1.5 text-sm text-text-secondary transition-colors hover:text-primary"
           >
             <ArrowLeft size={15} /> {section.backLabel}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2 mb-4">
             {post.category?.name && (
-              <span className="text-xs font-medium text-white px-3 py-1 rounded-full bg-blue-600">
+              <span className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
                 {post.category.name}
               </span>
             )}
             {post.publishedAt && (
               <time
                 dateTime={postDate(post.publishedAt)}
-                className="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full flex items-center gap-1"
+                className="flex items-center gap-1 rounded-full bg-surface-tertiary px-2.5 py-1 text-xs text-text-secondary"
               >
                 <Clock size={12} /> {formatPostDate(post.publishedAt)}
               </time>
             )}
           </div>
 
-          <h1 className="font-display font-bold text-3xl lg:text-4xl text-slate-900 leading-tight mb-5">
+          <h1 className="mb-5 font-display text-3xl font-bold leading-tight text-text lg:text-4xl">
             {post.title}
           </h1>
 
-          <div className="flex items-center gap-4 mb-6 pb-6 border-b border-slate-200">
-            <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
+          <div className="mb-6 flex items-center gap-4 border-b border-border pb-6">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-lg font-bold text-primary-text">
               {authorInitial}
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-slate-900 text-sm">
-                {post.author?.name || 'System'}
-              </p>
+              <p className="text-sm font-semibold text-text">{post.author?.name || 'System'}</p>
               {post.createdAt && (
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-text-muted">
                   Tạo ngày {formatPostDate(post.createdAt)}
                 </p>
               )}
@@ -70,34 +68,31 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
           </div>
 
           {heroImage && (
-            <div className="rounded-2xl overflow-hidden aspect-video bg-slate-100 mb-8 border border-slate-100 shadow-sm flex items-center justify-center">
+            <div className="mb-8 flex aspect-video items-center justify-center overflow-hidden rounded-2xl border border-border-light bg-surface-tertiary shadow-sm">
               <img src={heroImage} alt={post.title} className="w-full h-full object-cover" />
             </div>
           )}
 
           <div className="prose max-w-none">
             {post.summary && (
-              <p className="text-slate-800 text-lg font-medium leading-relaxed mb-6 italic border-l-4 border-blue-600 pl-4 bg-blue-50/50 py-3 rounded-r-lg">
+              <p className="mb-6 rounded-r-lg border-l-4 border-primary bg-primary-light py-3 pl-4 text-lg font-medium italic leading-relaxed text-text-secondary">
                 {post.summary}
               </p>
             )}
             <div
-              className="text-slate-700 text-base leading-relaxed space-y-5 content-html"
+              className="content-html space-y-5 text-base leading-relaxed text-text-secondary"
               dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(post.content) }}
             />
           </div>
 
           {displayTags.length > 0 && (
             <section
-              className="mt-10 pt-6 border-t border-slate-200"
+              className="mt-10 border-t border-border pt-6"
               aria-labelledby="post-tags-title"
             >
               <div className="flex items-center gap-2 mb-4">
-                <Hash size={16} className="text-blue-600" />
-                <h2
-                  id="post-tags-title"
-                  className="font-display font-semibold text-slate-900 text-lg"
-                >
+                <Hash size={16} className="text-primary" />
+                <h2 id="post-tags-title" className="text-lg font-display font-semibold text-text">
                   Thẻ bài viết
                 </h2>
               </div>
@@ -105,7 +100,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
                 {displayTags.map((tagName) => (
                   <span
                     key={tagName}
-                    className="text-sm px-3.5 py-1.5 rounded-full border border-slate-200 text-slate-600 bg-slate-50 font-medium"
+                    className="rounded-full border border-border bg-surface-secondary px-3.5 py-1.5 text-sm font-medium text-text-secondary"
                   >
                     #{tagName}
                   </span>
@@ -116,37 +111,34 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
         </article>
 
         <aside className="space-y-6 lg:sticky lg:top-24 self-start">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-sm">
-            <div className="w-20 h-20 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-3xl mx-auto mb-4 border-4 border-white shadow-sm">
+          <div className="rounded-2xl border border-border bg-surface p-6 text-center shadow-sm">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-4 border-surface bg-primary-light text-3xl font-bold text-primary-text shadow-sm">
               {authorInitial}
             </div>
-            <h2 className="font-display font-semibold text-slate-900 text-lg">
+            <h2 className="text-lg font-display font-semibold text-text">
               {post.author?.name || 'System'}
             </h2>
-            <p className="text-xs font-medium text-blue-600 mt-1 bg-blue-50 inline-block px-3 py-1 rounded-full">
+            <p className="mt-1 inline-block rounded-full bg-primary-light px-3 py-1 text-xs font-medium text-primary-text">
               Tác giả bài viết
             </p>
           </div>
 
           {visibleRecentPosts.length > 0 && (
             <section
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"
+              className="rounded-2xl border border-border bg-surface p-5 shadow-sm"
               aria-labelledby="recent-posts-title"
             >
-              <h2
-                id="recent-posts-title"
-                className="font-display font-bold text-slate-900 text-lg mb-4"
-              >
+              <h2 id="recent-posts-title" className="mb-4 text-lg font-display font-bold text-text">
                 {section.relatedTitle}
               </h2>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-border">
                 {visibleRecentPosts.map((item) => (
                   <Link
                     key={item.id}
                     href={postSectionPath(item.slug, section.basePath)}
                     className="group flex gap-3 py-3 first:pt-0 last:pb-0"
                   >
-                    <div className="w-24 h-16 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-100">
+                    <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-border-light bg-surface-tertiary">
                       {item.featuredMedia ? (
                         <img
                           src={item.featuredMedia}
@@ -155,14 +147,14 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full bg-slate-100" />
+                        <div className="h-full w-full bg-surface-tertiary" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-blue-600 transition-colors">
+                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-text transition-colors group-hover:text-primary">
                         {item.title}
                       </h3>
-                      <div className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-text-muted">
                         {item.publishedAt ? (
                           <time dateTime={postDate(item.publishedAt)}>
                             {formatPostDate(item.publishedAt)}

@@ -151,9 +151,6 @@ export default function Settings() {
           md:flex-row
         "
       >
-        {/* Sidebar */}
-        <SettingsTabs activeTab={activeTab} onChange={handleTabChange} />
-
         {/* Content */}
         <main
           className="
@@ -165,40 +162,6 @@ export default function Settings() {
               GENERAL
           ================================================== */}
           {activeTab === 'general' && <GeneralSettings info={info} onChange={handleChange} />}
-
-          {/* =================================================
-              NOTIFICATION
-          ================================================== */}
-          {activeTab === 'notification' && (
-            <EmptyTab
-              title="Thông báo"
-              description="
-                Cấu hình thông báo hệ thống.
-              "
-            />
-          )}
-
-          {/* =================================================
-              SECURITY
-          ================================================== */}
-          {activeTab === 'security' && (
-            <EmptyTab
-              title="Bảo mật"
-              description="
-                Cấu hình bảo mật hệ thống.
-              "
-            />
-          )}
-
-          {/* =================================================
-              APPEARANCE
-          ================================================== */}
-          {activeTab === 'appearance' && <AppearanceSettings info={info} onChange={handleChange} />}
-
-          {/* =================================================
-              LOGS
-          ================================================== */}
-          {activeTab === 'logs' && <SystemLogs />}
         </main>
       </div>
     </div>

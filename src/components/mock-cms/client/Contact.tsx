@@ -124,8 +124,6 @@ export default function Contact() {
 
     if (!form.message.trim()) {
       e.message = 'Vui lòng nhập nội dung tin nhắn';
-    } else if (form.message.trim().length < 20) {
-      e.message = 'Nội dung phải có ít nhất 20 ký tự';
     }
 
     if (!form.consent) {
@@ -685,6 +683,7 @@ export default function Contact() {
                         className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
 
+<<<<<<< Updated upstream
                         <label
                           htmlFor="consent"
                           className="text-xs select-none cursor-pointer"
@@ -702,6 +701,25 @@ export default function Contact() {
                           tin đã cung cấp.
                         </label>
                       </div>
+=======
+                      <label
+                        htmlFor="consent"
+                        className="text-xs select-none cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Tôi đồng ý với{' '}
+                        <a
+                          href="/chinh-sach-bao-mat"
+                          className="hover:underline"
+                          style={{ color: 'var(--primary)' }}
+                        >
+                          Chính sách bảo mật
+                        </a>{' '}
+                        và cho phép {generalInfo?.companyName || 'CMS'} liên hệ với tôi theo thông
+                        tin đã cung cấp.
+                      </label>
+                    </div>
+>>>>>>> Stashed changes
 
                       {errors.consent && (
                       <p className="flex items-center gap-1 text-xs text-red-500 mt-1">

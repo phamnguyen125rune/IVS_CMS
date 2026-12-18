@@ -46,36 +46,37 @@ export default function PostArchive({
     <div lang="vi">
       <section
         className="py-16 lg:py-20"
-        style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)' }}
+        style={{
+          background: 'linear-gradient(135deg, var(--hero-start) 0%, var(--hero-middle) 100%)',
+        }}
       >
         <div className="max-w-7xl mx-auto px-6">
-          <div
-            className="text-sm font-semibold uppercase tracking-widest mb-3"
-            style={{ color: 'var(--primary)' }}
-          >
+          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
             {section.eyebrow}
           </div>
-          <h1 className="font-display text-4xl lg:text-5xl font-bold text-white mb-4">
+          <h1 className="mb-4 font-display text-4xl font-bold text-[var(--dark-text)] lg:text-5xl">
             {section.title}
           </h1>
-          <p className="text-blue-200 text-lg max-w-2xl mb-8">{section.description}</p>
+          <p className="mb-8 max-w-2xl text-lg text-[var(--dark-text-secondary)]">
+            {section.description}
+          </p>
 
           <form
             action={listPath}
             method="get"
-            className="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-3 max-w-lg"
+            className="flex max-w-lg items-center gap-3 rounded-xl border border-[var(--dark-border)] bg-[var(--dark-surface)] px-4 py-3 backdrop-blur-sm"
           >
-            <Search size={16} className="text-white/60" />
+            <Search size={16} className="text-[var(--dark-text-muted)]" />
             <input
               name="q"
               defaultValue={keyword}
               placeholder={section.searchPlaceholder}
-              className="bg-transparent text-white placeholder:text-white/50 outline-none flex-1 text-sm min-w-0"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[var(--dark-text)] outline-none placeholder:text-[var(--dark-text-muted)]"
             />
             {section.showCategoryFilter && categoryId ? (
               <input type="hidden" name="category" value={categoryId} />
             ) : null}
-            <button className="text-xs font-semibold text-white/90">Tìm</button>
+            <button className="text-xs font-semibold text-[var(--dark-text)]">Tìm</button>
           </form>
         </div>
       </section>
@@ -86,11 +87,10 @@ export default function PostArchive({
             <Link
               href={listHref(1, 0)}
               className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                !categoryId ? 'text-white' : 'bg-white border text-slate-600 hover:bg-slate-50'
+                !categoryId
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-surface text-text-secondary hover:bg-hover'
               }`}
-              style={
-                !categoryId ? { background: 'var(--primary)' } : { borderColor: 'var(--border)' }
-              }
             >
               Tất cả
             </Link>
@@ -101,11 +101,10 @@ export default function PostArchive({
                   key={category.categoryId}
                   href={listHref(1, category.categoryId)}
                   className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                    active ? 'text-white' : 'bg-white border text-slate-600 hover:bg-slate-50'
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'border border-border bg-surface text-text-secondary hover:bg-hover'
                   }`}
-                  style={
-                    active ? { background: 'var(--primary)' } : { borderColor: 'var(--border)' }
-                  }
                 >
                   {category.categoryName}
                 </Link>
@@ -135,8 +134,8 @@ export default function PostArchive({
         </div>
 
         {!posts.length && (
-          <div className="text-center py-20 text-slate-400">
-            <p className="text-lg font-medium text-slate-600">{section.emptyTitle}</p>
+          <div className="py-20 text-center text-text-muted">
+            <p className="text-lg font-medium text-text-secondary">{section.emptyTitle}</p>
             <p className="text-sm mt-1">{section.emptyDescription}</p>
           </div>
         )}

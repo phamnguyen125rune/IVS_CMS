@@ -6,6 +6,10 @@ import {
   LockKeyhole,
   Database,
   UserCheck,
+<<<<<<< Updated upstream
+=======
+  Cookie,
+>>>>>>> Stashed changes
   Mail,
   ChevronDown,
 } from 'lucide-react';

@@ -13,9 +13,9 @@
   justify-content: center;
   padding: 32px;
   overflow: visible;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 18px;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
   transition:
     transform 0.3s ease,
@@ -25,7 +25,7 @@
 
 .customer-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--text) 12%, transparent);
   z-index: 20;
 }
 
@@ -60,10 +60,10 @@
   width: 320px;
   padding: 18px 20px;
   box-sizing: border-box;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 15px 35px rgba(15, 23, 42, 0.18);
+  background: var(--surface);
+  box-shadow: 0 15px 35px color-mix(in srgb, var(--text) 18%, transparent);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -81,9 +81,9 @@
   bottom: -8px;
   width: 15px;
   height: 15px;
-  background: #fff;
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -95,7 +95,7 @@
 
 .customer-tooltip-name {
   margin-bottom: 8px;
-  color: #0f172a;
+  color: var(--text);
   font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
@@ -104,7 +104,7 @@
 .customer-tooltip-description {
   display: -webkit-box;
   overflow: hidden;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 1.6;
   -webkit-box-orient: vertical;

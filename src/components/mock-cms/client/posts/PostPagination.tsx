@@ -26,19 +26,18 @@ export default function PostPagination({
         rel={page > 1 ? 'prev' : undefined}
         href={hrefForPage(page > 1 ? page - 1 : 1)}
         aria-disabled={page === 1}
-        className={`px-3.5 py-2 rounded-xl border bg-white transition-colors ${
+        className={`rounded-xl border border-border bg-surface px-3.5 py-2 transition-colors ${
           page === 1
-            ? 'pointer-events-none opacity-40 text-slate-400'
-            : 'text-slate-600 hover:text-blue-600 hover:border-blue-200'
+            ? 'pointer-events-none opacity-40 text-text-muted'
+            : 'text-text-secondary hover:border-primary-soft hover:text-primary'
         }`}
-        style={{ borderColor: 'var(--border)' }}
       >
         Trước
       </Link>
 
       {paginationItems(page, totalPages).map((item, index) =>
         item === 'ellipsis' ? (
-          <span key={`ellipsis-${index}`} className="px-1.5 text-slate-400">
+          <span key={`ellipsis-${index}`} className="px-1.5 text-text-muted">
             …
           </span>
         ) : (
@@ -46,14 +45,11 @@ export default function PostPagination({
             key={item}
             href={hrefForPage(item)}
             aria-current={item === page ? 'page' : undefined}
-            className={`min-w-10 px-3 py-2 rounded-xl border text-center font-medium transition-colors ${
+            className={`min-w-10 rounded-xl border px-3 py-2 text-center font-medium transition-colors ${
               item === page
-                ? 'text-white border-transparent'
-                : 'bg-white text-slate-600 hover:text-blue-600 hover:border-blue-200'
+                ? 'border-transparent bg-primary text-primary-foreground'
+                : 'border-border bg-surface text-text-secondary hover:border-primary-soft hover:text-primary'
             }`}
-            style={
-              item === page ? { background: 'var(--primary)' } : { borderColor: 'var(--border)' }
-            }
           >
             {item}
           </Link>
@@ -64,12 +60,11 @@ export default function PostPagination({
         rel={page < totalPages ? 'next' : undefined}
         href={hrefForPage(page < totalPages ? page + 1 : totalPages)}
         aria-disabled={page >= totalPages}
-        className={`px-3.5 py-2 rounded-xl border bg-white transition-colors ${
+        className={`rounded-xl border border-border bg-surface px-3.5 py-2 transition-colors ${
           page >= totalPages
-            ? 'pointer-events-none opacity-40 text-slate-400'
-            : 'text-slate-600 hover:text-blue-600 hover:border-blue-200'
+            ? 'pointer-events-none opacity-40 text-text-muted'
+            : 'text-text-secondary hover:border-primary-soft hover:text-primary'
         }`}
-        style={{ borderColor: 'var(--border)' }}
       >
         Sau
       </Link>

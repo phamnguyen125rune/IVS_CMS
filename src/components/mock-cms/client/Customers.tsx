@@ -95,15 +95,15 @@ export default function Customers() {
         }}
       >
         <div className="mx-auto max-w-7xl px-6 text-center">
-          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-blue-400">
+          <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary-text">
             Đối tác & Khách hàng
           </div>
 
-          <h1 className="mb-6 font-display text-4xl font-bold text-white lg:text-5xl">
+          <h1 className="mb-6 font-display text-4xl font-bold text-[var(--dark-text)] lg:text-5xl">
             Đồng hành cùng sự phát triển
           </h1>
 
-          <p className="mx-auto max-w-2xl text-lg text-blue-200">
+          <p className="mx-auto max-w-2xl text-lg text-[var(--dark-text-secondary)]">
             Hơn 500+ doanh nghiệp hàng đầu đã tin tưởng và lựa chọn CMS làm đối tác chiến lược trong
             hành trình chuyển đổi số.
           </p>
@@ -111,14 +111,14 @@ export default function Customers() {
       </section>
 
       {/* Collaborators */}
-      <section className="py-20" style={{ background: 'var(--surface-secondary)' }}>
+      <section className="bg-surface-secondary py-20">
         <div className="mx-auto max-w-7xl px-6">
           {loading ? (
-            <div className="flex justify-center py-16" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex justify-center py-16 text-text-muted">
               Đang tải danh sách đối tác...
             </div>
           ) : partners.length === 0 ? (
-            <div className="flex justify-center py-16" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex justify-center py-16 text-text-muted">
               Chưa có thông tin đối tác.
             </div>
           ) : (
@@ -155,27 +155,20 @@ export default function Customers() {
       </section>
 
       {/* Contact CTA */}
-      <section
-        className="border-t py-16"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
+      <section className="border-t border-border bg-surface py-16">
         <div className="mx-auto max-w-4xl px-6 text-center">
-          <h2 className="mb-4 font-display text-3xl font-bold" style={{ color: 'var(--text)' }}>
+          <h2 className="mb-4 font-display text-3xl font-bold text-text">
             Trở thành đối tác của chúng tôi
           </h2>
 
-          <p className="mb-8" style={{ color: 'var(--text-secondary)' }}>
+          <p className="mb-8 text-text-secondary">
             Cùng nhau xây dựng những giải pháp công nghệ mang tính đột phá và tạo ra giá trị bền
             vững cho doanh nghiệp.
           </p>
 
           <Link
             to="/lien-he"
-            className="inline-flex items-center gap-2 rounded-xl px-8 py-3.5 font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ background: 'var(--primary)' }}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
             Liên hệ hợp tác
             <ArrowRight size={16} />
