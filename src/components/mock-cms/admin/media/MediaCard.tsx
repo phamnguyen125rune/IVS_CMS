@@ -4,13 +4,7 @@ import { Download, Eye, Trash2 } from 'lucide-react';
 
 import { Media } from '@/types/media.type';
 
-import {
-  getFileName,
-  getFileExtension,
-  getFileTypeLabel,
-  isImage,
-  canPreview,
-} from '@/utils/media/media-file';
+import { getFileName, getFileTypeLabel, isImage, canPreview } from '@/utils/media/media-file';
 
 import { formatFileSize } from '@/utils/media/media-format';
 import MediaFileIcon from './MediaFileIcon';
@@ -25,48 +19,6 @@ interface MediaCardProps {
 }
 
 export default function MediaCard({ item, onPreview, onDownload, onDelete }: MediaCardProps) {
-  const getFileIcon = (size = 90) => {
-    const ext = getFileExtension(item);
-
-    if (ext === 'pdf') {
-      return (
-        <img
-          src="/media_icons/pdf.png"
-          alt="PDF"
-          width={size}
-          height={size}
-          className="media-card__file-image"
-        />
-      );
-    }
-
-    if (ext === 'doc' || ext === 'docx') {
-      return (
-        <img
-          src="/media_icons/docx.png"
-          alt="Word"
-          width={size}
-          height={size}
-          className="media-card__file-image"
-        />
-      );
-    }
-
-    if (ext === 'xls' || ext === 'xlsx' || ext === 'xlsm' || ext === 'csv') {
-      return (
-        <img
-          src="/media_icons/xlsx.png"
-          alt="Excel"
-          width={size}
-          height={size}
-          className="media-card__file-image"
-        />
-      );
-    }
-
-    return null;
-  };
-
   return (
     <div className="media-card">
       <div className="media-card__preview">

@@ -32,36 +32,16 @@ export default function PermissionPage() {
   }).length;
 
   return (
-    <div
-      className="relative p-6"
-      style={{
-        color: 'var(--text)',
-      }}
-    >
+    <div className="relative p-6 text-text">
       {/* =================================================
           HEADER
       ================================================== */}
 
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1
-            className="
-              font-display text-xl
-              font-bold
-            "
-            style={{
-              color: 'var(--text)',
-            }}
-          >
-            Quản lý quyền truy cập
-          </h1>
+          <h1 className="font-display text-xl font-bold text-text">Quản lý quyền truy cập</h1>
 
-          <p
-            className="mt-0.5 text-sm"
-            style={{
-              color: 'var(--text-secondary)',
-            }}
-          >
+          <p className="mt-0.5 text-sm text-text-secondary">
             Quản lý quyền View, Create, Update và Delete cho từng role trên các màn hình trong hệ
             thống.
           </p>
@@ -72,37 +52,15 @@ export default function PermissionPage() {
         <div
           className="
             flex items-center
-            gap-2.5 rounded-lg
-            border px-3 py-2
+            gap-2.5 rounded-lg border border-border bg-surface px-3 py-2
           "
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
         >
-          <ShieldCheck
-            size={18}
-            style={{
-              color: 'var(--primary)',
-            }}
-          />
+          <ShieldCheck size={18} className="text-primary" />
 
           <div>
-            <div
-              className="text-xs"
-              style={{
-                color: 'var(--text-muted)',
-              }}
-            >
-              Role đang chọn
-            </div>
+            <div className="text-xs text-text-muted">Role đang chọn</div>
 
-            <div
-              className="text-sm font-semibold"
-              style={{
-                color: 'var(--text)',
-              }}
-            >
+            <div className="text-sm font-semibold text-text">
               {selectedRoleData?.roleName ?? '-'}
             </div>
           </div>
@@ -115,40 +73,20 @@ export default function PermissionPage() {
 
       <div
         className="
-          mb-5 rounded-xl
-          border p-4
+          mb-5 rounded-xl border border-border bg-surface p-4
         "
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
       >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <div
-              className="text-xs font-semibold uppercase tracking-wide"
-              style={{
-                color: 'var(--primary)',
-              }}
-            >
+            <div className="text-xs font-semibold uppercase tracking-wide text-primary">
               Quyền của role
             </div>
 
-            <h2
-              className="mt-1 text-lg font-bold"
-              style={{
-                color: 'var(--text)',
-              }}
-            >
+            <h2 className="mt-1 text-lg font-bold text-text">
               {selectedRoleData?.roleName ?? '-'}
             </h2>
 
-            <p
-              className="mt-0.5 text-sm"
-              style={{
-                color: 'var(--text-muted)',
-              }}
-            >
+            <p className="mt-0.5 text-sm text-text-muted">
               Quản lý quyền API/action cho role đang chọn.
             </p>
           </div>
@@ -158,17 +96,12 @@ export default function PermissionPage() {
               rounded-lg border
               px-3 py-2
               text-sm outline-none
-              focus:border-[var(--primary)]
+              border-border bg-surface text-text focus:border-primary
             "
             value={selectedRole ?? ''}
             onChange={(event) => setSelectedRole(Number(event.target.value))}
             disabled={isLoading}
-            style={{
-              minWidth: '180px',
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
+            style={{ minWidth: '180px' }}
           >
             {roles.map((role) => (
               <option key={role.roleId} value={role.roleId}>

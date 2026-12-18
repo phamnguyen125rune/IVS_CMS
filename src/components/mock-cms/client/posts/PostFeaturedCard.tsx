@@ -22,11 +22,8 @@ export default function PostFeaturedCard({
 }: PostFeaturedCardProps) {
   return (
     <Link href={postSectionPath(post.slug, basePath)} className="group block mb-10">
-      <article
-        className="grid grid-cols-1 lg:grid-cols-2 gap-6 rounded-2xl overflow-hidden border hover:shadow-xl transition-all"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <div className="aspect-video overflow-hidden bg-slate-100">
+      <article className="grid grid-cols-1 gap-6 overflow-hidden rounded-2xl border border-border bg-surface transition-all hover:shadow-xl lg:grid-cols-2">
+        <div className="aspect-video overflow-hidden bg-surface-tertiary">
           {post.featuredMedia ? (
             <img
               src={post.featuredMedia}
@@ -34,35 +31,29 @@ export default function PostFeaturedCard({
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
           ) : (
-            <div className="w-full h-full bg-slate-100" />
+            <div className="h-full w-full bg-surface-tertiary" />
           )}
         </div>
 
         <div className="p-8 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-4">
-            <span
-              className="text-xs font-semibold text-white px-3 py-1 rounded-full"
-              style={{ background: 'var(--primary)' }}
-            >
+            <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
               {badge}
             </span>
-            <span className="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+            <span className="rounded-full bg-surface-tertiary px-2.5 py-1 text-xs text-text-secondary">
               {post.category?.name || 'Bài viết'}
             </span>
           </div>
 
-          <h2
-            className="font-display font-bold text-2xl leading-tight mb-3 group-hover:text-[var(--primary)] transition-colors"
-            style={{ color: 'var(--text)' }}
-          >
+          <h2 className="mb-3 text-2xl font-display font-bold leading-tight text-text transition-colors group-hover:text-primary">
             {post.title}
           </h2>
 
           {post.summary && (
-            <p className="text-slate-500 leading-relaxed mb-5 line-clamp-3">{post.summary}</p>
+            <p className="mb-5 line-clamp-3 leading-relaxed text-text-secondary">{post.summary}</p>
           )}
 
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-text-muted">
             <span>{post.author?.name || 'System'}</span>
             {post.publishedAt && (
               <>
@@ -72,10 +63,7 @@ export default function PostFeaturedCard({
             )}
           </div>
 
-          <div
-            className="mt-5 flex items-center gap-1.5 text-sm font-semibold group-hover:gap-3 transition-all"
-            style={{ color: 'var(--primary)' }}
-          >
+          <div className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-primary transition-all group-hover:gap-3">
             {detailLabel} <ArrowRight size={15} />
           </div>
         </div>

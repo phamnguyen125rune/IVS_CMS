@@ -7,6 +7,7 @@ import type { PostSectionConfig } from '@/config/post-sections';
 import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
 import { postListPath, postSectionPath } from '@/utils/post-seo';
 import { formatPostDate } from '@/utils/post-view';
+import { sanitizeHtmlContent } from '@/utils/sanitize';
 
 interface RecruitmentDetailViewProps {
   post: ResPostDTO;
@@ -67,7 +68,7 @@ export default function RecruitmentDetailView({
 
           <div
             className="content-html prose max-w-none text-base leading-7 text-slate-700 prose-headings:font-display prose-headings:text-slate-900 prose-h2:mt-10 prose-h2:text-2xl prose-h3:mt-8 prose-h3:text-xl prose-li:my-1.5 prose-a:text-blue-600 prose-strong:text-slate-900"
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(post.content) }}
           />
         </article>
 

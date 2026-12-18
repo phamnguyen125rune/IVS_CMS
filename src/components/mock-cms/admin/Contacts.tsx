@@ -5,23 +5,23 @@ import {
   CheckCircle,
   Clock,
   Eye,
+  ImagePlus,
   Loader2,
+  Pencil,
+  Plus,
   Reply,
   Search,
-  Send,
+  Tags,
   Trash2,
   X,
 } from 'lucide-react';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
+import { useToast } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 
-import type {
-  FormDetail,
-  FormDetailPaginationResponse,
-  SingleFormDetailResponse,
-} from '@/types/contact.type';
+import type { FormCategory, FormDetail } from '@/types/contact.type';
 
 /* =========================================================
    STATUS CONFIG
@@ -87,6 +87,8 @@ function formatDate(value?: string) {
 ========================================================= */
 
 export default function Contacts() {
+  const toast = useToast();
+
   /* =======================================================
      LIST STATE
   ======================================================== */
@@ -121,11 +123,35 @@ export default function Contacts() {
 
   const [deleteContact, setDeleteContact] = useState<FormDetail | null>(null);
 
+  const [activeTab, setActiveTab] = useState<'forms' | 'categories'>('forms');
+
+  const [categories, setCategories] = useState<FormCategory[]>([]);
+
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+
+  const [categoryModal, setCategoryModal] = useState<{
+    mode: 'create' | 'edit';
+    category?: FormCategory;
+  } | null>(null);
+
+  const [categoryToDelete, setCategoryToDelete] = useState<FormCategory | null>(null);
+
+  const [categoryName, setCategoryName] = useState('');
+
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [replyMessage, setReplyMessage] = useState('');
+  const [replyImage, setReplyImage] = useState<File | null>(null);
+
+  const [replyImagePreview, setReplyImagePreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!replyImagePreview) return;
+    return () => URL.revokeObjectURL(replyImagePreview);
+  }, [replyImagePreview]);
 
   /* =======================================================
      FETCH LIST
@@ -184,6 +210,25 @@ export default function Contacts() {
     fetchContacts();
   }, [fetchContacts]);
 
+  const fetchCategories = useCallback(async () => {
+    setCategoriesLoading(true);
+    setCategoriesError(null);
+    try {
+      const response = await FormDetailService.getAllCategories();
+      setCategories(response.data ?? []);
+    } catch (err: unknown) {
+      console.error('Lỗi khi tải danh mục biểu mẫu:', err);
+      setCategoriesError(err instanceof Error ? err.message : 'Không thể tải danh mục biểu mẫu.');
+      setCategories([]);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
   /* =======================================================
      SEARCH
   ======================================================== */
@@ -241,7 +286,10 @@ export default function Contacts() {
        * Backend đang sử dụng status lowercase.
        */
       if (contact.status?.toLowerCase() === 'new') {
-        await FormDetailService.updateFormDetailStatus(id, 'read');
+        const statusResponse = await FormDetailService.updateFormDetailStatus(id, 'read');
+        if (statusResponse.data) {
+          setViewContact(statusResponse.data);
+        }
 
         /*
          * Reload danh sách để cập nhật badge.
@@ -261,35 +309,128 @@ export default function Contacts() {
 
   const handleOpenReply = (contact: FormDetail) => {
     setReplyContact(contact);
-    setReplyMessage('');
+    clearReplyImage();
   };
 
-  const handleSendReply = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const clearReplyImage = () => {
+    setReplyImage(null);
+    setReplyImagePreview(null);
+  };
 
-    if (!replyContact) {
+  const handleCloseReply = () => {
+    setReplyContact(null);
+    clearReplyImage();
+  };
+
+  const handleUpdateStatus = async (
+    contact: FormDetail,
+    status: 'new' | 'read' | 'replied',
+    image?: File | null
+  ) => {
+    const id = contact.formId;
+    if (!id) return false;
+    setActionLoading(true);
+    try {
+      const response = await FormDetailService.updateFormDetailStatus(id, status, image);
+      if (viewContact?.formId === id && response.data) {
+        setViewContact(response.data);
+      }
+      if (status === 'replied') {
+        setReplyContact(null);
+        clearReplyImage();
+      }
+      toast.success(
+        status === 'replied' ? 'Đã cập nhật thành Đã phản hồi.' : 'Đã chuyển về Chưa phản hồi.'
+      );
+      await fetchContacts();
+      return true;
+    } catch (err: unknown) {
+      console.error('Lỗi khi cập nhật trạng thái biểu mẫu:', err);
+      toast.error(err instanceof Error ? err.message : 'Cập nhật trạng thái thất bại.');
+      return false;
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleToggleReplyStatus = async (contact: FormDetail) => {
+    if (getStatus(contact) === 'replied') {
+      await handleUpdateStatus(contact, 'read');
       return;
     }
 
-    const id = replyContact.formId;
+    handleOpenReply(contact);
+    setViewContact(null);
+  };
 
-    if (!id || !replyMessage.trim()) {
+  const handleConfirmReplied = async () => {
+    if (replyContact) {
+      await handleUpdateStatus(replyContact, 'replied', replyImage);
+    }
+  };
+
+  const handleReplyImageChange = (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast.error('Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc GIF.');
+      return;
+    }
+    setReplyImagePreview(URL.createObjectURL(file));
+    setReplyImage(file);
+  };
+
+  const openCreateCategory = () => {
+    setCategoryName('');
+    setCategoryModal({ mode: 'create' });
+  };
+
+  const openEditCategory = (category: FormCategory) => {
+    setCategoryName(category.categoryName);
+    setCategoryModal({ mode: 'edit', category });
+  };
+
+  const handleSaveCategory = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedName = categoryName.trim();
+    if (!trimmedName) {
+      toast.error('Vui lòng nhập tên danh mục.');
       return;
     }
 
     setActionLoading(true);
-
     try {
-      await FormDetailService.replyFormDetail(id, replyMessage.trim());
-
-      setReplyContact(null);
-      setReplyMessage('');
-
-      await fetchContacts();
+      if (categoryModal?.mode === 'edit' && categoryModal.category) {
+        await FormDetailService.updateCategory(categoryModal.category.formCategoryId, trimmedName);
+        toast.success('Đã cập nhật danh mục biểu mẫu.');
+      } else {
+        await FormDetailService.createCategory(trimmedName);
+        toast.success('Đã thêm danh mục biểu mẫu.');
+      }
+      setCategoryModal(null);
+      await fetchCategories();
     } catch (err: unknown) {
-      console.error('Lỗi khi phản hồi form:', err);
+      console.error('Lỗi khi lưu danh mục biểu mẫu:', err);
+      toast.error(err instanceof Error ? err.message : 'Không thể lưu danh mục biểu mẫu.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
-      alert(err instanceof Error ? err.message : 'Gửi phản hồi thất bại.');
+  const handleDeleteCategory = async () => {
+    if (!categoryToDelete) return;
+    setActionLoading(true);
+    try {
+      await FormDetailService.deleteCategory(categoryToDelete.formCategoryId);
+      setCategoryToDelete(null);
+      toast.success('Đã xóa danh mục biểu mẫu.');
+      await fetchCategories();
+    } catch (err: unknown) {
+      console.error('Lỗi khi xóa danh mục biểu mẫu:', err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Không thể xóa danh mục. Danh mục có thể đang được biểu mẫu sử dụng.'
+      );
     } finally {
       setActionLoading(false);
     }
@@ -316,6 +457,7 @@ export default function Contacts() {
       await FormDetailService.deleteFormDetail(id);
 
       setDeleteContact(null);
+      toast.success('Đã xóa biểu mẫu.');
 
       /*
        * Reload dữ liệu sau khi xóa.
@@ -324,7 +466,7 @@ export default function Contacts() {
     } catch (err: unknown) {
       console.error('Lỗi khi xóa form:', err);
 
-      alert(err instanceof Error ? err.message : 'Xóa biểu mẫu thất bại.');
+      toast.error(err instanceof Error ? err.message : 'Xóa biểu mẫu thất bại.');
     } finally {
       setActionLoading(false);
     }
@@ -382,345 +524,382 @@ export default function Contacts() {
         </div>
       </div>
 
-      {/* =================================================
+      <div
+        className="mb-5 flex gap-2 border-b"
+        style={{ borderColor: 'var(--border)' }}
+        role="tablist"
+        aria-label="Quản lý biểu mẫu"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'forms'}
+          onClick={() => setActiveTab('forms')}
+          className="border-b-2 px-4 py-2.5 text-sm font-semibold"
+          style={{
+            borderColor: activeTab === 'forms' ? 'var(--primary)' : 'transparent',
+            color: activeTab === 'forms' ? 'var(--primary)' : 'var(--text-secondary)',
+          }}
+        >
+          Danh sách biểu mẫu
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'categories'}
+          onClick={() => setActiveTab('categories')}
+          className="flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold"
+          style={{
+            borderColor: activeTab === 'categories' ? 'var(--primary)' : 'transparent',
+            color: activeTab === 'categories' ? 'var(--primary)' : 'var(--text-secondary)',
+          }}
+        >
+          <Tags size={15} />
+          Danh mục biểu mẫu
+        </button>
+      </div>
+
+      {activeTab === 'forms' ? (
+        <>
+          {/* =================================================
           ERROR
       ================================================== */}
 
-      {error && (
-        <div
-          className="
+          {error && (
+            <div
+              className="
             mb-5 flex items-center gap-2
             rounded-xl border px-4 py-3
             text-sm
           "
-          style={{
-            background: 'var(--error-light)',
-            borderColor: 'var(--error)',
-            color: 'var(--error)',
-          }}
-        >
-          <AlertCircle size={16} />
+              style={{
+                background: 'var(--error-light)',
+                borderColor: 'var(--error)',
+                color: 'var(--error)',
+              }}
+            >
+              <AlertCircle size={16} />
 
-          <span>{error}</span>
+              <span>{error}</span>
 
-          <button
-            type="button"
-            onClick={fetchContacts}
-            className="
+              <button
+                type="button"
+                onClick={fetchContacts}
+                className="
               ml-auto rounded-lg
               px-3 py-1.5 text-xs
               font-semibold
             "
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-            }}
-          >
-            Thử lại
-          </button>
-        </div>
-      )}
+                style={{
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                }}
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
 
-      {/* =================================================
+          {/* =================================================
           FILTERS
       ================================================== */}
 
-      <div
-        className="
+          <div
+            className="
           mb-5 flex flex-wrap gap-3
           rounded-xl border p-4
         "
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div
-          className="
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            <div
+              className="
             relative min-w-48 flex-1
           "
-        >
-          <Search
-            size={15}
-            className="
+            >
+              <Search
+                size={15}
+                className="
               absolute left-3 top-1/2
               -translate-y-1/2
             "
-            style={{
-              color: 'var(--text-muted)',
-            }}
-          />
+                style={{
+                  color: 'var(--text-muted)',
+                }}
+              />
 
-          <input
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Tìm theo tên, email..."
-            className="
+              <input
+                value={search}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Tìm theo tên, email..."
+                className="
               w-full rounded-lg
               border py-2 pl-9 pr-3
               text-sm outline-none
               focus:border-[var(--primary)]
             "
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
-          />
-        </div>
+                style={{
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  borderColor: 'var(--border)',
+                }}
+              />
+            </div>
 
-        <div className="flex gap-1">
-          {[
-            {
-              value: 'ALL',
-              label: 'Tất cả',
-            },
-            {
-              value: 'new',
-              label: 'Mới',
-            },
-            {
-              value: 'read',
-              label: 'Đã xem',
-            },
-            {
-              value: 'replied',
-              label: 'Đã phản hồi',
-            },
-          ].map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => handleStatusFilter(item.value)}
-              className="
+            <div className="flex gap-1">
+              {[
+                {
+                  value: 'ALL',
+                  label: 'Tất cả',
+                },
+                {
+                  value: 'new',
+                  label: 'Mới',
+                },
+                {
+                  value: 'read',
+                  label: 'Đã xem',
+                },
+                {
+                  value: 'replied',
+                  label: 'Đã phản hồi',
+                },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => handleStatusFilter(item.value)}
+                  className="
                 rounded-lg px-3 py-2
                 text-xs font-medium
                 transition-colors
               "
-              style={
-                statusFilter === item.value
-                  ? {
-                      background: 'var(--primary)',
-                      color: 'var(--primary-foreground)',
-                    }
-                  : {
-                      color: 'var(--text-secondary)',
-                    }
-              }
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
+                  style={
+                    statusFilter === item.value
+                      ? {
+                          background: 'var(--primary)',
+                          color: 'var(--primary-foreground)',
+                        }
+                      : {
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {/* =================================================
+          {/* =================================================
           TABLE
       ================================================== */}
 
-      <div
-        className="
+          <div
+            className="
           overflow-hidden rounded-xl
           border
         "
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr
-                className="border-b"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <th
-                  className="
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr
+                    className="border-b"
+                    style={{
+                      background: 'var(--surface-secondary)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    <th
+                      className="
                     px-5 py-3 text-left
                     text-xs font-semibold
                     uppercase tracking-wide
                   "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Người liên hệ
-                </th>
+                      style={{
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Người liên hệ
+                    </th>
 
-                <th
-                  className="
+                    <th
+                      className="
                     px-5 py-3 text-left
                     text-xs font-semibold
                     uppercase tracking-wide
                   "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Mã biểu mẫu
-                </th>
+                      style={{
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Mã biểu mẫu
+                    </th>
 
-                <th
-                  className="
+                    <th
+                      className="
                     px-5 py-3 text-left
                     text-xs font-semibold
                     uppercase tracking-wide
                   "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Trạng thái
-                </th>
+                      style={{
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Trạng thái
+                    </th>
 
-                <th
-                  className="
+                    <th
+                      className="
                     px-5 py-3 text-left
                     text-xs font-semibold
                     uppercase tracking-wide
                   "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Thời gian
-                </th>
+                      style={{
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Thời gian
+                    </th>
 
-                <th
-                  className="
+                    <th
+                      className="
                     px-5 py-3 text-right
                     text-xs font-semibold
                     uppercase tracking-wide
                   "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Hành động
-                </th>
-              </tr>
-            </thead>
+                      style={{
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Hành động
+                    </th>
+                  </tr>
+                </thead>
 
-            <tbody>
-              {/* =================================================
+                <tbody>
+                  {/* =================================================
                   LOADING
               ================================================== */}
 
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-14">
-                    <div
-                      className="
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5} className="px-5 py-14">
+                        <div
+                          className="
                         flex flex-col
                         items-center
                         justify-center
                         gap-3
                       "
-                      style={{
-                        color: 'var(--text-muted)',
-                      }}
-                    >
-                      <Loader2 size={24} className="animate-spin" />
+                          style={{
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          <Loader2 size={24} className="animate-spin" />
 
-                      <span className="text-sm">Đang tải danh sách biểu mẫu...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : contactList.length > 0 ? (
-                contactList.map((contact) => {
-                  const status = getStatus(contact);
+                          <span className="text-sm">Đang tải danh sách biểu mẫu...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : contactList.length > 0 ? (
+                    contactList.map((contact) => {
+                      const status = getStatus(contact);
 
-                  const config = statusConfig[status] ?? statusConfig.new;
+                      const config = statusConfig[status] ?? statusConfig.new;
 
-                  const StatusIcon = config.icon;
+                      const StatusIcon = config.icon;
 
-                  return (
-                    <tr
-                      key={contact.formId}
-                      className="
+                      return (
+                        <tr
+                          key={contact.formId}
+                          className="
                           border-t
                           transition-colors
                         "
-                      style={{
-                        borderColor: 'var(--border)',
-                      }}
-                    >
-                      {/* CONTACT */}
+                          style={{
+                            borderColor: 'var(--border)',
+                          }}
+                        >
+                          {/* CONTACT */}
 
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="
+                          <td className="px-5 py-3.5">
+                            <div
+                              className="
                               font-medium
                             "
-                          style={{
-                            color: 'var(--text)',
-                          }}
-                        >
-                          {contact.fullName || 'Không có tên'}
-                        </div>
+                              style={{
+                                color: 'var(--text)',
+                              }}
+                            >
+                              {contact.fullName || 'Không có tên'}
+                            </div>
 
-                        <div
-                          className="text-xs"
-                          style={{
-                            color: 'var(--text-muted)',
-                          }}
-                        >
-                          {contact.email || '—'}
+                            <div
+                              className="text-xs"
+                              style={{
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              {contact.email || '—'}
 
-                          {' · '}
+                              {' · '}
 
-                          {contact.company || '—'}
-                        </div>
+                              {contact.company || '—'}
+                            </div>
 
-                        <div
-                          className="mt-0.5 text-xs"
-                          style={{
-                            color: 'var(--text-muted)',
-                          }}
-                        >
-                          {contact.phoneNumber || '—'}
-                        </div>
-                      </td>
+                            <div
+                              className="mt-0.5 text-xs"
+                              style={{
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              {contact.phoneNumber || '—'}
+                            </div>
+                          </td>
 
-                      {/* FORM CODE */}
+                          {/* FORM CODE */}
 
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="
+                          <td className="px-5 py-3.5">
+                            <div
+                              className="
                               max-w-xs truncate
                               font-medium
                             "
-                          title={contact.formCode}
-                          style={{
-                            color: 'var(--text-secondary)',
-                          }}
-                        >
-                          {contact.formCode || '—'}
-                        </div>
+                              title={contact.formCode}
+                              style={{
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              {contact.formCode || '—'}
+                            </div>
 
-                        <div
-                          className="
+                            <div
+                              className="
                               mt-1 max-w-xs
                               truncate text-xs
                             "
-                          title={contact.message}
-                          style={{
-                            color: 'var(--text-muted)',
-                          }}
-                        >
-                          {contact.message || '—'}
-                        </div>
-                      </td>
+                              title={contact.message}
+                              style={{
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              {contact.message || '—'}
+                            </div>
+                          </td>
 
-                      {/* STATUS */}
+                          {/* STATUS */}
 
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`
                               inline-flex
                               items-center
                               gap-1.5
@@ -731,186 +910,344 @@ export default function Contacts() {
                               font-medium
                               ${config.className}
                             `}
-                        >
-                          <StatusIcon size={12} />
+                            >
+                              <StatusIcon size={12} />
 
-                          {config.label}
-                        </span>
-                      </td>
+                              {config.label}
+                            </span>
+                          </td>
 
-                      {/* DATE */}
+                          {/* DATE */}
 
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="
+                          <td className="px-5 py-3.5">
+                            <div
+                              className="
                               flex items-center
                               gap-1.5
                               whitespace-nowrap
                               text-xs
                             "
+                              style={{
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              <Clock size={11} />
+
+                              {formatDate(contact.createdAt)}
+                            </div>
+                          </td>
+
+                          {/* ACTIONS */}
+
+                          <td className="px-5 py-3.5">
+                            <div
+                              className="
+                              flex items-center
+                              justify-end gap-1
+                            "
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleView(contact)}
+                                className="
+                                rounded-lg p-1.5
+                                transition-colors
+                                hover:bg-[var(--hover)]
+                              "
+                                style={{
+                                  color: 'var(--text-muted)',
+                                }}
+                                title="Xem chi tiết"
+                              >
+                                <Eye size={14} />
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => handleToggleReplyStatus(contact)}
+                                className="rounded-lg p-1.5 transition-colors hover:bg-[var(--hover)] disabled:opacity-50"
+                                style={{
+                                  background:
+                                    status === 'replied'
+                                      ? 'var(--surface-secondary)'
+                                      : 'var(--success-light)',
+                                  color:
+                                    status === 'replied'
+                                      ? 'var(--text-secondary)'
+                                      : 'var(--success)',
+                                }}
+                                title={
+                                  status === 'replied'
+                                    ? 'Chuyển về chưa phản hồi'
+                                    : 'Đánh dấu đã phản hồi'
+                                }
+                              >
+                                <Reply size={14} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setDeleteContact(contact)}
+                                className="
+                                rounded-lg p-1.5
+                                transition-colors
+                                hover:bg-[var(--hover)]
+                              "
+                                style={{
+                                  color: 'var(--text-muted)',
+                                }}
+                                title="Xóa biểu mẫu"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="
+                      px-5 py-12
+                      text-center
+                    "
+                      >
+                        <div
                           style={{
                             color: 'var(--text-muted)',
                           }}
                         >
-                          <Clock size={11} />
-
-                          {formatDate(contact.createdAt)}
-                        </div>
-                      </td>
-
-                      {/* ACTIONS */}
-
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="
-                              flex items-center
-                              justify-end gap-1
-                            "
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleView(contact)}
-                            className="
-                                rounded-lg p-1.5
-                                transition-colors
-                                hover:bg-[var(--hover)]
-                              "
-                            style={{
-                              color: 'var(--text-muted)',
-                            }}
-                            title="Xem chi tiết"
-                          >
-                            <Eye size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenReply(contact)}
-                            className="
-                                rounded-lg p-1.5
-                                transition-colors
-                                hover:bg-[var(--hover)]
-                              "
-                            style={{
-                              color: 'var(--text-muted)',
-                            }}
-                            title="Phản hồi"
-                          >
-                            <Reply size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setDeleteContact(contact)}
-                            className="
-                                rounded-lg p-1.5
-                                transition-colors
-                                hover:bg-[var(--hover)]
-                              "
-                            style={{
-                              color: 'var(--text-muted)',
-                            }}
-                            title="Xóa biểu mẫu"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          Không tìm thấy biểu mẫu nào.
                         </div>
                       </td>
                     </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="
-                      px-5 py-12
-                      text-center
-                    "
-                  >
-                    <div
-                      style={{
-                        color: 'var(--text-muted)',
-                      }}
-                    >
-                      Không tìm thấy biểu mẫu nào.
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-        {/* =================================================
+            {/* =================================================
             PAGINATION
         ================================================== */}
 
-        {!loading && contactList.length > 0 && (
-          <div
-            className="
+            {!loading && contactList.length > 0 && (
+              <div
+                className="
                 flex items-center
                 justify-between
                 border-t px-5 py-3
               "
-            style={{
-              borderColor: 'var(--border)',
-              background: 'var(--surface-secondary)',
-            }}
-          >
-            <span
-              className="text-xs"
+                style={{
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface-secondary)',
+                }}
+              >
+                <span
+                  className="text-xs"
+                  style={{
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Trang {page} / {totalPages}
+                  {' · '}
+                  {totalElements} biểu mẫu
+                </span>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                    className="
+                    rounded-lg border
+                    px-3 py-1.5
+                    text-xs
+                    disabled:cursor-not-allowed
+                    disabled:opacity-40
+                  "
+                    style={{
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Trước
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                    className="
+                    rounded-lg border
+                    px-3 py-1.5
+                    text-xs
+                    disabled:cursor-not-allowed
+                    disabled:opacity-40
+                  "
+                    style={{
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Sau
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold" style={{ color: 'var(--text)' }}>
+                Danh mục biểu mẫu
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                Quản lý các lựa chọn dịch vụ trên form liên hệ.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateCategory}
+              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+              style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
+            >
+              <Plus size={16} />
+              Thêm danh mục
+            </button>
+          </div>
+
+          {categoriesError && (
+            <div
+              className="mb-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm"
               style={{
-                color: 'var(--text-muted)',
+                background: 'var(--error-light)',
+                borderColor: 'var(--error)',
+                color: 'var(--error)',
               }}
             >
-              Trang {page} / {totalPages}
-              {' · '}
-              {totalElements} biểu mẫu
-            </span>
-
-            <div className="flex gap-2">
+              <AlertCircle size={16} />
+              <span>{categoriesError}</span>
               <button
                 type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                className="
-                    rounded-lg border
-                    px-3 py-1.5
-                    text-xs
-                    disabled:cursor-not-allowed
-                    disabled:opacity-40
-                  "
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
+                onClick={fetchCategories}
+                className="ml-auto rounded-lg px-3 py-1.5 text-xs font-semibold"
+                style={{ background: 'var(--surface)', color: 'var(--text)' }}
               >
-                Trước
-              </button>
-
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                className="
-                    rounded-lg border
-                    px-3 py-1.5
-                    text-xs
-                    disabled:cursor-not-allowed
-                    disabled:opacity-40
-                  "
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Sau
+                Thử lại
               </button>
             </div>
+          )}
+
+          <div
+            className="overflow-hidden rounded-xl border"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr
+                    className="border-b"
+                    style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}
+                  >
+                    {['ID', 'Tên danh mục', 'Ngày tạo', 'Ngày cập nhật', 'Hành động'].map(
+                      (heading) => (
+                        <th
+                          key={heading}
+                          className={`px-5 py-3 text-xs font-semibold uppercase tracking-wide ${heading === 'Hành động' ? 'text-right' : 'text-left'}`}
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {heading}
+                        </th>
+                      )
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {categoriesLoading ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-5 py-12 text-center"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
+                        Đang tải danh mục...
+                      </td>
+                    </tr>
+                  ) : categories.length ? (
+                    categories.map((category) => (
+                      <tr
+                        key={category.formCategoryId}
+                        className="border-t"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
+                          {category.formCategoryId}
+                        </td>
+                        <td className="px-5 py-3.5 font-medium" style={{ color: 'var(--text)' }}>
+                          {category.categoryName}
+                        </td>
+                        <td
+                          className="px-5 py-3.5 text-xs"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {formatDate(category.createdAt ?? undefined)}
+                        </td>
+                        <td
+                          className="px-5 py-3.5 text-xs"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {formatDate(category.updatedAt ?? undefined)}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditCategory(category)}
+                              className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                              style={{
+                                borderColor: 'var(--border)',
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              <Pencil size={13} />
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCategoryToDelete(category)}
+                              className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                              style={{ borderColor: 'var(--error)', color: 'var(--error)' }}
+                            >
+                              <Trash2 size={13} />
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-5 py-12 text-center"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Chưa có danh mục biểu mẫu.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
       {/* =================================================
           VIEW DETAIL MODAL
@@ -1093,6 +1430,25 @@ export default function Contacts() {
                       </div>
                     </div>
                   )}
+
+                  {viewContact.replyImageUrl && (
+                    <div>
+                      <span
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Ảnh minh chứng phản hồi
+                      </span>
+                      <a href={viewContact.replyImageUrl} target="_blank" rel="noreferrer">
+                        <img
+                          src={viewContact.replyImageUrl}
+                          alt="Ảnh minh chứng phản hồi"
+                          className="max-h-72 w-auto max-w-full rounded-xl border object-contain"
+                          style={{ borderColor: 'var(--border)' }}
+                        />
+                      </a>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -1127,23 +1483,22 @@ export default function Contacts() {
 
               <button
                 type="button"
-                onClick={() => {
-                  handleOpenReply(viewContact);
-                  setViewContact(null);
-                }}
-                className="
-                  flex items-center
-                  gap-1.5 rounded-xl
-                  px-4 py-2
-                  text-sm font-semibold
-                "
+                disabled={actionLoading}
+                onClick={() => handleToggleReplyStatus(viewContact)}
+                className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
                 style={{
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
+                  background:
+                    getStatus(viewContact) === 'replied'
+                      ? 'var(--surface-secondary)'
+                      : 'var(--success)',
+                  color:
+                    getStatus(viewContact) === 'replied'
+                      ? 'var(--text-secondary)'
+                      : 'var(--primary-foreground)',
                 }}
               >
                 <Reply size={14} />
-                Phản hồi ngay
+                {getStatus(viewContact) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
               </button>
             </div>
           </div>
@@ -1163,10 +1518,9 @@ export default function Contacts() {
             bg-black/40 p-4
             backdrop-blur-sm
           "
-          onClick={() => !actionLoading && setReplyContact(null)}
+          onClick={() => !actionLoading && handleCloseReply()}
         >
-          <form
-            onSubmit={handleSendReply}
+          <div
             className="
               w-full max-w-xl
               overflow-hidden
@@ -1200,13 +1554,13 @@ export default function Contacts() {
                     color: 'var(--text)',
                   }}
                 >
-                  <Reply
+                  <CheckCircle
                     size={18}
                     style={{
                       color: 'var(--success)',
                     }}
                   />
-                  Phản hồi biểu mẫu
+                  Xác nhận đã phản hồi
                 </h3>
 
                 <p
@@ -1217,14 +1571,14 @@ export default function Contacts() {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  Gửi email tới: {replyContact.email || '—'}
+                  Xác nhận đã xử lý biểu mẫu {replyContact.formCode || ''}.
                 </p>
               </div>
 
               <button
                 type="button"
                 disabled={actionLoading}
-                onClick={() => setReplyContact(null)}
+                onClick={handleCloseReply}
                 className="rounded-lg p-1.5"
                 style={{
                   color: 'var(--text-muted)',
@@ -1235,87 +1589,56 @@ export default function Contacts() {
             </div>
 
             <div className="space-y-4 p-6">
-              <div>
-                <span
-                  className="
-                    mb-1 block text-xs
-                    font-medium
-                  "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Đang trả lời cho biểu mẫu:
-                </span>
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                Biểu mẫu từ <strong>{replyContact.fullName || 'khách hàng'}</strong> sẽ được đánh
+                dấu đã phản hồi. Bạn có thể đính kèm ảnh minh chứng (không bắt buộc).
+              </p>
 
-                <div
-                  className="
-                    rounded-lg border
-                    p-3
-                  "
-                  style={{
-                    background: 'var(--surface-secondary)',
-                    color: 'var(--text)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  <p className="text-sm font-semibold">{replyContact.formCode || '—'}</p>
-
-                  <p
-                    className="
-                      mt-1 text-xs
-                      line-clamp-2
-                    "
-                    style={{
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {replyContact.message || '—'}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  className="
-                    mb-1.5 block text-xs
-                    font-medium
-                  "
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Nội dung email phản hồi{' '}
-                  <span
-                    style={{
-                      color: 'var(--error)',
-                    }}
-                  >
-                    *
-                  </span>
-                </label>
-
-                <textarea
-                  required
-                  rows={6}
-                  value={replyMessage}
-                  onChange={(e) => setReplyMessage(e.target.value)}
+              <label
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-sm font-medium"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+              >
+                <ImagePlus size={18} />
+                Chọn ảnh minh chứng
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   disabled={actionLoading}
-                  placeholder={`Chào ${replyContact.fullName || 'bạn'},\n\nCảm ơn bạn đã liên hệ...`}
-                  className="
-                    w-full resize-none
-                    rounded-xl border
-                    px-4 py-3 text-sm
-                    outline-none
-                    focus:border-[var(--primary)]
-                  "
-                  style={{
-                    background: 'var(--surface)',
-                    color: 'var(--text)',
-                    borderColor: 'var(--border)',
+                  onChange={(event) => {
+                    handleReplyImageChange(event.target.files?.[0]);
+                    event.currentTarget.value = '';
                   }}
+                  className="sr-only"
                 />
-              </div>
+              </label>
+
+              {replyImage && replyImagePreview && (
+                <div className="relative inline-flex max-w-full flex-col gap-2">
+                  <img
+                    src={replyImagePreview}
+                    alt="Xem trước ảnh minh chứng"
+                    className="max-h-64 max-w-full rounded-xl border object-contain"
+                    style={{ borderColor: 'var(--border)' }}
+                  />
+                  <span
+                    className="max-w-sm truncate text-xs"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {replyImage.name}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={clearReplyImage}
+                    className="absolute right-2 top-2 rounded-full p-1.5"
+                    style={{ background: 'var(--surface)', color: 'var(--error)' }}
+                    aria-label="Xóa ảnh đã chọn"
+                    title="Xóa ảnh đã chọn"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
             </div>
 
             <div
@@ -1331,7 +1654,9 @@ export default function Contacts() {
               <button
                 type="button"
                 disabled={actionLoading}
-                onClick={() => setReplyContact(null)}
+                onClick={() => {
+                  handleCloseReply();
+                }}
                 className="
                   rounded-xl border
                   px-4 py-2.5
@@ -1346,8 +1671,9 @@ export default function Contacts() {
               </button>
 
               <button
-                type="submit"
-                disabled={actionLoading || !replyMessage.trim()}
+                type="button"
+                disabled={actionLoading}
+                onClick={handleConfirmReplied}
                 className="
                   flex items-center
                   gap-1.5 rounded-xl
@@ -1363,13 +1689,141 @@ export default function Contacts() {
                 {actionLoading ? (
                   <Loader2 size={14} className="animate-spin" />
                 ) : (
-                  <Send size={14} />
+                  <CheckCircle size={14} />
                 )}
 
-                {actionLoading ? 'Đang gửi...' : 'Gửi phản hồi'}
+                {actionLoading ? 'Đang cập nhật...' : 'Xác nhận đã phản hồi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {categoryModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !actionLoading && setCategoryModal(null)}
+        >
+          <form
+            onSubmit={handleSaveCategory}
+            className="w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            style={{ background: 'var(--surface)' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between border-b px-6 py-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <h3 className="font-display text-lg font-bold" style={{ color: 'var(--text)' }}>
+                {categoryModal.mode === 'edit' ? 'Sửa danh mục' : 'Thêm danh mục'}
+              </h3>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setCategoryModal(null)}
+                className="rounded-lg p-1.5"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Đóng"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-6">
+              <label
+                htmlFor="form-category-name"
+                className="mb-1.5 block text-sm font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                Tên danh mục <span style={{ color: 'var(--error)' }}>*</span>
+              </label>
+              <input
+                id="form-category-name"
+                autoFocus
+                required
+                maxLength={255}
+                value={categoryName}
+                onChange={(event) => setCategoryName(event.target.value)}
+                disabled={actionLoading}
+                className="w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+                style={{
+                  background: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
+              />
+            </div>
+            <div
+              className="flex justify-end gap-3 border-t px-6 py-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setCategoryModal(null)}
+                className="rounded-xl border px-4 py-2 text-sm font-medium"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={actionLoading || !categoryName.trim()}
+                className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
+              >
+                {actionLoading && <Loader2 size={14} className="animate-spin" />}
+                {categoryModal.mode === 'edit' ? 'Lưu thay đổi' : 'Thêm danh mục'}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {categoryToDelete && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !actionLoading && setCategoryToDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl"
+            style={{ background: 'var(--surface)' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full"
+              style={{ background: 'var(--error-light)', color: 'var(--error)' }}
+            >
+              <Trash2 size={22} />
+            </div>
+            <h3 className="mb-2 font-display text-lg font-bold" style={{ color: 'var(--text)' }}>
+              Xóa danh mục?
+            </h3>
+            <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+              Xóa danh mục <strong>{categoryToDelete.categoryName}</strong>? Không thể xóa nếu danh
+              mục đang được biểu mẫu liên hệ sử dụng.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setCategoryToDelete(null)}
+                className="w-full rounded-xl border px-4 py-2.5 text-sm font-medium"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={handleDeleteCategory}
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                style={{ background: 'var(--error)', color: 'var(--primary-foreground)' }}
+              >
+                {actionLoading && <Loader2 size={14} className="animate-spin" />}
+                Xác nhận xóa
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

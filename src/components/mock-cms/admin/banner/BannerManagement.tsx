@@ -12,12 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import type { Banner, ReqCreateBannerDTO, ReqUpdateBannerDTO } from '@/types/banner.type';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { bannerService } from '@/services/banner.service';
 import BannerTable from './BannerTable';
 import BannerFormModal from './BannerFormModal';
 import BannerLivePreview from './BannerLivePreview';
 
 export default function BannerManagement() {
+  const toast = useToast();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -72,15 +74,17 @@ export default function BannerManagement() {
           ...data,
           bannerId: editingBanner.bannerId,
         });
+        toast.success('Đã cập nhật banner.');
       } else {
         await bannerService.createBanner(data as ReqCreateBannerDTO);
+        toast.success('Đã tạo banner mới.');
       }
       setIsFormOpen(false);
       setEditingBanner(null);
       await fetchBanners();
     } catch (err) {
       console.error('Lỗi lưu banner:', err);
-      alert('Không thể lưu banner. Vui lòng kiểm tra lại quyền hạn hoặc dữ liệu.');
+      toast.error('Không thể lưu banner. Vui lòng kiểm tra lại quyền hạn hoặc dữ liệu.');
     } finally {
       setActionLoading(false);
     }
@@ -92,10 +96,11 @@ export default function BannerManagement() {
       setActionLoading(true);
       await bannerService.deleteBanner(deleteConfirmId);
       setDeleteConfirmId(null);
+      toast.success('Đã xóa banner.');
       await fetchBanners();
     } catch (err) {
       console.error('Lỗi xóa banner:', err);
-      alert('Không thể xóa banner.');
+      toast.error('Không thể xóa banner.');
     } finally {
       setActionLoading(false);
     }
@@ -107,9 +112,10 @@ export default function BannerManagement() {
       setBanners((prev) =>
         prev.map((b) => (b.bannerId === id ? { ...b, isActive: !currentStatus } : b))
       );
+      toast.success(!currentStatus ? 'Đã bật hiển thị banner.' : 'Đã ẩn banner.');
     } catch (err) {
       console.error('Lỗi cập nhật trạng thái:', err);
-      alert('Không thể cập nhật trạng thái.');
+      toast.error('Không thể cập nhật trạng thái.');
     }
   };
 
@@ -464,51 +470,17 @@ export default function BannerManagement() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirmId !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div
-            className="w-full max-w-sm rounded-2xl border p-6 shadow-2xl space-y-4"
-            style={{
-              background: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>
-              Xác nhận xóa Banner?
-            </h3>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Banner này sẽ bị xóa hoàn toàn khỏi hệ thống và không còn xuất hiện trên trang chính.
-              Bạn có chắc chắn muốn xóa không?
-            </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmId(null)}
-                disabled={actionLoading}
-                className="px-4 py-2 rounded-xl border text-xs font-medium transition-colors"
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                  background: 'var(--surface)',
-                }}
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={actionLoading}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-opacity hover:opacity-90"
-                style={{
-                  background: 'var(--error)',
-                }}
-              >
-                {actionLoading ? 'Đang xóa...' : 'Đồng ý xóa'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={deleteConfirmId !== null}
+        onClose={() => setDeleteConfirmId(null)}
+        onConfirm={handleDelete}
+        title="Xác nhận xóa Banner?"
+        message="Banner này sẽ bị xóa hoàn toàn khỏi hệ thống và không còn xuất hiện trên trang chính. Bạn có chắc chắn muốn xóa không?"
+        confirmText={actionLoading ? 'Đang xóa...' : 'Đồng ý xóa'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={actionLoading}
+      />
     </div>
   );
 }

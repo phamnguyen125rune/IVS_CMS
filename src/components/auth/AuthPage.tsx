@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { permissionService } from '@/services/permission.service';
 import { clearUserSessionToken, setUserSessionToken } from '@/utils/session-auth';
 
 type ModalStep = 'forgot-email' | 'forgot-otp' | 'reset-password' | 'reset-success' | null;
@@ -129,6 +130,7 @@ export default function AuthPage() {
         method: 'POST',
         body: JSON.stringify({ loginId, password: loginPassword }),
       });
+      permissionService.clearPermissionCache();
       setUserSessionToken(data.accessToken);
       const isAdmin = isAdminRoleName(data.user?.role?.name);
       const profilePath = `/${language}/admin/ho-so`;

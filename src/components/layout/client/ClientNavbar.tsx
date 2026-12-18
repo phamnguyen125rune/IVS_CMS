@@ -33,6 +33,72 @@ interface MenuItem {
   updatedBy?: number;
 }
 
+const DEFAULT_CLIENT_MENUS: MenuItem[] = [
+  {
+    menuId: -1,
+    parentId: null,
+    title: 'Trang chủ',
+    url: '/',
+    displayOrder: 1,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -2,
+    parentId: null,
+    title: 'Giới thiệu',
+    url: '/gioi-thieu',
+    displayOrder: 2,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -3,
+    parentId: null,
+    title: 'Bài viết',
+    url: '/bai-viet',
+    displayOrder: 3,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -4,
+    parentId: null,
+    title: 'Dự án',
+    url: '/du-an',
+    displayOrder: 4,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -5,
+    parentId: null,
+    title: 'Khách hàng',
+    url: '/khach-hang',
+    displayOrder: 5,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -6,
+    parentId: null,
+    title: 'Tuyển dụng',
+    url: '/tuyen-dung',
+    displayOrder: 6,
+    level: 1,
+    visible: true,
+  },
+  {
+    menuId: -7,
+    parentId: null,
+    title: 'Liên hệ',
+    url: '/lien-he',
+    displayOrder: 7,
+    level: 1,
+    visible: true,
+  },
+];
+
 const languages = [
   {
     code: 'vi',
@@ -53,48 +119,62 @@ const languages = [
 
 interface ClientNavbarProps {
   language: string;
+  initialGeneralInfo?: GeneralInfo | null;
 }
 
-export default function ClientNavbar({ language }: ClientNavbarProps) {
+const defaultGeneralInfo: GeneralInfo = {
+  logo: 'default-logo.png',
+  companyName: 'CMS Technology',
+  websiteName: 'CMS Portal',
+  websiteDescription: '',
+  email: '',
+  facebookLink: '',
+  twitterLink: '',
+  instagramLink: '',
+  linkedinLink: '',
+  youtubeLink: '',
+  zaloLink: '',
+  companyPhoneNumber: '',
+  address: '',
+  workingHours: '',
+  mapEmbedUrl: '',
+  footerLinks: '',
+};
+
+export default function ClientNavbar({ language, initialGeneralInfo }: ClientNavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [langOpen, setLangOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>({
-    logo: 'default-logo.png',
-    companyName: 'CMS Technology',
-    websiteName: 'CMS Portal',
-    websiteDescription: '',
-    email: '',
-    facebookLink: '',
-    twitterLink: '',
-    instagramLink: '',
-    linkedinLink: '',
-    youtubeLink: '',
-    zaloLink: '',
-    companyPhoneNumber: '',
-    address: '',
-    workingHours: '',
-    mapEmbedUrl: '',
-    footerLinks: '',
-  });
+  const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(() => ({
+    ...defaultGeneralInfo,
+    ...(initialGeneralInfo ?? {}),
+  }));
 
   const dropdownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const activeLang = languages.find((lang) => lang.code === language) || languages[0];
 
   useEffect(() => {
+    if (initialGeneralInfo !== undefined) {
+      return;
+    }
+
     const fetchGeneralInfo = async () => {
       try {
         const response = await settingService.getGeneralInfo();
 
         if (response?.data) {
-          setGeneralInfo(response.data);
+          setGeneralInfo({
+            ...defaultGeneralInfo,
+            ...response.data,
+          });
         }
       } catch (error) {
         console.error('Fetch general info error:', error);
@@ -102,7 +182,7 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
     };
 
     fetchGeneralInfo();
-  }, []);
+  }, [initialGeneralInfo]);
 
   useEffect(() => {
     const fetchMenus = async () => {
@@ -122,13 +202,14 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
         }
 
         const data: MenuItem[] = await response.json();
+        const visibleMenus = data
+          .filter((menu) => menu.visible)
+          .sort((a, b) => a.displayOrder - b.displayOrder);
 
-        setMenus(
-          data.filter((menu) => menu.visible).sort((a, b) => a.displayOrder - b.displayOrder)
-        );
+        setMenus(visibleMenus.length > 0 ? visibleMenus : DEFAULT_CLIENT_MENUS);
       } catch (error) {
         console.error('Fetch menu error:', error);
-        setMenus([]);
+        setMenus(DEFAULT_CLIENT_MENUS);
       } finally {
         setLoading(false);
       }
@@ -214,11 +295,8 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
         sticky
         top-0
         z-50
-        border-b
+        border-b border-border
       "
-      style={{
-        borderColor: 'var(--border, #e2e8f0)',
-      }}
     >
       {(generalInfo.showTopbar ?? true) && (
         <div
@@ -246,14 +324,14 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
               generalInfo.topbarAnnouncementUrl ? (
                 <Link
                   href={getLocalizedPath(generalInfo.topbarAnnouncementUrl)}
-                  className="hover:text-[var(--primary)] transition-colors font-medium text-white/90 flex items-center gap-1.5"
+                  className="hover:text-primary transition-colors font-medium flex items-center gap-1.5"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
                   {generalInfo.topbarAnnouncementText}
                 </Link>
               ) : (
-                <span className="font-medium text-white/90 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-medium flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
                   {generalInfo.topbarAnnouncementText}
                 </span>
               )
@@ -402,28 +480,23 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
                     href={fullPath}
                     className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                       isActive
-                        ? 'text-blue-600 font-semibold'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        ? 'text-primary-text font-semibold'
+                        : 'text-text-secondary hover:text-text hover:bg-hover'
                     }`}
                   >
                     {menu.title}
 
-                    {children.length > 0 && <ChevronDown size={13} className="text-slate-400" />}
+                    {children.length > 0 && <ChevronDown size={13} className="text-text-muted" />}
                   </Link>
 
                   {children.length > 0 && openDropdown === menu.menuId && (
-                    <div
-                      className="absolute top-full left-0 mt-1 bg-white rounded-xl shadow-xl border py-1.5 w-52 z-50"
-                      style={{
-                        borderColor: 'var(--border, #e2e8f0)',
-                      }}
-                    >
+                    <div className="absolute top-full left-0 z-50 mt-1 w-52 rounded-xl border border-border bg-surface py-1.5 shadow-xl">
                       {children.map((child) => (
                         <Link
                           key={child.menuId}
                           href={getLocalizedPath(child.url)}
                           onClick={closeDropdown}
-                          className="block px-4 py-2 text-sm text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                          className="block px-4 py-2 text-sm text-text-secondary transition-colors hover:bg-primary-light hover:text-primary"
                         >
                           {child.title}
                         </Link>
@@ -443,25 +516,9 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
               <button
                 type="button"
                 onClick={() => setLangOpen(!langOpen)}
-                className="
-                  flex
-                  items-center
-                  gap-1.5
-                  rounded-lg
-                  border
-                  px-3
-                  py-2
-                  text-sm
-                  font-medium
-                  transition-colors
-                  hover:bg-[var(--hover)]
-                  hover:text-[var(--primary)]
-                "
-                style={{
-                  color: 'var(--text)',
-                  borderColor: 'var(--border)',
-                  background: langOpen ? 'var(--active)' : 'transparent',
-                }}
+                className={`flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text transition-colors hover:bg-hover hover:text-primary ${
+                  langOpen ? 'bg-active' : 'bg-transparent'
+                }`}
                 aria-label="Chọn ngôn ngữ"
                 aria-expanded={langOpen}
               >
@@ -471,33 +528,14 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
 
                 <ChevronDown
                   size={12}
-                  style={{
-                    color: langOpen ? 'var(--primary)' : 'var(--text-secondary)',
-                  }}
+                  className={langOpen ? 'text-primary' : 'text-text-secondary'}
                 />
               </button>
 
               {/* Language dropdown */}
 
               {langOpen && (
-                <div
-                  className="
-                    absolute
-                    right-0
-                    top-full
-                    z-50
-                    mt-1
-                    w-44
-                    rounded-xl
-                    border
-                    py-1.5
-                    shadow-xl
-                  "
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
+                <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-border bg-surface py-1.5 shadow-xl">
                   {languages.map((lang) => {
                     const isActive = activeLang.code === lang.code;
 
@@ -506,23 +544,11 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
                         key={lang.code}
                         type="button"
                         onClick={() => handleLanguageChange(lang.code)}
-                        className="
-                          flex
-                          w-full
-                          items-center
-                          gap-3
-                          px-4
-                          py-2
-                          text-sm
-                          transition-colors
-                          hover:bg-[var(--hover)]
-                          hover:text-[var(--primary)]
-                        "
-                        style={{
-                          color: isActive ? 'var(--primary-text)' : 'var(--text-secondary)',
-                          background: isActive ? 'var(--active)' : undefined,
-                          fontWeight: isActive ? 500 : undefined,
-                        }}
+                        className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors ${
+                          isActive
+                            ? 'bg-active font-medium text-primary-text'
+                            : 'text-text-secondary hover:bg-hover hover:text-primary'
+                        }`}
                       >
                         <span>{lang.flag}</span>
 
@@ -539,16 +565,7 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
             <button
               type="button"
               onClick={() => setSearchOpen(!searchOpen)}
-              className="
-                rounded-lg
-                p-2
-                transition-colors
-                hover:bg-[var(--hover)]
-                hover:text-[var(--primary)]
-              "
-              style={{
-                color: 'var(--text)',
-              }}
+              className="rounded-lg p-2 text-text transition-colors hover:bg-hover hover:text-primary"
               aria-label="Tìm kiếm"
             >
               <Search size={18} />
@@ -558,22 +575,7 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
           {generalInfo.headerCtaText && (
             <Link
               href={getLocalizedPath(generalInfo.headerCtaUrl || '/lien-he')}
-              className="
-                hidden
-                items-center
-                rounded-lg
-                px-4
-                py-2
-                text-sm
-                font-semibold
-                transition-colors
-                hover:bg-[var(--primary-hover)]
-                md:flex
-              "
-              style={{
-                background: 'var(--primary)',
-                color: 'white',
-              }}
+              className="hidden items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover md:flex"
             >
               {generalInfo.headerCtaText}
             </Link>
@@ -581,17 +583,7 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
 
           <button
             type="button"
-            className="
-              rounded-lg
-              p-2
-              transition-colors
-              hover:bg-[var(--hover)]
-              hover:text-[var(--primary)]
-              lg:hidden
-            "
-            style={{
-              color: 'var(--text)',
-            }}
+            className="rounded-lg p-2 text-text transition-colors hover:bg-hover hover:text-primary lg:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? 'Đóng menu' : 'Mở menu'}
           >
@@ -601,18 +593,16 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
       </div>
 
       {searchOpen && (
-        <div
-          className="
-            border-t
-            px-6
-            py-3
-          "
-          style={{
-            background: 'var(--surface-secondary)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div
+        <div className="border-t border-border bg-surface-secondary px-6 py-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchQuery.trim();
+              if (!q) return;
+              setSearchOpen(false);
+              setSearchQuery('');
+              router.push(`/${language}/bai-viet?q=${encodeURIComponent(q)}`);
+            }}
             className="
               mx-auto
               flex
@@ -621,26 +611,14 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
               gap-3
             "
           >
-            <Search
-              size={18}
-              style={{
-                color: 'var(--text-muted)',
-              }}
-            />
+            <Search size={18} className="text-text-muted" />
 
             <input
               autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm bài viết, dự án..."
-              className="
-                flex-1
-                bg-transparent
-                text-sm
-                outline-none
-                placeholder:text-[var(--text-placeholder)]
-              "
-              style={{
-                color: 'var(--text)',
-              }}
+              className="flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-placeholder"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   setSearchOpen(false);
@@ -651,38 +629,17 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
             <button
               type="button"
               onClick={() => setSearchOpen(false)}
-              className="
-                rounded-lg
-                p-1
-                transition-colors
-                hover:bg-[var(--hover)]
-                hover:text-[var(--primary)]
-              "
-              style={{
-                color: 'var(--text-muted)',
-              }}
+              className="rounded-lg p-1 text-text-muted transition-colors hover:bg-hover hover:text-primary"
               aria-label="Đóng tìm kiếm"
             >
               <X size={16} />
             </button>
-          </div>
+          </form>
         </div>
       )}
 
       {mobileOpen && (
-        <div
-          className="
-            space-y-1
-            border-t
-            px-4
-            py-3
-            lg:hidden
-          "
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
-        >
+        <div className="space-y-1 border-t border-border bg-surface px-4 py-3 lg:hidden">
           {!loading &&
             rootMenus.map((menu) => {
               const children = getChildren(menu.menuId);
@@ -695,8 +652,8 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
                     href={fullPath}
                     className={`block px-3 py-2.5 rounded-lg text-sm font-medium ${
                       isActive
-                        ? 'text-blue-600 bg-blue-50 font-semibold'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-primary-light font-semibold text-primary-text'
+                        : 'text-text-secondary hover:bg-hover'
                     }`}
                     onClick={() => setMobileOpen(false)}
                   >
@@ -704,13 +661,13 @@ export default function ClientNavbar({ language }: ClientNavbarProps) {
                   </Link>
 
                   {children.length > 0 && (
-                    <div className="pl-4 space-y-1 my-1 border-l-2 border-slate-100 ml-3">
+                    <div className="my-1 ml-3 space-y-1 border-l-2 border-border-light pl-4">
                       {children.map((child) => (
                         <Link
                           key={child.menuId}
                           href={getLocalizedPath(child.url)}
                           onClick={() => setMobileOpen(false)}
-                          className="block px-3 py-1.5 rounded-md text-xs text-slate-500 hover:text-blue-600 hover:bg-slate-50"
+                          className="block rounded-md px-3 py-1.5 text-xs text-text-muted hover:bg-hover hover:text-primary"
                         >
                           {child.title}
                         </Link>

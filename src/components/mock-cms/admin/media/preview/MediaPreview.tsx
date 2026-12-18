@@ -5,7 +5,6 @@ import { Download, X } from 'lucide-react';
 import { Media } from '@/types/media.type';
 
 import {
-  getFileExtension,
   getFileName,
   getFileTypeLabel,
   isExcel,

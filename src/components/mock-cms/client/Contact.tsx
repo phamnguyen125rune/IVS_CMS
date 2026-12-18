@@ -1,5 +1,5 @@
 'use client';
-
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { AlertCircle, CheckCircle, Clock, Loader2, Mail, MapPin, Phone, Send } from 'lucide-react';
@@ -124,8 +124,6 @@ export default function Contact() {
 
     if (!form.message.trim()) {
       e.message = 'Vui lòng nhập nội dung tin nhắn';
-    } else if (form.message.trim().length < 20) {
-      e.message = 'Nội dung phải có ít nhất 20 ký tự';
     }
 
     if (!form.consent) {
@@ -691,9 +689,13 @@ export default function Contact() {
                         style={{ color: 'var(--text-muted)' }}
                       >
                         Tôi đồng ý với{' '}
-                        <a href="#" className="hover:underline" style={{ color: 'var(--primary)' }}>
+                        <Link
+                          href="/chinh-sach-bao-mat"
+                          className="hover:underline"
+                          style={{ color: 'var(--primary)' }}
+                        >
                           Chính sách bảo mật
-                        </a>{' '}
+                        </Link>{' '}
                         và cho phép {generalInfo?.companyName || 'CMS'} liên hệ với tôi theo thông
                         tin đã cung cấp.
                       </label>

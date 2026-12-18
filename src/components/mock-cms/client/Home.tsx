@@ -20,7 +20,6 @@ import {
   Award,
   Building2,
   Activity,
-  Send,
   Calendar,
   Layers,
 } from 'lucide-react';

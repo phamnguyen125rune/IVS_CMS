@@ -8,6 +8,7 @@ import type {
   ReqUpdateBannerDTO,
   StatsItem,
 } from '@/types/banner.type';
+import { useToast } from '@/components/ui';
 import BannerLivePreview from './BannerLivePreview';
 
 interface BannerFormModalProps {
@@ -25,6 +26,7 @@ export default function BannerFormModal({
   initialData,
   loading = false,
 }: BannerFormModalProps) {
+  const toast = useToast();
   const [formData, setFormData] = useState<ReqCreateBannerDTO>({
     title: '',
     highlightText: '',
@@ -124,7 +126,7 @@ export default function BannerFormModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      alert('Vui lòng nhập tiêu đề chính của Banner.');
+      toast.warning('Vui lòng nhập tiêu đề chính của Banner.');
       return;
     }
     onSubmit({
