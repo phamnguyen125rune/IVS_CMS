@@ -147,6 +147,7 @@ export default function PostContentPanel({
               onTitleChange(event.target.value);
               resizeTextarea(event.currentTarget);
             }}
+            disabled={disabled}
             rows={1}
             placeholder="Tiêu đề bài viết..."
             className="block w-full resize-none overflow-hidden border-b pb-2 text-2xl font-extrabold leading-snug outline-none transition-colors placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)] sm:text-3xl"
@@ -168,6 +169,7 @@ export default function PostContentPanel({
               name="slug"
               value={formData.slug}
               onChange={onChange}
+              disabled={disabled}
               placeholder="duong-dan-tinh"
               className="flex-1 rounded-lg border px-2.5 py-1 outline-none transition-colors focus:border-[var(--primary)] focus:bg-[var(--surface)]"
               style={{
@@ -188,6 +190,7 @@ export default function PostContentPanel({
                 onChange(event);
                 resizeTextarea(event.currentTarget);
               }}
+              disabled={disabled}
               rows={2}
               placeholder="Tóm tắt ngắn bài viết..."
               className="block w-full resize-none overflow-hidden rounded-xl border px-4 py-2.5 text-sm leading-relaxed outline-none transition-all placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
@@ -206,6 +209,7 @@ export default function PostContentPanel({
               value={formData.content}
               onChange={onContentChange}
               placeholder="Bắt đầu nội dung bài viết ở đây..."
+              readOnly={disabled}
             />
 
             <p className="mt-2 text-sm" role="status" style={{ color: 'var(--text-muted)' }}>
@@ -220,6 +224,7 @@ export default function PostContentPanel({
             <button
               type="button"
               onClick={() => onFullscreenChange(true)}
+              disabled={disabled}
               className="group mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-2.5 text-xs font-semibold transition-all hover:border-[var(--primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-text)]"
               style={{
                 background: 'var(--surface-secondary)',

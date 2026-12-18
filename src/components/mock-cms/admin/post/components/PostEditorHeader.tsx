@@ -3,6 +3,7 @@ import { ArrowLeft, Save, Send } from 'lucide-react';
 interface PostEditorHeaderProps {
   isEditMode: boolean;
   id: number | null;
+  canEdit: boolean;
   disabled: boolean;
   onBack: () => void;
   onSaveDraft: () => void;
@@ -12,6 +13,7 @@ interface PostEditorHeaderProps {
 export default function PostEditorHeader({
   isEditMode,
   id,
+  canEdit,
   disabled,
   onBack,
   onSaveDraft,
@@ -39,7 +41,7 @@ export default function PostEditorHeader({
             className="font-display text-xl font-bold leading-none"
             style={{ color: 'var(--text)' }}
           >
-            {isEditMode ? 'Chỉnh sửa bài viết' : 'Soạn thảo bài viết'}
+            {isEditMode ? (canEdit ? 'Chỉnh sửa bài viết' : 'Chi tiết bài viết') : 'Soạn thảo bài viết'}
           </h1>
 
           <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -48,7 +50,7 @@ export default function PostEditorHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      {canEdit && <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={onBack}
@@ -86,7 +88,7 @@ export default function PostEditorHeader({
           <Send size={15} />
           Gửi duyệt
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

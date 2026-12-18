@@ -1,75 +1,60 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  Bookmark,
-  CheckCircle,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  Eye,
-  Globe,
-  Search,
-  Share2,
-  X,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle, Eye, Search, XCircle } from 'lucide-react';
 
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Modal from '@/components/ui/Modal';
 import { postService } from '@/services/post.service';
-import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
+import type { PostReviewAction, ResPostDTO, ResPostListDTO, ResPostReviewDTO } from '@/types/post.type';
 import { sanitizeHtmlContent } from '@/utils/sanitize';
+import { formatPostDateTime } from '@/utils/post-view';
 
-type ModalType = 'preview' | 'reject' | null;
-type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+import { usePostPermissions } from './post/hooks/usePostPermissions';
+import { POST_STATUS_CONFIG } from './post/post.constants';
 
-const APPROVAL_STATUS_OPTIONS: Array<{ value: ApprovalStatus; label: string }> = [
+type ReviewTab = Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
+type OpenModal = 'preview' | 'reject' | null;
+
+const REVIEW_TABS: Array<{ value: ReviewTab; label: string }> = [
   { value: 'PENDING', label: 'Chờ duyệt' },
   { value: 'APPROVED', label: 'Đã duyệt' },
-  { value: 'REJECTED', label: 'Bị từ chối' },
+  { value: 'REJECTED', label: 'Từ chối' },
 ];
 
-const statusConfig: Record<ApprovalStatus, { label: string; className: string }> = {
-  PENDING: {
-    label: 'Chờ duyệt',
-    className: 'bg-[var(--warning-light)] text-[var(--warning)]',
-  },
-  APPROVED: {
-    label: 'Đã duyệt',
-    className: 'bg-[var(--success-light)] text-[var(--success)]',
-  },
-  REJECTED: {
-    label: 'Bị từ chối',
-    className: 'bg-[var(--error-light)] text-[var(--error)]',
-  },
+const REVIEW_ACTION_LABEL: Record<PostReviewAction, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
 };
+
+function reviewerName(review?: ResPostReviewDTO | null) {
+  return review?.reviewerName || review?.reviewer?.fullName || '—';
+}
 
 export default function PostApproval() {
   const requestId = useRef(0);
-
+  const { permissions, loading: permissionsLoading, error: permissionsError } =
+    usePostPermissions();
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
-  const [activeStatus, setActiveStatus] = useState<ApprovalStatus>('PENDING');
-  const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<ReviewTab>('PENDING');
+  const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
-  const pageSize = 10;
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-
-  const [modal, setModal] = useState<{
-    type: ModalType;
-    post: ResPostDTO | ResPostListDTO | null;
-  }>({ type: null, post: null });
-
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
   const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [toast, setToast] = useState<{
-    message: string;
-    type: 'success' | 'error';
-  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [openModal, setOpenModal] = useState<OpenModal>(null);
+  const [selectedPost, setSelectedPost] = useState<ResPostListDTO | ResPostDTO | null>(null);
+  const [reviewHistory, setReviewHistory] = useState<ResPostReviewDTO[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [rejectComment, setRejectComment] = useState('');
+  const [rejectError, setRejectError] = useState('');
+  const [publishConfirmation, setPublishConfirmation] = useState<ResPostListDTO | null>(null);
+  const pageSize = 10;
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
@@ -77,1411 +62,410 @@ export default function PostApproval() {
   };
 
   const fetchPosts = useCallback(async () => {
+    if (permissionsLoading || permissionsError || !permissions.reviewView) {
+      setLoading(false);
+      return;
+    }
     const currentRequest = ++requestId.current;
     setLoading(true);
-    setErrorMessage('');
-
+    setError('');
     try {
       const response = await postService.getPosts(
-        {
-          status: activeStatus,
-          keyword: search.trim() || undefined,
-        },
+        { status: activeTab, keyword: keyword.trim() || undefined },
         page,
         pageSize
       );
-
       if (currentRequest !== requestId.current) return;
-
       const pages = response.meta?.pages || 0;
-
       if (pages > 0 && page > pages) {
         setPage(pages);
         return;
       }
-
       setPosts(response.result || []);
       setTotal(response.meta?.total || 0);
       setTotalPages(pages);
-    } catch (error) {
+    } catch (reason) {
       if (currentRequest !== requestId.current) return;
-
       setPosts([]);
       setTotal(0);
       setTotalPages(0);
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể tải danh sách kiểm duyệt.'
-      );
+      setError(reason instanceof Error ? reason.message : 'Không thể tải danh sách kiểm duyệt.');
     } finally {
-      if (currentRequest === requestId.current) {
-        setLoading(false);
-      }
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [activeStatus, page, search]);
+  }, [activeTab, keyword, page, permissions.reviewView, permissionsLoading, permissionsError]);
 
   useEffect(() => {
-    const timer = window.setTimeout(fetchPosts, 350);
-
+    const timer = window.setTimeout(() => void fetchPosts(), 300);
     return () => window.clearTimeout(timer);
   }, [fetchPosts]);
 
-  const handleOpenPreview = async (postItem: ResPostListDTO) => {
-    setModal({ type: 'preview', post: postItem });
-    setPreviewLoading(true);
-
+  const openPreview = async (post: ResPostListDTO) => {
+    setOpenModal('preview');
+    setSelectedPost(post);
+    setReviewHistory([]);
+    setDetailLoading(true);
     try {
-      const detailPost = await postService.getPostById(postItem.id);
-      setModal({ type: 'preview', post: detailPost });
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Không thể tải chi tiết bài viết.',
-        'error'
-      );
+      const [detail, reviews] = await Promise.all([
+        postService.getPostById(post.id),
+        permissions.reviewView ? postService.getPostReviews(post.id) : Promise.resolve([]),
+      ]);
+      setSelectedPost(detail);
+      setReviewHistory(reviews);
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : 'Không thể tải chi tiết bài viết.', 'error');
     } finally {
-      setPreviewLoading(false);
+      setDetailLoading(false);
     }
   };
 
-  const approve = async (id: number) => {
+  const approve = async (post: ResPostListDTO, publishImmediately: boolean) => {
+    setBusy(true);
     try {
-      await postService.reviewPost(id, {
+      await postService.reviewPost(post.id, {
         action: 'APPROVED',
         comment: 'Bài viết đã được duyệt',
+        publishImmediately,
       });
-
-      setModal({ type: null, post: null });
-
-      showToast('Bài viết đã được duyệt.', 'success');
-
-      if (posts.length === 1 && page > 1) {
-        setPage((current) => current - 1);
-      } else {
-        await fetchPosts();
-      }
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể duyệt bài viết.', 'error');
+      setPublishConfirmation(null);
+      showToast(
+        publishImmediately ? 'Bài viết đã được duyệt và xuất bản.' : 'Bài viết đã được duyệt.',
+        'success'
+      );
+      await fetchPosts();
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : 'Không thể duyệt bài viết.', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
   const reject = async () => {
-    if (!modal.post || !rejectReason.trim()) return;
-
+    const comment = rejectComment.trim();
+    if (!selectedPost) return;
+    if (!comment) {
+      setRejectError('Vui lòng nhập lý do từ chối.');
+      return;
+    }
+    setBusy(true);
+    setRejectError('');
     try {
-      await postService.reviewPost(modal.post.id, {
-        action: 'REJECTED',
-        comment: rejectReason.trim(),
-      });
-
-      setModal({ type: null, post: null });
-      setRejectReason('');
-
+      await postService.reviewPost(selectedPost.id, { action: 'REJECTED', comment });
+      setOpenModal(null);
+      setSelectedPost(null);
+      setRejectComment('');
       showToast('Bài viết đã bị từ chối.', 'success');
-
-      if (posts.length === 1 && page > 1) {
-        setPage((current) => current - 1);
-      } else {
-        await fetchPosts();
-      }
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể từ chối bài viết.', 'error');
+      await fetchPosts();
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : 'Không thể từ chối bài viết.', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const pageTitle =
-    activeStatus === 'PENDING'
-      ? 'Bài viết chờ duyệt'
-      : activeStatus === 'APPROVED'
-        ? 'Bài viết đã duyệt'
-        : 'Bài viết bị từ chối';
+  const startReject = (post: ResPostListDTO | ResPostDTO) => {
+    setSelectedPost(post);
+    setRejectComment('');
+    setRejectError('');
+    setOpenModal('reject');
+  };
 
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const setTab = (tab: ReviewTab) => {
+    setActiveTab(tab);
+    setPage(1);
+  };
 
-  const to = Math.min(page * pageSize, total);
+  const currentStatus = selectedPost?.status;
+  const canRejectSelected =
+    permissions.reviewCreate &&
+    (activeTab === 'PENDING' || (activeTab === 'APPROVED' && currentStatus === 'APPROVED'));
 
   return (
     <div className="relative p-6" style={{ color: 'var(--text)' }}>
-      {/* ================= TOAST ================= */}
       {toast && (
         <div
-          className={`fixed top-5 right-5 z-[100] flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium shadow-xl ${
+          role="status"
+          className={`fixed right-5 top-5 z-[100] rounded-xl px-4 py-3 text-sm font-medium shadow-xl ${
             toast.type === 'success' ? 'bg-[var(--success)]' : 'bg-[var(--error)]'
           }`}
           style={{ color: 'var(--primary-foreground)' }}
         >
-          {toast.type === 'success' ? <CheckCircle size={16} /> : <XCircle size={16} />}
-
           {toast.message}
         </div>
       )}
 
-      {/* ================= ERROR ================= */}
-      {errorMessage && (
+      {(permissionsLoading || permissionsError) && (
         <div
-          role="alert"
-          className="mb-4 flex justify-between gap-4 rounded-xl p-4 text-sm"
+          role={permissionsError ? 'alert' : 'status'}
+          className="mb-4 rounded-xl p-4 text-sm"
           style={{
-            background: 'var(--error-light)',
-            color: 'var(--error)',
+            background: permissionsError ? 'var(--error-light)' : 'var(--surface)',
+            color: permissionsError ? 'var(--error)' : 'var(--text-secondary)',
           }}
         >
-          <span>{errorMessage}</span>
-
-          <button className="shrink-0 font-medium underline" onClick={fetchPosts}>
+          {permissionsError || 'Đang xác minh quyền truy cập...'}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="mb-4 flex justify-between rounded-xl p-4 text-sm" style={{ background: 'var(--error-light)', color: 'var(--error)' }}>
+          <span>{error}</span>
+          <button type="button" className="underline" onClick={() => void fetchPosts()}>
             Tải lại
           </button>
         </div>
       )}
 
-      {/* ================= HEADER ================= */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-xl font-bold" style={{ color: 'var(--text)' }}>
-            {pageTitle}
-          </h1>
+      <header className="mb-6">
+        <h1 className="font-display text-xl font-bold" style={{ color: 'var(--text)' }}>
+          Quản lý kiểm duyệt
+        </h1>
+        <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
+          {total} bài viết phù hợp · trạng thái bài viết và kết quả kiểm duyệt được hiển thị riêng.
+        </p>
+      </header>
 
-          <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {total} bài viết phù hợp bộ lọc
-          </p>
-        </div>
-      </div>
-
-      {/* ================= FILTER ================= */}
-      <div
-        className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border p-4"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div className="relative min-w-56 flex-1">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2"
-            style={{ color: 'var(--text-placeholder)' }}
-          />
-
-          <input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm theo tiêu đề, slug hoặc tóm tắt..."
-            className="
-              w-full rounded-lg border
-              py-2 pl-9 pr-3 text-sm outline-none
-              focus:border-[var(--primary)]
-            "
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {APPROVAL_STATUS_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                setActiveStatus(option.value);
-                setPage(1);
-              }}
-              className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                activeStatus === option.value ? '' : 'hover:bg-[var(--hover)]'
-              }`}
-              style={
-                activeStatus === option.value
-                  ? {
-                      background: 'var(--primary)',
-                      color: 'var(--primary-foreground)',
-                    }
-                  : {
-                      color: 'var(--text-muted)',
-                    }
-              }
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ================= TABLE ================= */}
-      <div
-        className="overflow-hidden rounded-xl border"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead>
-              <tr
-                className="border-b"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
+      {permissions.reviewView && !permissionsError ? (
+        <>
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+            <div className="relative min-w-56 flex-1">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+              <input
+                value={keyword}
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  setPage(1);
                 }}
-              >
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Tiêu đề
-                </th>
-
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Danh mục
-                </th>
-
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Tác giả
-                </th>
-
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Ngày tạo
-                </th>
-
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Trạng thái
-                </th>
-
-                <th
-                  className="px-5 py-3 text-right text-xs font-semibold uppercase"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Hành động
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-12 text-center"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    <div
-                      className="
-                        mx-auto mb-3 h-8 w-8 animate-spin
-                        rounded-full border-4
-                        border-[var(--primary)]
-                        border-t-transparent
-                      "
-                    />
-                    Đang tải...
-                  </td>
-                </tr>
-              ) : posts.length > 0 ? (
-                posts.map((post) => {
-                  const currentStatus = post.status as ApprovalStatus;
-
-                  const currentStatusConfig = statusConfig[currentStatus];
-
-                  return (
-                    <tr
-                      key={post.id}
-                      className="border-t hover:bg-[var(--hover)]"
-                      style={{
-                        borderColor: 'var(--border)',
-                      }}
-                    >
-                      {/* TITLE */}
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="max-w-sm truncate font-medium"
-                          style={{ color: 'var(--text)' }}
-                        >
-                          {post.title}
-                        </div>
-
-                        <div
-                          className="mt-1 max-w-sm truncate text-xs"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          {post.summary || 'Không có tóm tắt'}
-                        </div>
-                      </td>
-
-                      {/* CATEGORY */}
-                      <td className="px-5 py-3.5">
-                        <span
-                          className="
-                            rounded-full px-2.5 py-1 text-xs
-                          "
-                          style={{
-                            background: 'var(--surface-tertiary)',
-                            color: 'var(--text-secondary)',
-                          }}
-                        >
-                          {post.category?.name || 'Không có'}
-                        </span>
-                      </td>
-
-                      {/* AUTHOR */}
-                      <td
-                        className="px-5 py-3.5 text-xs"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {post.author?.name || 'System'}
-                      </td>
-
-                      {/* CREATED DATE */}
-                      <td
-                        className="px-5 py-3.5 text-xs"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {post.createdAt ? formatDate(post.createdAt) : '---'}
-                      </td>
-
-                      {/* STATUS */}
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${currentStatusConfig.className}`}
-                        >
-                          {currentStatusConfig.label}
-                        </span>
-                      </td>
-
-                      {/* ACTION */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => handleOpenPreview(post)}
-                            className="
-                              rounded-lg p-1.5
-                              transition-colors
-                              hover:text-[var(--primary)]
-                            "
-                            style={{
-                              color: 'var(--text-muted)',
-                            }}
-                            title="Xem trước"
-                          >
-                            <Eye size={14} />
-                          </button>
-
-                          {currentStatus === 'PENDING' && (
-                            <>
-                              <button
-                                onClick={() => approve(post.id)}
-                                className="
-                                  rounded-lg p-1.5
-                                  transition-colors
-                                  hover:text-[var(--success)]
-                                "
-                                style={{
-                                  color: 'var(--text-muted)',
-                                }}
-                                title="Duyệt bài"
-                              >
-                                <CheckCircle size={14} />
-                              </button>
-
-                              <button
-                                onClick={() => {
-                                  setModal({
-                                    type: 'reject',
-                                    post,
-                                  });
-                                  setRejectReason('');
-                                }}
-                                className="
-                                  rounded-lg p-1.5
-                                  transition-colors
-                                  hover:text-[var(--error)]
-                                "
-                                style={{
-                                  color: 'var(--text-muted)',
-                                }}
-                                title="Từ chối"
-                              >
-                                <XCircle size={14} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-12 text-center"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    Không có bài viết ở trạng thái này
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* ================= PAGINATION ================= */}
-        {!loading && total > 0 && (
-          <div
-            className="
-              flex flex-col justify-between gap-3
-              border-t px-5 py-4
-              sm:flex-row sm:items-center
-            "
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Hiển thị{' '}
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                {from}
-              </span>{' '}
-              -{' '}
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                {to}
-              </span>{' '}
-              trong{' '}
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                {total}
-              </span>{' '}
-              bài viết
+                placeholder="Tìm tiêu đề, slug hoặc tóm tắt..."
+                className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm"
+                style={{ background: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--border)' }}
+              />
             </div>
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc theo kết quả kiểm duyệt">
+              {REVIEW_TABS.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.value}
+                  onClick={() => setTab(tab.value)}
+                  className="rounded-lg px-3 py-2 text-xs font-medium"
+                  style={
+                    activeTab === tab.value
+                      ? { background: 'var(--primary)', color: 'var(--primary-foreground)' }
+                      : { color: 'var(--text-muted)' }
+                  }
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            <Pagination current={page} total={totalPages} onChange={setPage} />
+          <div className="overflow-hidden rounded-xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1150px] text-sm">
+                <thead>
+                  <tr className="border-b" style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}>
+                    {['Tiêu đề', 'Danh mục', 'Tác giả', 'Kết quả kiểm duyệt', 'Trạng thái bài viết', 'Người kiểm duyệt / Thời gian', 'Ghi chú / Lý do', 'Thao tác'].map((heading) => (
+                      <th key={heading} className="px-4 py-3 text-left text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={8} className="px-5 py-12 text-center" style={{ color: 'var(--text-muted)' }}>Đang tải...</td></tr>
+                  ) : posts.length ? posts.map((post) => {
+                    const latest = post.latestReview;
+                    const lifecycle = POST_STATUS_CONFIG[post.status];
+                    return (
+                      <tr key={post.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                        <td className="max-w-64 px-4 py-3.5">
+                          <div className="truncate font-medium" title={post.title} style={{ color: 'var(--text)' }}>{post.title}</div>
+                          <div className="mt-1 truncate text-xs" style={{ color: 'var(--text-muted)' }}>{post.slug}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs" style={{ color: 'var(--text-secondary)' }}>{post.category?.name || '—'}</td>
+                        <td className="px-4 py-3.5 text-xs" style={{ color: 'var(--text-secondary)' }}>{post.author?.name || '—'}</td>
+                        <td className="px-4 py-3.5">
+                          {latest ? (
+                            <span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ background: latest.action === 'APPROVED' ? 'var(--success-light)' : latest.action === 'REJECTED' ? 'var(--error-light)' : 'var(--warning-light)', color: latest.action === 'APPROVED' ? 'var(--success)' : latest.action === 'REJECTED' ? 'var(--error)' : 'var(--warning)' }}>
+                              {REVIEW_ACTION_LABEL[latest.action]}
+                            </span>
+                          ) : <span style={{ color: 'var(--text-muted)' }}>Chưa có</span>}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${lifecycle.className}`}>{lifecycle.label}</span>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          <span>{reviewerName(latest)}</span>
+                          <span className="mt-1 block text-[11px]" style={{ color: 'var(--text-muted)' }}>{latest?.createdAt ? formatPostDateTime(latest.createdAt) : '—'}</span>
+                        </td>
+                        <td className="max-w-56 truncate px-4 py-3.5 text-xs" title={latest?.comment || ''} style={{ color: 'var(--text-secondary)' }}>{latest?.comment || '—'}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center justify-end gap-1">
+                            <button type="button" onClick={() => void openPreview(post)} title="Xem trước và lịch sử" className="rounded-lg p-1.5" style={{ color: 'var(--text-muted)' }}>
+                              <Eye size={15} />
+                            </button>
+                            {permissions.reviewCreate && activeTab === 'PENDING' && (
+                              <>
+                                <button type="button" disabled={busy} onClick={() => void approve(post, false)} title="Duyệt" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--success)' }}>
+                                  <CheckCircle size={15} />
+                                </button>
+                                {permissions.update && (
+                                  <button type="button" disabled={busy} onClick={() => setPublishConfirmation(post)} title="Duyệt và xuất bản ngay" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--primary)' }}>
+                                    <CheckCircle size={15} />
+                                  </button>
+                                )}
+                                <button type="button" disabled={busy} onClick={() => startReject(post)} title="Từ chối" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--error)' }}>
+                                  <XCircle size={15} />
+                                </button>
+                              </>
+                            )}
+                            {permissions.reviewCreate && activeTab === 'APPROVED' && post.status === 'APPROVED' && (
+                              <button type="button" disabled={busy} onClick={() => startReject(post)} title="Từ chối lại bài đã duyệt" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--error)' }}>
+                                <XCircle size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr><td colSpan={8} className="px-5 py-12 text-center" style={{ color: 'var(--text-muted)' }}>Không có bài viết phù hợp.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {!loading && total > 0 && (
+              <div className="flex items-center justify-between border-t px-5 py-4 text-xs" style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
+                <span>Hiển thị {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}</span>
+                <div className="flex gap-2">
+                  <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="rounded border px-3 py-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>Trước</button>
+                  <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)} className="rounded border px-3 py-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>Sau</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : !permissionsLoading && !permissionsError ? (
+        <div role="alert" className="rounded-xl border p-6 text-sm" style={{ borderColor: 'var(--border)' }}>
+          Bạn không có quyền xem danh sách kiểm duyệt.
+        </div>
+      ) : null}
+
+      <Modal
+        open={openModal === 'preview'}
+        onClose={() => {
+          setOpenModal(null);
+          setSelectedPost(null);
+        }}
+        title="Chi tiết bài viết và lịch sử kiểm duyệt"
+        size="xl"
+      >
+        {detailLoading ? <p className="py-10 text-center">Đang tải chi tiết...</p> : selectedPost && (
+          <div className="space-y-6">
+            <section>
+              <h3 className="text-xl font-bold">{selectedPost.title}</h3>
+              {'summary' in selectedPost && selectedPost.summary && <p className="mt-2 text-sm text-text-secondary">{selectedPost.summary}</p>}
+              {'mediaList' in selectedPost && selectedPost.mediaList?.[0]?.filePath && (
+                <img src={selectedPost.mediaList[0].filePath} alt="" className="mt-4 max-h-72 w-full rounded-xl object-cover" />
+              )}
+              <p className="mt-3 text-xs text-text-muted">
+                {selectedPost.category?.name || '—'} · {selectedPost.author?.name || '—'}
+              </p>
+              {'tags' in selectedPost && selectedPost.tags && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedPost.tags.map((tag) => <span key={tag.id} className="rounded-full bg-surface-secondary px-2.5 py-1 text-xs">{tag.name}</span>)}
+                </div>
+              )}
+              {'content' in selectedPost && (
+                <article
+                  className="prose mt-5 max-w-none border-t border-border pt-5"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(selectedPost.content || '') }}
+                />
+              )}
+            </section>
+            {permissions.reviewView && (
+              <section>
+                <h3 className="mb-4 font-semibold">Lịch sử kiểm duyệt</h3>
+                {reviewHistory.length ? (
+                  <ol className="space-y-4 border-l border-border pl-5">
+                    {reviewHistory.map((review) => (
+                      <li key={review.reviewId} className="relative">
+                        <span className="absolute -left-[25px] top-1 h-3 w-3 rounded-full border-2 border-surface" style={{ background: review.action === 'APPROVED' ? 'var(--success)' : review.action === 'REJECTED' ? 'var(--error)' : 'var(--warning)' }} />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ background: review.action === 'APPROVED' ? 'var(--success-light)' : review.action === 'REJECTED' ? 'var(--error-light)' : 'var(--warning-light)', color: review.action === 'APPROVED' ? 'var(--success)' : review.action === 'REJECTED' ? 'var(--error)' : 'var(--warning)' }}>{REVIEW_ACTION_LABEL[review.action]}</span>
+                          <span className="text-sm font-medium">{review.reviewerName || review.reviewer?.fullName || '—'}</span>
+                          <time className="text-xs text-text-muted">{formatPostDateTime(review.createdAt)}</time>
+                        </div>
+                        {review.comment && <p className="mt-2 whitespace-pre-wrap text-sm text-text-secondary">{review.comment}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                ) : <p className="text-sm text-text-muted">Chưa có lịch sử kiểm duyệt.</p>}
+              </section>
+            )}
+            {permissions.reviewCreate && canRejectSelected && (
+              <button type="button" onClick={() => startReject(selectedPost)} className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ borderColor: 'var(--error)', color: 'var(--error)' }}>
+                Từ chối bài viết
+              </button>
+            )}
           </div>
         )}
-      </div>
+      </Modal>
 
-      {/* =========================================================
-          MODAL 1: PREVIEW
-          ========================================================= */}
-      {modal.type === 'preview' && modal.post && (
-        <div
-          className="
-            fixed inset-0 z-50
-            flex items-center justify-center
-            bg-black/70 p-4 backdrop-blur-sm
-            sm:p-6
-          "
-          onClick={() =>
-            setModal({
-              type: null,
-              post: null,
-            })
+      <Modal
+        open={openModal === 'reject'}
+        onClose={() => {
+          if (!busy) {
+            setOpenModal(null);
+            setSelectedPost(null);
           }
-        >
-          <div
-            className="
-              flex h-full max-h-[92vh]
-              w-full max-w-[1400px]
-              flex-col overflow-hidden
-              rounded-2xl shadow-2xl
-            "
-            style={{
-              background: 'var(--surface-tertiary)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* ================= PREVIEW HEADER ================= */}
-            <div
-              className="
-                z-10 flex shrink-0
-                items-center justify-between
-                border-b px-6 py-3
-                shadow-sm
-              "
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className="
-                    flex items-center gap-1.5
-                    rounded px-2.5 py-1.5
-                    text-xs font-semibold
-                  "
-                  style={{
-                    background: 'var(--warning-light)',
-                    color: 'var(--warning)',
-                  }}
-                >
-                  <Clock size={14} />
+        }}
+        title="Từ chối bài viết"
+        description={selectedPost ? `Bài viết: ${selectedPost.title}` : undefined}
+        footer={
+          <>
+            <button type="button" onClick={() => setOpenModal(null)} disabled={busy} className="rounded-lg border px-4 py-2 text-sm" style={{ borderColor: 'var(--border)' }}>Hủy</button>
+            <button type="button" onClick={() => void reject()} disabled={busy || !rejectComment.trim()} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50" style={{ background: 'var(--error)', color: 'white' }}>Từ chối</button>
+          </>
+        }
+      >
+        {activeTab === 'APPROVED' && selectedPost?.status === 'APPROVED' && (
+          <p className="mb-3 rounded-lg p-3 text-sm" style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}>
+            Lượt từ chối này sẽ được ghi mới vào lịch sử kiểm duyệt và đưa bài viết về trạng thái REJECTED.
+          </p>
+        )}
+        <label htmlFor="reject-comment" className="mb-2 block text-sm font-medium">Lý do từ chối <span className="text-error">*</span></label>
+        <textarea
+          id="reject-comment"
+          value={rejectComment}
+          onChange={(event) => {
+            setRejectComment(event.target.value);
+            if (event.target.value.trim()) setRejectError('');
+          }}
+          rows={5}
+          required
+          aria-invalid={Boolean(rejectError)}
+          className="w-full rounded-lg border p-3 text-sm"
+          style={{ background: 'var(--surface)', color: 'var(--text)', borderColor: rejectError ? 'var(--error)' : 'var(--border)' }}
+        />
+        {rejectError && <p role="alert" className="mt-1 text-sm text-error">{rejectError}</p>}
+      </Modal>
 
-                  <span>
-                    {statusConfig[(modal.post.status as ApprovalStatus) || 'PENDING']?.label ||
-                      'Đang kiểm duyệt'}
-                  </span>
-                </span>
-
-                <span
-                  className="
-                    border-l pl-3
-                    text-xs font-medium
-                  "
-                  style={{
-                    color: 'var(--text-muted)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  Chế độ xem trước (Giao diện Desktop)
-                </span>
-              </div>
-
-              <button
-                onClick={() =>
-                  setModal({
-                    type: null,
-                    post: null,
-                  })
-                }
-                className="
-                  rounded-full p-1.5
-                  transition-colors
-                  hover:bg-[var(--hover)]
-                "
-                style={{
-                  color: 'var(--text-muted)',
-                  background: 'var(--surface-tertiary)',
-                }}
-                title="Đóng xem trước"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* ================= PREVIEW CONTENT ================= */}
-            <div
-              className="
-                flex w-full flex-1
-                justify-center
-                overflow-y-auto
-                p-4
-                sm:p-6
-              "
-              style={{
-                background: 'var(--surface-tertiary)',
-              }}
-            >
-              <div
-                className="
-                  flex h-full
-                  w-full max-w-[1280px]
-                  flex-col overflow-y-auto
-                  rounded-xl
-                  border
-                  shadow-xl
-                "
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                {/* ================= MOCKUP HEADER ================= */}
-
-                <div
-                  className="
-                    shrink-0
-                    border-b
-                    select-none
-                    pointer-events-none
-                  "
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  {/* TOP BAR OF MOCKUP */}
-                  <div
-                    className="
-                      flex items-center
-                      justify-end
-                      border-b px-6 py-1
-                      text-xs
-                    "
-                    style={{
-                      background: '#0f172a',
-                      borderColor: '#1e293b',
-                      color: '#94a3b8',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="cursor-pointer hover:text-white">
-                        <Share2 size={12} />
-                      </span>
-
-                      <span className="cursor-pointer hover:text-white">
-                        <ExternalLink size={12} />
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* MAIN NAV */}
-                  <div className="flex items-center justify-between px-6 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className="
-                          flex h-9 w-9
-                          items-center justify-center
-                          rounded-xl
-                          text-base font-bold text-white
-                        "
-                        style={{
-                          background: 'var(--primary)',
-                        }}
-                      >
-                        C
-                      </div>
-
-                      <span
-                        className="
-                          font-display
-                          text-lg font-bold
-                        "
-                        style={{
-                          color: 'var(--text)',
-                        }}
-                      >
-                        CMS
-                      </span>
-                    </div>
-
-                    <nav className="flex items-center gap-1">
-                      {[
-                        {
-                          label: 'Trang chủ',
-                          hasChildren: false,
-                          active: false,
-                        },
-                        {
-                          label: 'Giới thiệu',
-                          hasChildren: false,
-                          active: false,
-                        },
-                        {
-                          label: 'Bài viết',
-                          hasChildren: true,
-                          active: true,
-                        },
-                        {
-                          label: 'Dự án',
-                          hasChildren: true,
-                          active: false,
-                        },
-                        {
-                          label: 'Khách hàng',
-                          hasChildren: false,
-                          active: false,
-                        },
-                        {
-                          label: 'Tuyển dụng',
-                          hasChildren: false,
-                          active: false,
-                        },
-                        {
-                          label: 'Liên hệ',
-                          hasChildren: false,
-                          active: false,
-                        },
-                      ].map((item) => (
-                        <div
-                          key={item.label}
-                          className={`
-                            flex items-center gap-1
-                            rounded-lg px-3 py-2
-                            text-sm font-medium
-                            ${
-                              item.active
-                                ? 'font-semibold text-blue-600'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }
-                          `}
-                        >
-                          <span>{item.label}</span>
-
-                          {item.hasChildren && <ChevronDown size={13} className="text-slate-400" />}
-                        </div>
-                      ))}
-                    </nav>
-
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="
-                          flex items-center gap-1.5
-                          rounded-lg border
-                          px-2.5 py-1.5
-                          text-xs font-medium
-                        "
-                        style={{
-                          color: '#475569',
-                          borderColor: '#e2e8f0',
-                          background: '#ffffff',
-                        }}
-                      >
-                        <Globe size={13} className="text-slate-500" />
-
-                        <span>🇻🇳</span>
-
-                        <ChevronDown size={11} className="text-slate-400" />
-                      </div>
-
-                      <div
-                        className="
-                          rounded-lg p-1.5
-                          text-slate-500
-                          hover:bg-slate-50
-                        "
-                      >
-                        <Search size={17} />
-                      </div>
-
-                      <div
-                        className="
-                          rounded-lg px-4 py-2
-                          text-sm font-semibold
-                          text-white shadow-sm
-                        "
-                        style={{
-                          background: 'var(--primary)',
-                        }}
-                      >
-                        Liên hệ ngay
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ================= POST BODY ================= */}
-                <div
-                  className="
-                    mx-auto grid
-                    w-full max-w-7xl
-                    grid-cols-12
-                    gap-10
-                    px-8 py-8
-                  "
-                >
-                  {/* MAIN COLUMN */}
-                  <div className="col-span-8">
-                    <div
-                      className="
-                        mb-6 flex w-fit
-                        cursor-pointer items-center gap-2
-                        text-sm
-                        hover:text-blue-600
-                      "
-                      style={{
-                        color: '#64748b',
-                      }}
-                    >
-                      <ArrowLeft size={16} />
-                      Quay lại danh sách bài viết
-                    </div>
-
-                    <div className="mb-4 flex gap-2">
-                      {modal.post.category?.name && (
-                        <span
-                          className="
-                            rounded-full
-                            bg-blue-600
-                            px-3 py-1
-                            text-xs font-semibold
-                            text-white
-                          "
-                        >
-                          {modal.post.category.name}
-                        </span>
-                      )}
-                    </div>
-
-                    <h1
-                      className="
-                        mb-6
-                        font-display
-                        text-[32px]
-                        font-bold
-                        leading-[1.3]
-                      "
-                      style={{
-                        color: '#0f172a',
-                      }}
-                    >
-                      {modal.post.title}
-                    </h1>
-
-                    <div
-                      className="
-                        mb-6 flex
-                        items-center justify-between
-                        border-b py-4
-                      "
-                      style={{
-                        borderColor: '#f1f5f9',
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="
-                            flex h-10 w-10
-                            items-center justify-center
-                            rounded-full
-                            bg-blue-100
-                            text-sm font-bold
-                            text-blue-600
-                          "
-                        >
-                          {modal.post.author?.name?.charAt(0) || 'A'}
-                        </div>
-
-                        <div>
-                          <p className="text-sm font-bold text-slate-800">
-                            {modal.post.author?.name || 'Tác giả ẩn danh'}
-                          </p>
-
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {modal.post.createdAt ? formatDate(modal.post.createdAt) : 'Vừa xong'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          className="
-                            rounded-full border
-                            p-2 text-slate-400
-                            transition-colors
-                            hover:text-slate-600
-                          "
-                        >
-                          <Share2 size={16} />
-                        </button>
-
-                        <button
-                          className="
-                            rounded-full border
-                            p-2 text-slate-400
-                            transition-colors
-                            hover:text-slate-600
-                          "
-                        >
-                          <Bookmark size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* FEATURED IMAGE */}
-                    {(() => {
-                      const imageUrl =
-                        'featuredMedia' in modal.post && modal.post.featuredMedia
-                          ? modal.post.featuredMedia
-                          : 'mediaList' in modal.post && modal.post.mediaList?.[0]?.filePath
-                            ? modal.post.mediaList[0].filePath
-                            : null;
-
-                      return imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={imageUrl}
-                          className="
-                            mb-8 aspect-[16/9]
-                            w-full rounded-2xl
-                            bg-slate-100 object-cover
-                          "
-                          alt={modal.post.title}
-                        />
-                      ) : null;
-                    })()}
-
-                    {/* CONTENT */}
-                    <div className="space-y-5 pb-8 text-[16px] text-slate-700 leading-relaxed">
-                      {modal.post.summary && (
-                        <p className="text-lg font-medium text-slate-900">{modal.post.summary}</p>
-                      )}
-
-                      {previewLoading ? (
-                        <div className="py-10 text-center text-slate-400">
-                          Đang tải toàn bộ nội dung bài viết...
-                        </div>
-                      ) : 'content' in modal.post && modal.post.content ? (
-                        <div
-                          className="
-                            prose max-w-none
-                            text-slate-800
-                            leading-relaxed
-                          "
-                          dangerouslySetInnerHTML={{
-                            __html: sanitizeHtmlContent(modal.post.content),
-                          }}
-                        />
-                      ) : (
-                        <p className="italic text-slate-500">
-                          Nội dung chi tiết chưa được cung cấp.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ================= SIDEBAR ================= */}
-                  <div className="col-span-4 space-y-6">
-                    <div
-                      className="
-                        flex flex-col
-                        items-center
-                        rounded-2xl
-                        border
-                        p-6
-                        text-center
-                        shadow-sm
-                      "
-                      style={{
-                        background: 'var(--surface)',
-                        borderColor: 'var(--border)',
-                      }}
-                    >
-                      <div
-                        className="
-                          mb-3 flex
-                          h-16 w-16
-                          items-center justify-center
-                          rounded-full
-                          text-xl font-bold
-                        "
-                        style={{
-                          background: 'var(--primary-light)',
-                          color: 'var(--primary)',
-                        }}
-                      >
-                        {modal.post.author?.name?.charAt(0) || 'A'}
-                      </div>
-
-                      <h4
-                        className="mb-1 text-sm font-bold"
-                        style={{
-                          color: 'var(--text)',
-                        }}
-                      >
-                        {modal.post.author?.name || 'Tác giả ẩn danh'}
-                      </h4>
-
-                      <p
-                        className="mb-2 text-xs"
-                        style={{
-                          color: 'var(--text-muted)',
-                        }}
-                      >
-                        Người đóng góp nội dung
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ================= PREVIEW FOOTER ================= */}
-            <div
-              className="
-                z-10 flex shrink-0
-                items-center justify-end
-                gap-3 border-t
-                px-6 py-4
-                shadow-sm
-              "
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              {modal.post.status === 'PENDING' && (
-                <>
-                  <button
-                    onClick={() => {
-                      setModal({
-                        type: 'reject',
-                        post: modal.post,
-                      });
-                      setRejectReason('');
-                    }}
-                    className="
-                      flex items-center gap-1.5
-                      rounded-xl
-                      bg-[var(--error)]
-                      px-5 py-2.5
-                      text-sm font-medium
-                      text-[var(--primary-foreground)]
-                      shadow-sm
-                      hover:opacity-90
-                    "
-                  >
-                    <XCircle size={16} />
-                    <span>Từ chối bài viết</span>
-                  </button>
-
-                  <button
-                    onClick={() => approve(modal.post!.id)}
-                    className="
-                      flex items-center gap-1.5
-                      rounded-xl
-                      bg-[var(--success)]
-                      px-5 py-2.5
-                      text-sm font-medium
-                      text-[var(--primary-foreground)]
-                      shadow-sm
-                      hover:opacity-90
-                    "
-                  >
-                    <CheckCircle size={16} />
-                    <span>Duyệt bài viết</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================
-          MODAL 2: REJECT
-          ========================================================= */}
-      {modal.type === 'reject' && modal.post && (
-        <div
-          className="
-            fixed inset-0 z-[60]
-            flex items-center justify-center
-            bg-black/40 p-4
-            backdrop-blur-sm
-          "
-          onClick={() =>
-            setModal({
-              type: null,
-              post: null,
-            })
-          }
-        >
-          <div
-            className="
-              w-full max-w-md
-              overflow-hidden
-              rounded-2xl
-              shadow-xl
-            "
-            style={{
-              background: 'var(--surface)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* MODAL HEADER */}
-            <div
-              className="
-                flex items-center
-                justify-between
-                border-b
-                px-6 py-4
-              "
-              style={{
-                borderColor: 'var(--border)',
-              }}
-            >
-              <h3
-                className="text-lg font-bold"
-                style={{
-                  color: 'var(--text)',
-                }}
-              >
-                Từ chối bài viết
-              </h3>
-
-              <button
-                onClick={() =>
-                  setModal({
-                    type: null,
-                    post: null,
-                  })
-                }
-                className="transition-colors hover:text-[var(--text)]"
-                style={{
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* MODAL BODY */}
-            <div className="p-6">
-              <p
-                className="mb-4 text-sm"
-                style={{
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Gửi lý do trả bài cho tác giả{' '}
-                <strong style={{ color: 'var(--text)' }}>{modal.post.author?.name}</strong>.
-              </p>
-
-              <textarea
-                rows={4}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Nhập lý do chi tiết..."
-                className="
-                  w-full resize-none
-                  rounded-xl border
-                  px-3 py-2.5
-                  text-sm outline-none
-                  focus:border-[var(--error)]
-                "
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  borderColor: 'var(--border)',
-                }}
-              />
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                {['Nội dung không phù hợp', 'Thiếu nguồn tham khảo', 'Hình ảnh lỗi'].map(
-                  (reason) => (
-                    <button
-                      key={reason}
-                      onClick={() => setRejectReason(reason)}
-                      className="
-                      rounded-full
-                      border
-                      px-3 py-1.5
-                      text-xs
-                      transition-colors
-                      hover:bg-[var(--hover)]
-                    "
-                      style={{
-                        color: 'var(--text-secondary)',
-                        borderColor: 'var(--border)',
-                      }}
-                    >
-                      {reason}
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* MODAL FOOTER */}
-            <div
-              className="
-                flex justify-end
-                gap-3 rounded-b-2xl
-                border-t px-6 py-4
-              "
-              style={{
-                background: 'var(--surface-secondary)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <button
-                onClick={() =>
-                  setModal({
-                    type: null,
-                    post: null,
-                  })
-                }
-                className="
-                  rounded-xl
-                  border
-                  px-4 py-2
-                  text-sm
-                  transition-colors
-                  hover:bg-[var(--hover)]
-                "
-                style={{
-                  color: 'var(--text-secondary)',
-                  borderColor: 'var(--border)',
-                  background: 'var(--surface)',
-                }}
-              >
-                Hủy
-              </button>
-
-              <button
-                onClick={reject}
-                disabled={!rejectReason.trim()}
-                className="
-                  rounded-xl
-                  bg-[var(--error)]
-                  px-4 py-2
-                  text-sm
-                  text-[var(--primary-foreground)]
-                  disabled:opacity-50
-                "
-              >
-                Xác nhận
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(publishConfirmation)}
+        onClose={() => setPublishConfirmation(null)}
+        onConfirm={async () => {
+          if (publishConfirmation) await approve(publishConfirmation, true);
+        }}
+        loading={busy}
+        title="Duyệt và xuất bản ngay?"
+        confirmText="Duyệt & xuất bản"
+      >
+        <p>
+          Bài viết <strong>{publishConfirmation?.title}</strong> sẽ được đăng công khai ngay sau khi xác nhận.
+        </p>
+      </ConfirmDialog>
     </div>
   );
-}
-
-function Pagination({
-  current,
-  total,
-  onChange,
-}: {
-  current: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  if (total <= 1) return null;
-
-  const items = paginationItems(current, total);
-
-  return (
-    <div className="flex items-center gap-1.5">
-      {/* PREVIOUS */}
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(1, current - 1))}
-        disabled={current === 1}
-        className="
-          rounded-lg
-          border
-          p-1.5
-          transition-colors
-          hover:bg-[var(--hover)]
-          hover:text-[var(--primary)]
-          disabled:cursor-not-allowed
-          disabled:opacity-40
-        "
-        style={{
-          color: 'var(--text-muted)',
-          borderColor: 'var(--border)',
-          background: 'var(--surface)',
-        }}
-        aria-label="Trang trước"
-      >
-        <ChevronLeft size={16} />
-      </button>
-
-      {items.map((item, index) =>
-        item === 'ellipsis' ? (
-          <span
-            key={`ellipsis-${index}`}
-            className="px-1 text-xs"
-            style={{
-              color: 'var(--text-placeholder)',
-            }}
-          >
-            …
-          </span>
-        ) : (
-          <button
-            type="button"
-            key={item}
-            onClick={() => onChange(item)}
-            className={`
-              min-w-8 h-8
-              rounded-lg
-              border
-              px-2
-              text-xs font-semibold
-              transition-colors
-              ${current !== item ? 'hover:text-[var(--primary)] hover:bg-[var(--hover)]' : ''}
-            `}
-            style={
-              current === item
-                ? {
-                    background: 'var(--primary)',
-                    color: 'var(--primary-foreground)',
-                    borderColor: 'transparent',
-                  }
-                : {
-                    background: 'var(--surface)',
-                    color: 'var(--text-secondary)',
-                    borderColor: 'var(--border)',
-                  }
-            }
-            aria-current={current === item ? 'page' : undefined}
-          >
-            {item}
-          </button>
-        )
-      )}
-
-      {/* NEXT */}
-      <button
-        type="button"
-        onClick={() => onChange(Math.min(total, current + 1))}
-        disabled={current >= total}
-        className="
-          rounded-lg
-          border
-          p-1.5
-          transition-colors
-          hover:bg-[var(--hover)]
-          hover:text-[var(--primary)]
-          disabled:cursor-not-allowed
-          disabled:opacity-40
-        "
-        style={{
-          color: 'var(--text-muted)',
-          borderColor: 'var(--border)',
-          background: 'var(--surface)',
-        }}
-        aria-label="Trang sau"
-      >
-        <ChevronRight size={16} />
-      </button>
-    </div>
-  );
-}
-
-function paginationItems(current: number, total: number): Array<number | 'ellipsis'> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, index) => index + 1);
-  }
-
-  const items: Array<number | 'ellipsis'> = [1];
-
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-
-  if (start > 2) {
-    items.push('ellipsis');
-  }
-
-  for (let value = start; value <= end; value += 1) {
-    items.push(value);
-  }
-
-  if (end < total - 1) {
-    items.push('ellipsis');
-  }
-
-  items.push(total);
-
-  return items;
-}
-
-function formatDate(value: string) {
-  return value.slice(0, 10).split('-').reverse().join('/');
 }

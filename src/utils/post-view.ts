@@ -5,6 +5,19 @@ export function formatPostDate(value?: string): string {
   return year && month && day ? `${day}/${month}/${year}` : date;
 }
 
+export function formatPostTime(value?: string): string {
+  if (!value) return '';
+  const time = value.split('T')[1];
+  return time ? time.slice(0, 5) : '';
+}
+
+export function formatPostDateTime(value?: string): string {
+  if (!value) return '';
+  const date = formatPostDate(value);
+  const time = value.split('T')[1]?.slice(0, 8);
+  return time ? `${date} ${time}` : date;
+}
+
 export function paginationItems(current: number, total: number): Array<number | 'ellipsis'> {
   if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
 

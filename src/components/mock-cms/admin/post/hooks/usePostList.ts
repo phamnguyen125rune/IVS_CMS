@@ -9,22 +9,27 @@ import type { PostStatus, ResPostListDTO } from '@/types/post.type';
 
 import { POST_PAGE_SIZE } from '../post.constants';
 
-export function usePostList() {
+export function usePostList(enabled = true) {
   const requestId = useRef(0);
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
   const [categories, setCategories] = useState<PostCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [categoryError, setCategoryError] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<PostStatus | ''>('');
   const [categoryId, setCategoryId] = useState<number | undefined>();
+  const [authorName, setAuthorName] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [deletePost, setDeletePost] = useState<ResPostListDTO | null>(null);
 
   const fetchPosts = useCallback(async () => {
+    if (!enabled) return;
     const currentRequest = ++requestId.current;
     setLoading(true);
     setErrorMessage('');
@@ -35,6 +40,9 @@ export function usePostList() {
           keyword: search.trim() || undefined,
           status,
           categoryId,
+          authorName: authorName.trim() || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
         },
         page,
         POST_PAGE_SIZE
@@ -59,19 +67,25 @@ export function usePostList() {
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [categoryId, page, search, status]);
+  }, [authorName, categoryId, enabled, fromDate, page, search, status, toDate]);
 
   useEffect(() => {
+    if (!enabled) return;
     categoryService
       .getAllCategories()
       .then((result) => setCategories(result || []))
-      .catch(() => setCategories([]));
-  }, []);
+      .catch((error: unknown) =>
+        setCategoryError(
+          error instanceof Error ? error.message : 'Không thể tải danh sách danh mục.'
+        )
+      );
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     const timer = window.setTimeout(fetchPosts, 350);
     return () => window.clearTimeout(timer);
-  }, [fetchPosts]);
+  }, [enabled, fetchPosts]);
 
   const deleteSelectedPost = async () => {
     if (!deletePost || busy) return;
@@ -91,34 +105,22 @@ export function usePostList() {
 
   const changePostStatus = async (
     post: ResPostListDTO,
-    action: 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED'
-  ) => {
-    if (busy) return;
-
-    const message =
-      action === 'PENDING'
-        ? 'Gửi bài viết này đi kiểm duyệt?'
-        : action === 'PUBLISHED'
-          ? 'Xuất bản bài viết này?'
-          : 'Ngừng xuất bản bài viết này?';
-    if (!window.confirm(message)) return;
+    action: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED',
+    withdrawReason?: string
+  ): Promise<boolean> => {
+    if (busy) return false;
 
     setBusy(true);
     setErrorMessage('');
     try {
-      if (action === 'UNPUBLISHED') {
-        await postService.reviewPost(post.id, {
-          action: 'UNPUBLISHED',
-          comment: 'Ngừng xuất bản từ trang quản lý bài viết',
-        });
-      } else {
-        await postService.changeStatus(post.id, action);
-      }
+      await postService.changeStatus(post.id, action, withdrawReason);
       await fetchPosts();
+      return true;
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Không thể thay đổi trạng thái bài viết.'
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -139,15 +141,29 @@ export function usePostList() {
     setPage(1);
   };
 
+  const setAuthorFilter = (value: string) => {
+    setAuthorName(value);
+    setPage(1);
+  };
+
+  const setDateFilters = (nextFromDate: string, nextToDate: string) => {
+    setFromDate(nextFromDate);
+    setToDate(nextToDate);
+    setPage(1);
+  };
+
   return {
     posts,
     categories,
     loading,
     busy,
-    errorMessage,
+    errorMessage: errorMessage || categoryError,
     search,
     status,
     categoryId,
+    authorName,
+    fromDate,
+    toDate,
     page,
     total,
     totalPages,
@@ -158,6 +174,8 @@ export function usePostList() {
     setSearchFilter,
     setStatusFilter,
     setCategoryFilter,
+    setAuthorFilter,
+    setDateFilters,
     fetchPosts,
     deleteSelectedPost,
     changePostStatus,

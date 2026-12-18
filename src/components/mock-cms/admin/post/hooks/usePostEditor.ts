@@ -10,7 +10,12 @@ import { postService } from '@/services/post.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
 import type { Media, MediaResponse } from '@/types/media.type';
-import type { PostStatus, ReqPostCreateDTO, ReqPostUpdateDTO } from '@/types/post.type';
+import type {
+  PostStatus,
+  ReqPostCreateDTO,
+  ReqPostUpdateDTO,
+  ResPostReviewDTO,
+} from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
 import { apiFetch, ApiError } from '@/utils/api-client';
 import { mediaIdFromUrl, preparePostPayload } from '@/utils/post-payload';
@@ -61,6 +66,8 @@ export function usePostEditor() {
   const [uploadingContentImage, setUploadingContentImage] = useState(false);
   const [showSeo, setShowSeo] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [postStatus, setPostStatus] = useState<PostStatus | null>(null);
+  const [latestReview, setLatestReview] = useState<ResPostReviewDTO | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,6 +96,8 @@ export function usePostEditor() {
         .getPostById(id)
         .then((post) => {
           if (cancelled) return;
+          setPostStatus(post.status);
+          setLatestReview(post.latestReview || null);
           const ogImageId = mediaIdFromUrl(post.metadata?.openGraph?.imageUrl);
           const firstMediaId = post.mediaList?.[0]?.id || null;
           const featuredId = firstMediaId;
@@ -265,6 +274,16 @@ export function usePostEditor() {
 
   const submit = async (targetStatus: PostStatus) => {
     if (submitting.current || loadingPost) return;
+    if (
+      targetStatus === 'PENDING' &&
+      postStatus !== null &&
+      postStatus !== 'DRAFT' &&
+      postStatus !== 'REJECTED' &&
+      postStatus !== 'UNPUBLISHED'
+    ) {
+      setFormError('Chỉ bài viết Nháp, Bị từ chối hoặc Ngừng xuất bản mới có thể gửi duyệt.');
+      return;
+    }
     if (uploadingContentImage || uploadingImage) {
       setFormError('Vui lòng chờ tải ảnh hoàn tất trước khi lưu bài viết.');
       return;
@@ -333,6 +352,14 @@ export function usePostEditor() {
   return {
     id,
     isEditMode,
+    postStatus,
+    latestReview,
+    readOnly:
+      isEditMode &&
+      (postStatus === null ||
+        (postStatus !== 'DRAFT' &&
+          postStatus !== 'REJECTED' &&
+          postStatus !== 'UNPUBLISHED')),
     categories,
     availableTags,
     formData,

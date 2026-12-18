@@ -111,7 +111,7 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
         label: 'Quản lý Kiểm duyệt',
         icon: CheckSquare,
         path: '/admin/kiem-duyet',
-        apiLink: 'post',
+        apiLink: 'post-review',
         requiresPermission: true,
       },
     ],

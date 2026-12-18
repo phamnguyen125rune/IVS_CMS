@@ -43,14 +43,19 @@ export interface ResPostDTO {
   summary?: string;
   content: string;
   status: PostStatus;
+  withdrawReason?: string | null;
   category?: CategoryInfo;
   author?: AuthorInfo;
+  approvedBy?: AuthorInfo | null;
+  updatedBy?: AuthorInfo | null;
   publishedAt?: string;
   createdAt?: string;
   updatedAt?: string;
   metadata?: PostMetadata;
   tags?: TagInfo[];
   mediaList?: MediaInfo[];
+  latestReview?: ResPostReviewDTO | null;
+  reviews?: ResPostReviewDTO[];
 }
 
 export interface ResPostListDTO {
@@ -59,12 +64,16 @@ export interface ResPostListDTO {
   slug: string;
   summary?: string;
   status: PostStatus;
+  withdrawReason?: string | null;
   category?: CategoryInfo;
   author?: AuthorInfo;
+  approvedBy?: AuthorInfo | null;
+  updatedBy?: AuthorInfo | null;
   featuredMedia?: string;
   publishedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+  latestReview?: ResPostReviewDTO | null;
 }
 
 export interface ReqPostCreateDTO {
@@ -92,8 +101,9 @@ export type ReqPostUpdateDTO = ReqPostCreateDTO;
 export interface ReqPostFilterDTO {
   keyword?: string;
   status?: PostStatus | '';
+  reviewAction?: PostReviewAction | '';
   categoryId?: number;
-  authorId?: number;
+  authorName?: string;
   fromDate?: string;
   toDate?: string;
 }
@@ -110,11 +120,12 @@ export interface PaginatedResponse<T> {
   result: T[];
 }
 
-export type PostReviewAction = 'REJECTED' | 'PUBLISHED' | 'UNPUBLISHED' | 'APPROVED';
+export type PostReviewAction = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ReqPostReviewDTO {
   action: PostReviewAction;
   comment?: string;
+  publishImmediately?: boolean;
 }
 
 export interface PostReviewRecord {
@@ -134,10 +145,12 @@ export interface ResPostReviewDTO {
   action: PostReviewAction;
   comment?: string;
   createdAt: string;
-  updatedAt?: string;
+  reviewerId?: number;
+  reviewerName?: string;
   reviewer?: {
     id: number;
     fullName: string;
     avatarUrl?: string;
   };
+  updatedAt?: string;
 }
