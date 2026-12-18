@@ -71,7 +71,10 @@ export default function PostApproval() {
     setError('');
     try {
       const response = await postService.getPosts(
-        { status: activeTab, keyword: keyword.trim() || undefined },
+        {
+          ...(activeTab === 'PENDING' ? { status: 'PENDING' } : { reviewAction: activeTab }),
+          keyword: keyword.trim() || undefined,
+        },
         page,
         pageSize
       );
