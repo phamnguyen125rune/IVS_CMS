@@ -1,18 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  ShieldCheck,
-  LockKeyhole,
-  Database,
-  UserCheck,
-<<<<<<< Updated upstream
-=======
-  Cookie,
->>>>>>> Stashed changes
-  Mail,
-  ChevronDown,
-} from 'lucide-react';
+import { ShieldCheck, LockKeyhole, Database, UserCheck, Mail, ChevronDown } from 'lucide-react';
 
 type PolicySection = {
   id: string;
