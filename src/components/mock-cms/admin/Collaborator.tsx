@@ -468,9 +468,7 @@ export default function Collaborator() {
         onConfirm={confirmDelete}
         title="Xóa đối tác?"
         message={
-          deleteTarget
-            ? `Bạn có chắc muốn xóa đối tác “${deleteTarget.collabName}” không?`
-            : ''
+          deleteTarget ? `Bạn có chắc muốn xóa đối tác “${deleteTarget.collabName}” không?` : ''
         }
         confirmText={loading ? 'Đang xóa...' : 'Đồng ý'}
         cancelText="Hủy bỏ"

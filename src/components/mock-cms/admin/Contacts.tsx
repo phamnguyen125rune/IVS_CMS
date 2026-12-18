@@ -965,7 +965,7 @@ export default function Contacts() {
                               "
                                 style={{
                                   backgroundColor: 'var(--info-light)',
-                                  borderColor: 'var(--border)'
+                                  borderColor: 'var(--border)',
                                 }}
                                 title="Xem chi tiết"
                               >
@@ -1006,7 +1006,7 @@ export default function Contacts() {
                               "
                                 style={{
                                   backgroundColor: 'var(--error-light)',
-                                  borderColor: 'var(--border)'
+                                  borderColor: 'var(--border)',
                                 }}
                                 title="Xóa biểu mẫu"
                               >

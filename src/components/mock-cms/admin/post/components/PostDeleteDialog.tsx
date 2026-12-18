@@ -20,11 +20,7 @@ export default function PostDeleteDialog({
       onClose={onCancel}
       onConfirm={onConfirm}
       title="Xóa bài viết?"
-      message={
-        post
-          ? `Bạn có chắc chắn muốn xóa bài viết “${post.title}”?`
-          : ''
-      }
+      message={post ? `Bạn có chắc chắn muốn xóa bài viết “${post.title}”?` : ''}
       confirmText={busy ? 'Đang xóa...' : 'Đồng ý'}
       cancelText="Hủy bỏ"
       danger

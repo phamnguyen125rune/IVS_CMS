@@ -15,9 +15,7 @@ interface CategoriesProps {
   initialTab?: Tab;
 }
 
-type PendingDelete =
-  | { kind: 'category'; item: PostCategory }
-  | { kind: 'tag'; item: Tag };
+type PendingDelete = { kind: 'category'; item: PostCategory } | { kind: 'tag'; item: Tag };
 
 function slugify(value: string) {
   return value

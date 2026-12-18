@@ -332,7 +332,9 @@ export function useUsers() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status }),
         });
-        toast.success(`${status === 'ACTIVE' ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${user.fullName}`);
+        toast.success(
+          `${status === 'ACTIVE' ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${user.fullName}`
+        );
         await loadUsers();
       }
 

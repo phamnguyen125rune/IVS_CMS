@@ -246,9 +246,7 @@ export default function Profile() {
       </div>
 
       {error && (
-        <div
-          className="rounded-lg border border-error bg-error-light px-4 py-3 text-sm text-error"
-        >
+        <div className="rounded-lg border border-error bg-error-light px-4 py-3 text-sm text-error">
           {error}
         </div>
       )}

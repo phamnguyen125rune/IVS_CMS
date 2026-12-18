@@ -129,7 +129,9 @@ export function useMedia() {
     } catch (error) {
       console.error(error);
 
-      toast.error(error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại');
+      toast.error(
+        error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại'
+      );
     } finally {
       setLoading(false);
       setDeleting(false);
