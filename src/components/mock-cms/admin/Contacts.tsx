@@ -18,7 +18,7 @@ import {
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
-import { useToast } from '@/components/ui';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 
 import type { FormCategory, FormDetail } from '@/types/contact.type';
@@ -122,6 +122,8 @@ export default function Contacts() {
   const [replyContact, setReplyContact] = useState<FormDetail | null>(null);
 
   const [deleteContact, setDeleteContact] = useState<FormDetail | null>(null);
+
+  const [unreplyContact, setUnreplyContact] = useState<FormDetail | null>(null);
 
   const [activeTab, setActiveTab] = useState<'forms' | 'categories'>('forms');
 
@@ -353,14 +355,21 @@ export default function Contacts() {
     }
   };
 
-  const handleToggleReplyStatus = async (contact: FormDetail) => {
+  const handleToggleReplyStatus = (contact: FormDetail) => {
     if (getStatus(contact) === 'replied') {
-      await handleUpdateStatus(contact, 'read');
+      setUnreplyContact(contact);
       return;
     }
 
     handleOpenReply(contact);
     setViewContact(null);
+  };
+
+  const handleConfirmUnreply = async () => {
+    if (!unreplyContact) return;
+
+    const updated = await handleUpdateStatus(unreplyContact, 'read');
+    if (updated) setUnreplyContact(null);
   };
 
   const handleConfirmReplied = async () => {
@@ -955,7 +964,8 @@ export default function Contacts() {
                                 hover:bg-[var(--hover)]
                               "
                                 style={{
-                                  color: 'var(--text-muted)',
+                                  backgroundColor: 'var(--info-light)',
+                                  borderColor: 'var(--border)'
                                 }}
                                 title="Xem chi tiết"
                               >
@@ -995,7 +1005,8 @@ export default function Contacts() {
                                 hover:bg-[var(--hover)]
                               "
                                 style={{
-                                  color: 'var(--text-muted)',
+                                  backgroundColor: 'var(--error-light)',
+                                  borderColor: 'var(--border)'
                                 }}
                                 title="Xóa biểu mẫu"
                               >
@@ -1779,181 +1790,52 @@ export default function Contacts() {
         </div>
       )}
 
-      {categoryToDelete && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-          onClick={() => !actionLoading && setCategoryToDelete(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl"
-            style={{ background: 'var(--surface)' }}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div
-              className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full"
-              style={{ background: 'var(--error-light)', color: 'var(--error)' }}
-            >
-              <Trash2 size={22} />
-            </div>
-            <h3 className="mb-2 font-display text-lg font-bold" style={{ color: 'var(--text)' }}>
-              Xóa danh mục?
-            </h3>
-            <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Xóa danh mục <strong>{categoryToDelete.categoryName}</strong>? Không thể xóa nếu danh
-              mục đang được biểu mẫu liên hệ sử dụng.
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => setCategoryToDelete(null)}
-                className="w-full rounded-xl border px-4 py-2.5 text-sm font-medium"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={handleDeleteCategory}
-                className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
-                style={{ background: 'var(--error)', color: 'var(--primary-foreground)' }}
-              >
-                {actionLoading && <Loader2 size={14} className="animate-spin" />}
-                Xác nhận xóa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={categoryToDelete !== null}
+        onClose={() => setCategoryToDelete(null)}
+        onConfirm={handleDeleteCategory}
+        title="Xóa danh mục?"
+        message={
+          categoryToDelete
+            ? `Xóa danh mục “${categoryToDelete.categoryName}”? Không thể xóa nếu danh mục đang được biểu mẫu liên hệ sử dụng.`
+            : ''
+        }
+        confirmText={actionLoading ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={actionLoading}
+      />
 
-      {/* =================================================
-          DELETE MODAL
-      ================================================== */}
-
-      {deleteContact && (
-        <div
-          className="
-            fixed inset-0 z-50
-            flex items-center
-            justify-center
-            bg-black/40 p-4
-            backdrop-blur-sm
-          "
-          onClick={() => !actionLoading && setDeleteContact(null)}
-        >
-          <div
-            className="
-              w-full max-w-sm
-              rounded-2xl p-6
-              text-center shadow-2xl
-            "
-            style={{
-              background: 'var(--surface)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="
-                mx-auto mb-4
-                flex h-12 w-12
-                items-center justify-center
-                rounded-full
-              "
-              style={{
-                background: 'var(--error-light)',
-                color: 'var(--error)',
-              }}
-            >
-              <Trash2 size={24} />
-            </div>
-
-            <h3
-              className="
-                mb-2 font-display
-                text-lg font-bold
-              "
-              style={{
-                color: 'var(--text)',
-              }}
-            >
-              Xóa biểu mẫu?
-            </h3>
-
-            <p
-              className="
-                mb-6 text-sm
-                leading-relaxed
-              "
-              style={{
-                color: 'var(--text-secondary)',
-              }}
-            >
-              Bạn có chắc chắn muốn xóa biểu mẫu từ{' '}
-              <span
-                className="font-semibold"
-                style={{
-                  color: 'var(--text)',
-                }}
-              >
-                {deleteContact.fullName || 'người dùng này'}
-              </span>{' '}
-              không?
-              <br />
-              Thao tác này{' '}
-              <strong
-                style={{
-                  color: 'var(--error)',
-                }}
-              >
-                không thể hoàn tác
-              </strong>
-              .
-            </p>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => setDeleteContact(null)}
-                className="
-                  w-full rounded-xl
-                  border px-5 py-2.5
-                  text-sm font-medium
-                "
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Hủy
-              </button>
-
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={handleDelete}
-                className="
-                  flex w-full
-                  items-center
-                  justify-center
-                  gap-2 rounded-xl
-                  px-5 py-2.5
-                  text-sm font-semibold
-                  disabled:opacity-50
-                "
-                style={{
-                  background: 'var(--error)',
-                  color: 'var(--primary-foreground)',
-                }}
-              >
-                {actionLoading && <Loader2 size={14} className="animate-spin" />}
-                Xác nhận xóa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={deleteContact !== null}
+        onClose={() => setDeleteContact(null)}
+        onConfirm={handleDelete}
+        title="Xóa biểu mẫu?"
+        message={
+          deleteContact
+            ? `Bạn có chắc chắn muốn xóa biểu mẫu từ ${deleteContact.fullName || 'người dùng này'} không? Thao tác này không thể hoàn tác.`
+            : ''
+        }
+        confirmText={actionLoading ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={actionLoading}
+      />
+      <ConfirmDialog
+        open={unreplyContact !== null}
+        onClose={() => setUnreplyContact(null)}
+        onConfirm={handleConfirmUnreply}
+        title="Chuyển về chưa phản hồi?"
+        message={
+          unreplyContact
+            ? `Bạn có chắc muốn chuyển biểu mẫu của ${unreplyContact.fullName || 'người dùng này'} về trạng thái chưa phản hồi không?`
+            : ''
+        }
+        confirmText={actionLoading ? 'Đang cập nhật...' : 'Đồng ý'}
+        danger
+        cancelText="Hủy bỏ"
+        loading={actionLoading}
+      />
     </div>
   );
 }

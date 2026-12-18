@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 
 import '@/components/layout/admin/collaborator_styles/Collaborator.css';
 
+import { ConfirmDialog, useToast } from '@/components/ui';
 import type { Collaborator, CollaboratorForm, Media } from '@/types/collaborator.type';
 
 import { initialForm } from '@/types/collaborator.type';
@@ -15,6 +16,7 @@ import CollaboratorModal from './collaborator/CollaboratorModal';
 import CollaboratorMediaModal from './collaborator/CollaboratorMediaModal';
 
 export default function Collaborator() {
+  const toast = useToast();
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [form, setForm] = useState<CollaboratorForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -30,6 +32,7 @@ export default function Collaborator() {
 
   const [mediaList, setMediaList] = useState<Media[]>([]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Collaborator | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -83,7 +86,7 @@ export default function Collaborator() {
       setMediaList(images);
     } catch (error) {
       console.error(error);
-      alert('Không thể tải danh sách Media');
+      toast.error('Không thể tải danh sách Media');
     } finally {
       setMediaLoading(false);
     }
@@ -127,13 +130,13 @@ export default function Collaborator() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Vui lòng chọn file hình ảnh');
+      toast.warning('Vui lòng chọn file hình ảnh');
       e.target.value = '';
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('Hình ảnh không được vượt quá 10MB');
+      toast.warning('Hình ảnh không được vượt quá 10MB');
       e.target.value = '';
       return;
     }
@@ -164,9 +167,10 @@ export default function Collaborator() {
         ...prev,
         companyImage: media.filePath,
       }));
+      toast.success('Đã tải ảnh lên và chọn ảnh cho đối tác.');
     } catch (error) {
       console.error(error);
-      alert('Upload ảnh thất bại');
+      toast.error('Upload ảnh thất bại');
     } finally {
       setLoading(false);
       e.target.value = '';
@@ -191,7 +195,7 @@ export default function Collaborator() {
     e.preventDefault();
 
     if (!form.companyImage) {
-      alert('Vui lòng chọn hình ảnh');
+      toast.warning('Vui lòng chọn hình ảnh');
       return;
     }
 
@@ -226,25 +230,28 @@ export default function Collaborator() {
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
+      toast.success(editingId ? 'Đã cập nhật đối tác.' : 'Đã thêm đối tác.');
       closeModal();
       await loadCollaborators();
     } catch (error) {
       console.error(error);
-      alert('Có lỗi xảy ra');
+      toast.error('Không thể lưu đối tác.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc muốn xóa đối tác này không?')) {
-      return;
-    }
+    const collaborator = collaborators.find((item) => item.collabId === id);
+    if (collaborator) setDeleteTarget(collaborator);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
       setLoading(true);
 
-      const response = await fetch(`/api/v1/collaborator/${id}`, {
+      const response = await fetch(`/api/v1/collaborator/${deleteTarget.collabId}`, {
         method: 'DELETE',
       });
 
@@ -253,11 +260,14 @@ export default function Collaborator() {
       }
 
       await loadCollaborators();
+      toast.success(`Đã xóa đối tác “${deleteTarget.collabName}”.`);
+      setDeleteTarget(null);
     } catch (error) {
       console.error(error);
-      alert('Xóa đối tác thất bại');
+      toast.error('Xóa đối tác thất bại');
     } finally {
       setLoading(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -288,9 +298,14 @@ export default function Collaborator() {
       }
 
       await loadCollaborators();
+      toast.success(
+        collaborator.visible
+          ? `Đã ẩn đối tác “${collaborator.collabName}”.`
+          : `Đã hiển thị đối tác “${collaborator.collabName}”.`
+      );
     } catch (error) {
       console.error('Toggle visible error:', error);
-      alert('Không thể thay đổi trạng thái hiển thị');
+      toast.error('Không thể thay đổi trạng thái hiển thị');
     } finally {
       setLoading(false);
     }
@@ -360,9 +375,10 @@ export default function Collaborator() {
           })
         )
       );
+      toast.success('Đã cập nhật thứ tự đối tác.');
     } catch (error) {
       console.error(error);
-      alert('Không thể lưu thứ tự đối tác');
+      toast.error('Không thể lưu thứ tự đối tác');
       await loadCollaborators();
     }
   };
@@ -446,6 +462,21 @@ export default function Collaborator() {
           onSelect={selectMedia}
         />
       )}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Xóa đối tác?"
+        message={
+          deleteTarget
+            ? `Bạn có chắc muốn xóa đối tác “${deleteTarget.collabName}” không?`
+            : ''
+        }
+        confirmText={loading ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={loading}
+      />
     </div>
   );
 }

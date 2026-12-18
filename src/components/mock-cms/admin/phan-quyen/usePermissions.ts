@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 
+import { useToast } from '@/components/ui';
 import { roleService } from '@/services/role.service';
 
 import { permissionService } from '@/services/permission.service';
@@ -7,6 +8,7 @@ import { permissionService } from '@/services/permission.service';
 import { RolePermissions, Api, Action } from '@/types';
 
 export const usePermissions = () => {
+  const toast = useToast();
   const [roles, setRoles] = useState<RolePermissions[]>([]);
   const [apis, setApis] = useState<Api[]>([]);
 
@@ -132,7 +134,7 @@ export const usePermissions = () => {
 
   const handleSave = async () => {
     if (selectedRole === null) {
-      alert('Vui lòng chọn role!');
+      toast.warning('Vui lòng chọn role!');
 
       return;
     }
@@ -164,11 +166,11 @@ export const usePermissions = () => {
         })
       );
 
-      alert(response || 'Cập nhật phân quyền thành công!');
+      toast.success(response || 'Cập nhật phân quyền thành công!');
     } catch (error) {
       console.error('Không thể cập nhật permission:', error);
 
-      alert('Không thể cập nhật phân quyền!');
+      toast.error('Không thể cập nhật phân quyền!');
     } finally {
       setIsLoading(false);
     }

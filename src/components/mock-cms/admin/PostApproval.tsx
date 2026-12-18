@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 
+import { useToast } from '@/components/ui';
 import { postService } from '@/services/post.service';
 import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
 import { sanitizeHtmlContent } from '@/utils/sanitize';
@@ -47,6 +48,7 @@ const statusConfig: Record<ApprovalStatus, { label: string; className: string }>
 };
 
 export default function PostApproval() {
+  const toast = useToast();
   const requestId = useRef(0);
 
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
@@ -66,15 +68,6 @@ export default function PostApproval() {
   const [rejectReason, setRejectReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [toast, setToast] = useState<{
-    message: string;
-    type: 'success' | 'error';
-  } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error') => {
-    setToast({ message, type });
-    window.setTimeout(() => setToast(null), 3000);
-  };
 
   const fetchPosts = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -133,10 +126,7 @@ export default function PostApproval() {
       const detailPost = await postService.getPostById(postItem.id);
       setModal({ type: 'preview', post: detailPost });
     } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Không thể tải chi tiết bài viết.',
-        'error'
-      );
+      toast.error(error instanceof Error ? error.message : 'Không thể tải chi tiết bài viết.');
     } finally {
       setPreviewLoading(false);
     }
@@ -151,7 +141,7 @@ export default function PostApproval() {
 
       setModal({ type: null, post: null });
 
-      showToast('Bài viết đã được duyệt.', 'success');
+      toast.success('Bài viết đã được duyệt.');
 
       if (posts.length === 1 && page > 1) {
         setPage((current) => current - 1);
@@ -159,7 +149,7 @@ export default function PostApproval() {
         await fetchPosts();
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể duyệt bài viết.', 'error');
+      toast.error(error instanceof Error ? error.message : 'Không thể duyệt bài viết.');
     }
   };
 
@@ -175,7 +165,7 @@ export default function PostApproval() {
       setModal({ type: null, post: null });
       setRejectReason('');
 
-      showToast('Bài viết đã bị từ chối.', 'success');
+      toast.success('Bài viết đã bị từ chối.');
 
       if (posts.length === 1 && page > 1) {
         setPage((current) => current - 1);
@@ -183,7 +173,7 @@ export default function PostApproval() {
         await fetchPosts();
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể từ chối bài viết.', 'error');
+      toast.error(error instanceof Error ? error.message : 'Không thể từ chối bài viết.');
     }
   };
 
@@ -200,20 +190,6 @@ export default function PostApproval() {
 
   return (
     <div className="relative p-6" style={{ color: 'var(--text)' }}>
-      {/* ================= TOAST ================= */}
-      {toast && (
-        <div
-          className={`fixed top-5 right-5 z-[100] flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium shadow-xl ${
-            toast.type === 'success' ? 'bg-[var(--success)]' : 'bg-[var(--error)]'
-          }`}
-          style={{ color: 'var(--primary-foreground)' }}
-        >
-          {toast.type === 'success' ? <CheckCircle size={16} /> : <XCircle size={16} />}
-
-          {toast.message}
-        </div>
-      )}
-
       {/* ================= ERROR ================= */}
       {errorMessage && (
         <div

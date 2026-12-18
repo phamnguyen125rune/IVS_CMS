@@ -1,17 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useToast } from '@/components/ui';
 import { apiFetch } from '@/utils/api-client';
 import { Media, MediaResponse } from '@/types/media.type';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 export function useMedia() {
+  const toast = useToast();
   const [mediaList, setMediaList] = useState<Media[]>([]);
   const [search, setSearch] = useState('');
   const [fileFilter, setFileFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
 
   const loadMedia = async (keyword = search, filter = fileFilter) => {
     try {
@@ -56,8 +60,8 @@ export function useMedia() {
       }
     });
 
-    if (oversizedFiles.length > 0) {
-      alert(
+    if (oversizedFiles.length > 0 && validFiles.length === 0) {
+      toast.warning(
         `Các file sau vượt quá giới hạn 10MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
       );
     }
@@ -78,42 +82,38 @@ export function useMedia() {
       }
 
       await loadMedia(search, fileFilter);
+      const skippedFilesMessage =
+        oversizedFiles.length > 0
+          ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn 10MB.`
+          : '';
+      toast.success(`Đã tải lên ${validFiles.length} file thành công.${skippedFilesMessage}`);
     } catch (error) {
       console.error(error);
 
-      alert(error instanceof Error ? `Upload thất bại: ${error.message}` : 'Upload thất bại');
+      toast.error(error instanceof Error ? `Upload thất bại: ${error.message}` : 'Upload thất bại');
     } finally {
       setUploading(false);
     }
   };
 
   const deleteMedia = async (id: number) => {
-    if (!window.confirm('Bạn có chắc muốn xóa file này?')) return;
-
-    try {
-      await apiFetch(`/api/v1/media/${id}`, {
-        method: 'DELETE',
-      });
-
-      await loadMedia(search, fileFilter);
-
-      alert('Xóa file thành công!');
-    } catch (error) {
-      console.error(error);
-
-      alert(error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại');
-    }
+    setPendingDeleteIds([id]);
   };
 
   const deleteMultipleMedia = async (ids: number[]) => {
     if (ids.length === 0) return;
 
-    if (!window.confirm(`Bạn có chắc muốn xóa ${ids.length} file đã chọn?`)) return;
+    setPendingDeleteIds(ids);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDeleteIds?.length || deleting) return;
+
+    setDeleting(true);
+    if (pendingDeleteIds.length > 1) setLoading(true);
 
     try {
-      setLoading(true);
-
-      for (const id of ids) {
+      for (const id of pendingDeleteIds) {
         await apiFetch(`/api/v1/media/${id}`, {
           method: 'DELETE',
         });
@@ -121,13 +121,19 @@ export function useMedia() {
 
       await loadMedia(search, fileFilter);
 
-      alert(`Đã xóa ${ids.length} file thành công!`);
+      toast.success(
+        pendingDeleteIds.length === 1
+          ? 'Xóa file thành công!'
+          : `Đã xóa ${pendingDeleteIds.length} file thành công!`
+      );
     } catch (error) {
       console.error(error);
 
-      alert(error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại');
+      toast.error(error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại');
     } finally {
       setLoading(false);
+      setDeleting(false);
+      setPendingDeleteIds(null);
     }
   };
 
@@ -160,10 +166,14 @@ export function useMedia() {
     fileFilter,
     loading,
     uploading,
+    deleting,
+    pendingDeleteCount: pendingDeleteIds?.length ?? 0,
     loadMedia,
     uploadFiles,
     deleteMedia,
     deleteMultipleMedia,
+    confirmDelete,
+    cancelDelete: () => setPendingDeleteIds(null),
     downloadMultipleMedia,
     searchAndFilter,
   };

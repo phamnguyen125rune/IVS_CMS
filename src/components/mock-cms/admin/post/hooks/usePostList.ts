@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useToast } from '@/components/ui';
 import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
 import type { PostCategory } from '@/types/category.type';
@@ -10,6 +11,7 @@ import type { PostStatus, ResPostListDTO } from '@/types/post.type';
 import { POST_PAGE_SIZE } from '../post.constants';
 
 export function usePostList() {
+  const toast = useToast();
   const requestId = useRef(0);
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
   const [categories, setCategories] = useState<PostCategory[]>([]);
@@ -23,6 +25,10 @@ export function usePostList() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [deletePost, setDeletePost] = useState<ResPostListDTO | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    post: ResPostListDTO;
+    action: 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED';
+  } | null>(null);
 
   const fetchPosts = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -79,6 +85,7 @@ export function usePostList() {
     setErrorMessage('');
     try {
       await postService.deletePost(deletePost.id);
+      toast.success(`Đã xóa bài viết “${deletePost.title}”.`);
       setDeletePost(null);
       if (posts.length === 1 && page > 1) setPage((current) => current - 1);
       else await fetchPosts();
@@ -95,32 +102,38 @@ export function usePostList() {
   ) => {
     if (busy) return;
 
-    const message =
-      action === 'PENDING'
-        ? 'Gửi bài viết này đi kiểm duyệt?'
-        : action === 'PUBLISHED'
-          ? 'Xuất bản bài viết này?'
-          : 'Ngừng xuất bản bài viết này?';
-    if (!window.confirm(message)) return;
+    setPendingStatusChange({ post, action });
+  };
+
+  const confirmStatusChange = async () => {
+    if (!pendingStatusChange || busy) return;
 
     setBusy(true);
     setErrorMessage('');
     try {
-      if (action === 'UNPUBLISHED') {
-        await postService.reviewPost(post.id, {
+      if (pendingStatusChange.action === 'UNPUBLISHED') {
+        await postService.reviewPost(pendingStatusChange.post.id, {
           action: 'UNPUBLISHED',
           comment: 'Ngừng xuất bản từ trang quản lý bài viết',
         });
       } else {
-        await postService.changeStatus(post.id, action);
+        await postService.changeStatus(pendingStatusChange.post.id, pendingStatusChange.action);
       }
       await fetchPosts();
+      const statusMessage =
+        pendingStatusChange.action === 'PENDING'
+          ? 'Đã gửi bài viết đi kiểm duyệt.'
+          : pendingStatusChange.action === 'PUBLISHED'
+            ? 'Đã xuất bản bài viết.'
+            : 'Đã ngừng xuất bản bài viết.';
+      toast.success(statusMessage);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Không thể thay đổi trạng thái bài viết.'
       );
     } finally {
       setBusy(false);
+      setPendingStatusChange(null);
     }
   };
 
@@ -152,6 +165,7 @@ export function usePostList() {
     total,
     totalPages,
     deletePost,
+    pendingStatusChange,
     pageSize: POST_PAGE_SIZE,
     setPage,
     setDeletePost,
@@ -161,5 +175,7 @@ export function usePostList() {
     fetchPosts,
     deleteSelectedPost,
     changePostStatus,
+    confirmStatusChange,
+    setPendingStatusChange,
   };
 }

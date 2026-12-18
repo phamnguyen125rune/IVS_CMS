@@ -1,6 +1,7 @@
 'use client';
 
 import { useMenu } from './menu/hooks/useMenu';
+import { ConfirmDialog } from '@/components/ui';
 import MenuList from './menu/MenuList';
 import MenuForm from './menu/MenuForm';
 import MenuStats from './menu/MenuStats';
@@ -14,7 +15,9 @@ export default function Categories() {
     editingId,
     loading,
     saving,
+    deleting,
     error,
+    deleteTarget,
     draggedId,
     dragOverId,
     availableParents,
@@ -25,6 +28,8 @@ export default function Categories() {
     handleEdit,
     handleCancelEdit,
     handleDelete,
+    confirmDelete,
+    setDeleteTarget,
     handleToggleVisible,
     handleDragStart,
     handleDragOver,
@@ -92,6 +97,17 @@ export default function Categories() {
           />
         </div>
       </div>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Xóa menu?"
+        message={deleteTarget ? `Bạn có chắc muốn xóa menu “${deleteTarget.title}”?` : ''}
+        confirmText={deleting ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={deleting}
+      />
     </div>
   );
 }
