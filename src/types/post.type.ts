@@ -52,6 +52,8 @@ export interface ResPostDTO {
   createdAt?: string;
   updatedAt?: string;
   metadata?: PostMetadata;
+  featuredMediaId?: number | null;
+  ogImageId?: number | null;
   tags?: TagInfo[];
   mediaList?: MediaInfo[];
   latestReview?: ResPostReviewDTO | null;

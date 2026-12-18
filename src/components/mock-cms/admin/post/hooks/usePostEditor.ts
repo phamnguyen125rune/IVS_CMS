@@ -18,7 +18,7 @@ import type {
 } from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
 import { apiFetch, ApiError } from '@/utils/api-client';
-import { mediaIdFromUrl, preparePostPayload } from '@/utils/post-payload';
+import { preparePostPayload } from '@/utils/post-payload';
 
 const EMPTY_FORM: ReqPostCreateDTO = {
   title: '',
@@ -98,9 +98,8 @@ export function usePostEditor() {
           if (cancelled) return;
           setPostStatus(post.status);
           setLatestReview(post.latestReview || null);
-          const ogImageId = mediaIdFromUrl(post.metadata?.openGraph?.imageUrl);
-          const firstMediaId = post.mediaList?.[0]?.id || null;
-          const featuredId = firstMediaId;
+          const ogImageId = post.ogImageId ?? null;
+          const featuredId = post.featuredMediaId ?? null;
 
           setFormData({
             title: post.title || '',
@@ -265,11 +264,23 @@ export function usePostEditor() {
 
   const removeFeaturedImage = () => {
     setFeaturedImageUrl(null);
-    setFormData((previous) => ({ ...previous, featuredMediaId: null }));
+    setFormData((previous) => ({
+      ...previous,
+      featuredMediaId: null,
+      mediaIds: (previous.mediaIds || []).filter(
+        (mediaId) => mediaId !== previous.featuredMediaId || mediaId === previous.ogImageId
+      ),
+    }));
   };
 
   const removeOgImage = () => {
-    setFormData((previous) => ({ ...previous, ogImageId: null }));
+    setFormData((previous) => ({
+      ...previous,
+      ogImageId: null,
+      mediaIds: (previous.mediaIds || []).filter(
+        (mediaId) => mediaId !== previous.ogImageId || mediaId === previous.featuredMediaId
+      ),
+    }));
   };
 
   const submit = async (targetStatus: PostStatus) => {

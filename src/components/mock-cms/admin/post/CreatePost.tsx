@@ -95,9 +95,7 @@ export default function PostEditor() {
       {/* ================= CKEDITOR THEME ================= */}
       <style jsx global>{`
         .sticky-editor-container .ck-editor__top {
-          position: sticky !important;
-          top: 0 !important;
-          z-index: 20 !important;
+          position: static !important;
           background: var(--surface) !important;
         }
 

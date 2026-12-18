@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle, Eye, Search, XCircle } from 'lucide-react';
+import { CheckCircle, Eye, Globe, Search, XCircle } from 'lucide-react';
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/Modal';
@@ -296,7 +296,11 @@ export default function PostApproval() {
                           <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${lifecycle.className}`}>{lifecycle.label}</span>
                         </td>
                         <td className="px-4 py-3.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                          <span>{reviewerName(latest)}</span>
+                          <span>
+                            {latest?.action === 'PENDING'
+                              ? `Người gửi: ${reviewerName(latest)}`
+                              : reviewerName(latest)}
+                          </span>
                           <span className="mt-1 block text-[11px]" style={{ color: 'var(--text-muted)' }}>{latest?.createdAt ? formatPostDateTime(latest.createdAt) : '—'}</span>
                         </td>
                         <td className="max-w-56 truncate px-4 py-3.5 text-xs" title={latest?.comment || ''} style={{ color: 'var(--text-secondary)' }}>{latest?.comment || '—'}</td>
@@ -312,7 +316,7 @@ export default function PostApproval() {
                                 </button>
                                 {permissions.update && (
                                   <button type="button" disabled={busy} onClick={() => setPublishConfirmation(post)} title="Duyệt và xuất bản ngay" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--primary)' }}>
-                                    <CheckCircle size={15} />
+                                    <Globe size={15} />
                                   </button>
                                 )}
                                 <button type="button" disabled={busy} onClick={() => startReject(post)} title="Từ chối" className="rounded-lg p-1.5 disabled:opacity-50" style={{ color: 'var(--error)' }}>
@@ -404,10 +408,45 @@ export default function PostApproval() {
                 ) : <p className="text-sm text-text-muted">Chưa có lịch sử kiểm duyệt.</p>}
               </section>
             )}
-            {permissions.reviewCreate && canRejectSelected && (
-              <button type="button" onClick={() => startReject(selectedPost)} className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ borderColor: 'var(--error)', color: 'var(--error)' }}>
-                Từ chối bài viết
-              </button>
+            {permissions.reviewCreate && (activeTab === 'PENDING' || canRejectSelected) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                {activeTab === 'PENDING' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        await approve(selectedPost as ResPostListDTO, false);
+                        setOpenModal(null);
+                        setSelectedPost(null);
+                      }}
+                      className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                      style={{ background: 'var(--success)' }}
+                    >
+                      Duyệt bài viết
+                    </button>
+                    {permissions.update && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setOpenModal(null);
+                          setPublishConfirmation(selectedPost as ResPostListDTO);
+                        }}
+                        className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                        style={{ background: 'var(--primary)' }}
+                      >
+                        Duyệt & xuất bản ngay
+                      </button>
+                    )}
+                  </>
+                )}
+                {canRejectSelected && (
+                  <button type="button" onClick={() => startReject(selectedPost)} className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ borderColor: 'var(--error)', color: 'var(--error)' }}>
+                    Từ chối bài viết
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
