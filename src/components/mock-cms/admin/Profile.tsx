@@ -2,6 +2,8 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
+  Eye,
+  EyeOff,
   ImageMinus,
   ImagePlus,
   KeyRound,
@@ -54,6 +56,9 @@ export default function Profile() {
   const [profile, setProfile] = useState<UserResponse | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyProfileForm);
   const [passwordForm, setPasswordForm] = useState<PasswordForm>(emptyPasswordForm);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -251,12 +256,6 @@ export default function Profile() {
         </div>
       )}
 
-      <div className="rounded-lg border border-rating bg-warning-light px-4 py-3 text-sm text-text-secondary">
-        Nếu tài khoản mới được admin tạo, mật khẩu mặc định là{' '}
-        <span className="font-bold">{DEFAULT_PASSWORD}</span>. Vui lòng đổi mật khẩu trước khi dùng
-        các chức năng khác.
-      </div>
-
       {loading ? (
         <div className="rounded-lg border border-border bg-surface p-8 text-center text-sm text-text-muted">
           <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
@@ -396,41 +395,78 @@ export default function Profile() {
             <SectionTitle icon={<KeyRound size={18} />} title="Đổi mật khẩu" />
             <div className="mt-5 space-y-4">
               <Field label="Mật khẩu hiện tại">
-                <input
-                  type="password"
-                  value={passwordForm.oldPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({ ...value, oldPassword: event.target.value }))
-                  }
-                  className={inputClass}
-                  placeholder={DEFAULT_PASSWORD}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showCurrentPassword ? 'text' : 'password'}
+                    value={passwordForm.oldPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({ ...value, oldPassword: event.target.value }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    placeholder={DEFAULT_PASSWORD}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((value) => !value)}
+                    aria-label={
+                      showCurrentPassword ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'
+                    }
+                    aria-pressed={showCurrentPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showCurrentPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
               <Field label="Mật khẩu mới">
-                <input
-                  type="password"
-                  value={passwordForm.newPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({ ...value, newPassword: event.target.value }))
-                  }
-                  className={inputClass}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={passwordForm.newPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({ ...value, newPassword: event.target.value }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((value) => !value)}
+                    aria-label={showNewPassword ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                    aria-pressed={showNewPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showNewPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
               <Field label="Nhập lại mật khẩu mới">
-                <input
-                  type="password"
-                  value={passwordForm.confirmPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({
-                      ...value,
-                      confirmPassword: event.target.value,
-                    }))
-                  }
-                  className={inputClass}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={passwordForm.confirmPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({
+                        ...value,
+                        confirmPassword: event.target.value,
+                      }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((value) => !value)}
+                    aria-label={
+                      showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
             </div>
 

@@ -1,17 +1,32 @@
 'use client';
 
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   Clock3,
   ExternalLink,
   Globe,
   Image as ImageIcon,
+  ImagePlus,
+  Loader2,
   Mail,
   MapPin,
   Phone,
+  RotateCcw,
   Share2,
 } from 'lucide-react';
 
+import { useToast } from '@/components/ui';
+import type { Media } from '@/types/media.type';
 import type { GeneralInfo } from '@/types/setting.type';
+import { apiFetch } from '@/utils/api-client';
+import {
+  createAddressMapEmbedUrl,
+  extractMapUrl,
+  getMapLocationDetails,
+  isShortGoogleMapsUrl,
+  isGoogleMapsUrl,
+  resolveMapEmbedUrl,
+} from '@/utils/map-embed-url';
 
 interface GeneralSettingsProps {
   info: GeneralInfo;
@@ -20,6 +35,180 @@ interface GeneralSettingsProps {
 }
 
 export default function GeneralSettings({ info, onChange }: GeneralSettingsProps) {
+  const toast = useToast();
+  const [locationError, setLocationError] = useState('');
+  const [locationNotice, setLocationNotice] = useState('');
+  const [embedUrl, setEmbedUrl] = useState('');
+  const [isMapUrlEditing, setIsMapUrlEditing] = useState(false);
+  const [urlSearchLoading, setUrlSearchLoading] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const skipMapPreviewRef = useRef(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Chỉ chấp nhận ảnh PNG, JPEG, WebP hoặc SVG.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Logo không được vượt quá 5 MB.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingLogo(true);
+    try {
+      const response = await apiFetch<Media | { data?: Media }>('/api/v1/media/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const media = response ? ('filePath' in response ? response : response.data) : undefined;
+      if (!media?.filePath) {
+        throw new Error('Máy chủ không trả về đường dẫn ảnh hợp lệ.');
+      }
+
+      onChange('logo', media.filePath);
+      toast.success('Đã tải logo lên. Nhấn “Lưu cài đặt” để áp dụng.');
+    } catch (error) {
+      console.error('Lỗi khi tải logo lên:', error);
+      toast.error(error instanceof Error ? error.message : 'Không thể tải logo lên.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const resetLogo = () => {
+    onChange('logo', 'default-logo.png');
+    toast.success('Đã đặt lại logo mặc định. Nhấn “Lưu cài đặt” để áp dụng.');
+  };
+
+  const logoPreviewUrl = info.logo
+    ? info.logo.startsWith('http') || info.logo.startsWith('/')
+      ? info.logo
+      : `/images/${info.logo}`
+    : '';
+
+  useEffect(() => {
+    if (isMapUrlEditing) {
+      return;
+    }
+    if (skipMapPreviewRef.current) {
+      skipMapPreviewRef.current = false;
+      return;
+    }
+
+    const currentMapUrl = info.mapEmbedUrl?.trim() || '';
+    if (!currentMapUrl) {
+      setEmbedUrl('');
+      return;
+    }
+
+    try {
+      setEmbedUrl(resolveMapEmbedUrl(currentMapUrl));
+    } catch {
+      setEmbedUrl('');
+    }
+  }, [info.mapEmbedUrl, isMapUrlEditing]);
+
+  const resolveAddress = () => {
+    try {
+      const address = info.address?.trim() || '';
+      if (!address) {
+        throw new Error('Vui lòng nhập địa chỉ cần tìm.');
+      }
+
+      const resolved = createAddressMapEmbedUrl(address);
+      onChange('mapEmbedUrl', resolved);
+      setEmbedUrl(resolved);
+      setLocationError('');
+      setLocationNotice('');
+    } catch (error) {
+      setLocationError(
+        error instanceof Error ? error.message : 'Không thể tạo bản đồ từ địa chỉ đã nhập.'
+      );
+    }
+  };
+
+  const setResolvedMapLocation = (resolvedEmbedUrl: string, address: string | null) => {
+    onChange('mapEmbedUrl', resolvedEmbedUrl);
+    setEmbedUrl(resolvedEmbedUrl);
+    if (address) {
+      onChange('address', address);
+      setLocationNotice('');
+    } else {
+      setLocationNotice('Đã cập nhật bản đồ; URL không chứa tên địa chỉ hoặc tọa độ để điền.');
+    }
+    setLocationError('');
+  };
+
+  const resolveMapUrl = async () => {
+    const rawInput = info.mapEmbedUrl?.trim() || '';
+    const mapUrl = extractMapUrl(rawInput);
+    if (!mapUrl) {
+      setLocationError('Vui lòng nhập URL Google Maps hoặc thẻ iframe.');
+      return;
+    }
+
+    setUrlSearchLoading(true);
+    setLocationError('');
+    setLocationNotice('');
+
+    try {
+      if (isShortGoogleMapsUrl(mapUrl)) {
+        const response = await fetch('/api/resolve-map-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: mapUrl }),
+          cache: 'no-store',
+        });
+        const result = (await response.json()) as {
+          embedUrl?: string;
+          placeName?: string | null;
+          lat?: string | null;
+          lng?: string | null;
+          message?: string;
+        };
+        if (!response.ok || !result.embedUrl) {
+          throw new Error(result.message || 'Không thể giải mã URL Google Maps.');
+        }
+
+        const address =
+          result.placeName || (result.lat && result.lng ? `${result.lat}, ${result.lng}` : null);
+        setResolvedMapLocation(result.embedUrl, address);
+        if (!result.placeName && result.lat && result.lng) {
+          setLocationNotice('Không tìm thấy tên địa chỉ; đã điền tọa độ vào ô địa chỉ.');
+        }
+        return;
+      }
+
+      if (!isGoogleMapsUrl(mapUrl)) {
+        throw new Error('Vui lòng nhập URL Google Maps đầy đủ hoặc thẻ iframe hợp lệ.');
+      }
+
+      const resolvedEmbedUrl = resolveMapEmbedUrl(rawInput);
+      const { placeName, lat, lng } = getMapLocationDetails(mapUrl);
+      const address = placeName || (lat && lng ? `${lat}, ${lng}` : null);
+      setResolvedMapLocation(resolvedEmbedUrl, address);
+      if (!placeName && lat && lng) {
+        setLocationNotice('Không tìm thấy tên địa chỉ; đã điền tọa độ vào ô địa chỉ.');
+      }
+    } catch (error) {
+      setLocationError(
+        error instanceof Error ? error.message : 'Không thể cập nhật vị trí từ URL.'
+      );
+    } finally {
+      setUrlSearchLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* =====================================================
@@ -32,28 +221,95 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
       >
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {/* Logo */}
-          <Field label="Logo website" hint="Đường dẫn hoặc URL của logo.">
-            <div className="relative">
-              <ImageIcon
-                size={16}
-                className="
-                  pointer-events-none
-                  absolute left-3 top-1/2
-                  -translate-y-1/2
-                "
+          <div>
+            <p
+              className="mb-1.5 block text-xs font-semibold"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Logo website
+            </p>
+            <div
+              className="flex items-center gap-3 rounded-xl border p-3"
+              style={{
+                background: 'var(--surface-secondary)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <div
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border"
                 style={{
+                  background: 'var(--surface)',
+                  borderColor: 'var(--border)',
                   color: 'var(--text-muted)',
                 }}
-              />
+              >
+                {logoPreviewUrl ? (
+                  <img
+                    src={logoPreviewUrl}
+                    alt="Logo website hiện tại"
+                    className="h-full w-full object-contain p-1"
+                  />
+                ) : (
+                  <ImageIcon size={24} />
+                )}
+              </div>
 
-              <input
-                value={info.logo || ''}
-                onChange={(e) => onChange('logo', e.target.value)}
-                className={`${inputClass} pl-9`}
-                placeholder="logo.png hoặc https://..."
-              />
+              <div className="min-w-0 flex-1">
+                <p
+                  className="truncate text-xs"
+                  style={{ color: 'var(--text-muted)' }}
+                  title={info.logo}
+                >
+                  {info.logo || 'Chưa có logo'}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={uploadingLogo}
+                    className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{
+                      color: 'var(--primary-text)',
+                      borderColor: 'var(--primary)',
+                      background: 'var(--primary-light)',
+                    }}
+                  >
+                    {uploadingLogo ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <ImagePlus size={14} />
+                    )}
+                    {uploadingLogo ? 'Đang tải...' : 'Chọn logo'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetLogo}
+                    disabled={uploadingLogo}
+                    className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{
+                      color: 'var(--text-secondary)',
+                      borderColor: 'var(--border)',
+                      background: 'var(--surface)',
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    Xóa / Đặt lại
+                  </button>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleLogoUpload}
+                    className="hidden"
+                    disabled={uploadingLogo}
+                  />
+                </div>
+              </div>
             </div>
-          </Field>
+            <p className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              Chọn ảnh PNG, JPEG, WebP hoặc SVG, tối đa 5 MB.
+            </p>
+          </div>
 
           {/* Company name */}
           <Field label="Tên công ty" hint="Tên doanh nghiệp hiển thị trên website.">
@@ -207,35 +463,41 @@ Thứ 7: 08:00 - 12:00`}
 
       {/* =====================================================
           VỊ TRÍ CÔNG TY
-          MOCK - CHƯA XỬ LÝ TÌM KIẾM VỊ TRÍ
       ====================================================== */}
       <SettingsSection
         icon={MapPin}
         title="Vị trí công ty"
-        description="Khu vực này sẽ được sử dụng để cấu hình vị trí công ty. Chức năng tìm vị trí sẽ được hoàn thiện sau."
+        description="Cập nhật địa chỉ công ty và vị trí hiển thị trên Google Maps."
       >
         <div className="space-y-5">
           {/* Address preview */}
-          <Field label="Địa chỉ vị trí" hint="Hiện tại sử dụng trực tiếp địa chỉ ở trên.">
-            <div className="flex flex-col gap-3 sm:flex-row">
+          <Field label="Địa chỉ vị trí" hint="Nhập địa chỉ cụ thể hoặc URL Google Maps đầy đủ.">
+            <form
+              className="flex flex-col gap-3 sm:flex-row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                resolveAddress();
+              }}
+            >
               <input
                 value={info.address || ''}
-                readOnly
+                onChange={(event) => {
+                  onChange('address', event.target.value);
+                  setLocationError('');
+                  setLocationNotice('');
+                }}
                 className={`${inputClass} flex-1`}
                 placeholder="Chưa có địa chỉ"
               />
 
               <button
-                type="button"
-                disabled
+                type="submit"
                 className="
                   inline-flex shrink-0
                   items-center justify-center
                   gap-2 rounded-xl
                   border px-4 py-2.5
                   text-sm font-medium
-                  opacity-60
-                  cursor-not-allowed
                 "
                 style={{
                   color: 'var(--text-secondary)',
@@ -244,12 +506,11 @@ Thứ 7: 08:00 - 12:00`}
                 }}
               >
                 <MapPin size={16} />
-                Tìm vị trí
+                Tìm theo tên địa chỉ
               </button>
-            </div>
+            </form>
           </Field>
 
-          {/* Mock map */}
           <div
             className="
               relative h-72
@@ -261,187 +522,96 @@ Thứ 7: 08:00 - 12:00`}
               borderColor: 'var(--border)',
             }}
           >
-            {/* Background grid */}
-            <div
-              className="
-                absolute inset-0
-                opacity-60
-              "
-              style={{
-                backgroundImage: `
-                  linear-gradient(
-                    var(--border-light) 1px,
-                    transparent 1px
-                  ),
-                  linear-gradient(
-                    90deg,
-                    var(--border-light) 1px,
-                    transparent 1px
-                  )
-                `,
-                backgroundSize: '32px 32px',
-              }}
-            />
-
-            {/* Mock map areas */}
-            <div
-              className="
-                absolute left-[8%] top-[18%]
-                h-24 w-[38%]
-                rotate-[-8deg]
-                rounded-[40%]
-                opacity-70
-              "
-              style={{
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-              }}
-            />
-
-            <div
-              className="
-                absolute right-[7%] bottom-[15%]
-                h-28 w-[35%]
-                rotate-[7deg]
-                rounded-[40%]
-                opacity-70
-              "
-              style={{
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-              }}
-            />
-
-            {/* Mock roads */}
-            <div
-              className="
-                absolute left-0 right-0
-                top-1/2 h-3
-                -rotate-6
-              "
-              style={{
-                background: 'var(--surface)',
-              }}
-            />
-
-            <div
-              className="
-                absolute bottom-0 top-0
-                left-1/2 w-3
-                rotate-12
-              "
-              style={{
-                background: 'var(--surface)',
-              }}
-            />
-
-            {/* Mock marker */}
-            <div
-              className="
-                absolute left-1/2 top-1/2
-                flex -translate-x-1/2
-                -translate-y-1/2
-                flex-col items-center
-              "
-            >
-              <div
-                className="
-                  flex h-11 w-11
-                  items-center justify-center
-                  rounded-full shadow-lg
-                "
-                style={{
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }}
-              >
-                <MapPin size={22} />
-              </div>
-
-              <div
-                className="
-                  mt-2 rounded-lg
-                  border px-3 py-1.5
-                  text-xs font-medium
-                  shadow-sm
-                "
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
-              >
-                Vị trí công ty
-              </div>
-            </div>
-
-            {/* Mock label */}
-            <div
-              className="
-                absolute bottom-3 left-3
-                rounded-lg border
-                px-3 py-2 text-xs
-                shadow-sm
-              "
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              Bản đồ xem trước
-            </div>
+            {embedUrl && (
+              <iframe
+                key={embedUrl}
+                src={embedUrl}
+                title="Bản đồ vị trí công ty"
+                className="h-full w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            )}
           </div>
 
-          <div
-            className="
-              flex items-start gap-2
-              rounded-xl border px-4 py-3
-              text-xs
-            "
-            style={{
-              background: 'var(--info-light)',
-              borderColor: 'var(--info)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <MapPin
-              size={15}
-              className="mt-0.5 shrink-0"
-              style={{
-                color: 'var(--info)',
-              }}
-            />
-
-            <span>
-              Đây hiện chỉ là giao diện mẫu. Chức năng tự động tìm vị trí từ địa chỉ sẽ được triển
-              khai ở bước tiếp theo.
-            </span>
-          </div>
+          {locationError && (
+            <p className="text-sm text-red-600" role="alert">
+              {locationError}
+            </p>
+          )}
+          {locationNotice && (
+            <p className="text-sm" style={{ color: 'var(--text-muted)' }} role="status">
+              {locationNotice}
+            </p>
+          )}
 
           {/* Existing map embed URL */}
           <Field label="Google Maps Embed URL" hint="Giữ nguyên field hiện tại trong database.">
-            <div className="relative">
-              <ExternalLink
-                size={16}
+            <form
+              className="flex flex-col gap-3 sm:flex-row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void resolveMapUrl();
+              }}
+            >
+              <div className="relative flex-1">
+                <ExternalLink
+                  size={16}
+                  className="
+                    pointer-events-none
+                    absolute left-3 top-1/2
+                    -translate-y-1/2
+                  "
+                  style={{
+                    color: 'var(--text-muted)',
+                  }}
+                />
+
+                <input
+                  type="text"
+                  value={info.mapEmbedUrl || ''}
+                  onFocus={() => setIsMapUrlEditing(true)}
+                  onChange={(event) => {
+                    onChange('mapEmbedUrl', event.target.value);
+                    setLocationError('');
+                    setLocationNotice('');
+                  }}
+                  onBlur={() => {
+                    skipMapPreviewRef.current = true;
+                    setIsMapUrlEditing(false);
+                  }}
+                  className={`${inputClass} pl-9`}
+                  placeholder="https://www.google.com/maps/embed?pb=..."
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={urlSearchLoading}
                 className="
-                  pointer-events-none
-                  absolute left-3 top-1/2
-                  -translate-y-1/2
+                  inline-flex shrink-0
+                  items-center justify-center
+                  gap-2 rounded-xl
+                  border px-4 py-2.5
+                  text-sm font-medium
+                  disabled:cursor-not-allowed
+                  disabled:opacity-60
                 "
                 style={{
-                  color: 'var(--text-muted)',
+                  color: 'var(--text-secondary)',
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface-secondary)',
                 }}
-              />
-
-              <input
-                type="url"
-                value={info.mapEmbedUrl || ''}
-                onChange={(e) => onChange('mapEmbedUrl', e.target.value)}
-                className={`${inputClass} pl-9`}
-                placeholder="https://www.google.com/maps/embed?pb=..."
-              />
-            </div>
+              >
+                {urlSearchLoading ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <MapPin size={16} />
+                )}
+                {urlSearchLoading ? 'Đang tìm...' : 'Tìm bằng URL'}
+              </button>
+            </form>
           </Field>
         </div>
       </SettingsSection>

@@ -17,8 +17,8 @@ export const settingService = {
 * * ClientFooter
 * * Contact
     */
-  getGeneralInfo: () => {
-    return apiFetch<GeneralInfoResponse>('/api/v1/general-info');
+  getGeneralInfo: (options: RequestInit = {}) => {
+    return apiFetch<GeneralInfoResponse>('/api/v1/general-info', options);
   },
 
   /**

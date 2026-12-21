@@ -2,13 +2,29 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { AlertCircle, CheckCircle, Clock, Loader2, Mail, MapPin, Phone, Send } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle,
+  Clock,
+  ExternalLink,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
+  Send,
+} from 'lucide-react';
 
 import type { FormCategory, FormDetailFormData, FormDetailFormErrors } from '@/types/contact.type';
 
 import { FormDetailService } from '@/services/contact.service';
 import { settingService } from '@/services/setting.service';
 import type { GeneralInfo } from '@/types/setting.type';
+import {
+  createAddressMapEmbedUrl,
+  extractMapUrl,
+  isGoogleMapsUrl,
+  resolveMapEmbedUrl,
+} from '@/utils/map-embed-url';
 
 export default function Contact() {
   // ================================
@@ -74,7 +90,7 @@ export default function Contact() {
 
     const fetchGeneralInfo = async () => {
       try {
-        const res = await settingService.getGeneralInfo();
+        const res = await settingService.getGeneralInfo({ cache: 'no-store' });
 
         if (mounted && res?.data) {
           setGeneralInfo(res.data);
@@ -261,6 +277,28 @@ export default function Contact() {
     },
   ];
 
+  const address = generalInfo?.address?.trim() || '';
+  const configuredMapUrl = extractMapUrl(generalInfo?.mapEmbedUrl || '');
+  let contactMapEmbedUrl = '';
+  let openMapsUrl = '';
+
+  if (configuredMapUrl && isGoogleMapsUrl(configuredMapUrl)) {
+    try {
+      contactMapEmbedUrl = resolveMapEmbedUrl(configuredMapUrl);
+      openMapsUrl = configuredMapUrl;
+    } catch {
+      // Fall back to the configured address when the stored map URL is incomplete.
+    }
+  }
+
+  if (!contactMapEmbedUrl && address) {
+    contactMapEmbedUrl = resolveMapEmbedUrl(createAddressMapEmbedUrl(address));
+  }
+
+  if (!openMapsUrl && address) {
+    openMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+  }
+
   // ================================
   // Render
   // ================================
@@ -365,10 +403,11 @@ export default function Contact() {
                 borderColor: 'var(--border)',
               }}
             >
-              {generalInfo?.mapEmbedUrl ? (
+              {contactMapEmbedUrl ? (
                 <iframe
-                  title={`Bản đồ vị trí ${generalInfo.companyName || 'công ty'}`}
-                  src={generalInfo.mapEmbedUrl}
+                  key={contactMapEmbedUrl}
+                  title={`Bản đồ vị trí ${generalInfo?.companyName || 'công ty'}`}
+                  src={contactMapEmbedUrl}
                   width="100%"
                   height="100%"
                   style={{ border: 0 }}
@@ -385,6 +424,19 @@ export default function Contact() {
                 </div>
               )}
             </div>
+
+            {openMapsUrl && (
+              <a
+                href={openMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-2 text-sm font-medium hover:underline"
+                style={{ color: 'var(--primary)' }}
+              >
+                <ExternalLink size={15} />
+                Mở trong Maps
+              </a>
+            )}
           </div>
 
           {/* =====================================
