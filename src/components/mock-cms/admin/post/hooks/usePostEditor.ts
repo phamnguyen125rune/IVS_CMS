@@ -11,10 +11,15 @@ import { postService } from '@/services/post.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
 import type { Media, MediaResponse } from '@/types/media.type';
-import type { PostStatus, ReqPostCreateDTO, ReqPostUpdateDTO } from '@/types/post.type';
+import type {
+  PostStatus,
+  ReqPostCreateDTO,
+  ReqPostUpdateDTO,
+  ResPostReviewDTO,
+} from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
 import { apiFetch, ApiError } from '@/utils/api-client';
-import { mediaIdFromUrl, preparePostPayload } from '@/utils/post-payload';
+import { preparePostPayload } from '@/utils/post-payload';
 
 const EMPTY_FORM: ReqPostCreateDTO = {
   title: '',
@@ -33,6 +38,7 @@ const EMPTY_FORM: ReqPostCreateDTO = {
   mediaIds: [],
   featuredMediaId: null,
   ogImageId: null,
+  allowComments: true,
 };
 
 export type PostMediaTarget = 'featured' | 'og';
@@ -63,6 +69,8 @@ export function usePostEditor() {
   const [uploadingContentImage, setUploadingContentImage] = useState(false);
   const [showSeo, setShowSeo] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [postStatus, setPostStatus] = useState<PostStatus | null>(null);
+  const [latestReview, setLatestReview] = useState<ResPostReviewDTO | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,9 +99,10 @@ export function usePostEditor() {
         .getPostById(id)
         .then((post) => {
           if (cancelled) return;
-          const ogImageId = mediaIdFromUrl(post.metadata?.openGraph?.imageUrl);
-          const firstMediaId = post.mediaList?.[0]?.id || null;
-          const featuredId = firstMediaId;
+          setPostStatus(post.status);
+          setLatestReview(post.latestReview || null);
+          const ogImageId = post.ogImageId ?? null;
+          const featuredId = post.featuredMediaId ?? null;
 
           setFormData({
             title: post.title || '',
@@ -113,6 +122,7 @@ export function usePostEditor() {
             tagIds: post.tags?.map((tag) => tag.id) || [],
             mediaIds: post.mediaList?.map((media) => media.id) || [],
             publishedAt: post.publishedAt ? post.publishedAt.slice(0, 16) : '',
+            allowComments: post.allowComments ?? true,
           });
           setFeaturedImageUrl(featuredId ? `/api/v1/media/${featuredId}/view` : null);
         })
@@ -258,15 +268,37 @@ export function usePostEditor() {
 
   const removeFeaturedImage = () => {
     setFeaturedImageUrl(null);
-    setFormData((previous) => ({ ...previous, featuredMediaId: null }));
+    setFormData((previous) => ({
+      ...previous,
+      featuredMediaId: null,
+      mediaIds: (previous.mediaIds || []).filter(
+        (mediaId) => mediaId !== previous.featuredMediaId || mediaId === previous.ogImageId
+      ),
+    }));
   };
 
   const removeOgImage = () => {
-    setFormData((previous) => ({ ...previous, ogImageId: null }));
+    setFormData((previous) => ({
+      ...previous,
+      ogImageId: null,
+      mediaIds: (previous.mediaIds || []).filter(
+        (mediaId) => mediaId !== previous.ogImageId || mediaId === previous.featuredMediaId
+      ),
+    }));
   };
 
   const submit = async (targetStatus: PostStatus) => {
     if (submitting.current || loadingPost) return;
+    if (
+      targetStatus === 'PENDING' &&
+      postStatus !== null &&
+      postStatus !== 'DRAFT' &&
+      postStatus !== 'REJECTED' &&
+      postStatus !== 'UNPUBLISHED'
+    ) {
+      setFormError('Chỉ bài viết Nháp, Bị từ chối hoặc Ngừng xuất bản mới có thể gửi duyệt.');
+      return;
+    }
     if (uploadingContentImage || uploadingImage) {
       setFormError('Vui lòng chờ tải ảnh hoàn tất trước khi lưu bài viết.');
       return;
@@ -341,6 +373,14 @@ export function usePostEditor() {
   return {
     id,
     isEditMode,
+    postStatus,
+    latestReview,
+    readOnly:
+      isEditMode &&
+      (postStatus === null ||
+        (postStatus !== 'DRAFT' &&
+          postStatus !== 'REJECTED' &&
+          postStatus !== 'UNPUBLISHED')),
     categories,
     availableTags,
     formData,
