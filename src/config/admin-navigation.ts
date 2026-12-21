@@ -10,6 +10,7 @@ import {
   Handshake,
   History,
   Image as ImageIcon,
+  Info,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
@@ -176,6 +177,14 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             icon: LayoutTemplate,
             path: '/admin/banner',
             apiLink: 'banner',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-about',
+            label: 'Quản lý Trang Giới thiệu',
+            icon: Info,
+            path: '/admin/about',
+            apiLink: 'about',
             requiresPermission: true,
           },
           {
