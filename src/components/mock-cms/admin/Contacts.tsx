@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { ConfirmDialog, useToast } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
@@ -103,15 +103,29 @@ export default function Contacts() {
      FILTER
   ======================================================== */
 
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+
+  const [appliedSearch, setAppliedSearch] = useState('');
 
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   const [page, setPage] = useState(1);
 
-  const [pageSize] = useState(10);
+  const [pageInput, setPageInput] = useState('1');
+
+  const [pageSize, setPageSize] = useState(10);
+
+  const [fromDateInput, setFromDateInput] = useState('');
+
+  const [toDateInput, setToDateInput] = useState('');
+
+  const [appliedFromDate, setAppliedFromDate] = useState('');
+
+  const [appliedToDate, setAppliedToDate] = useState('');
 
   const [totalElements, setTotalElements] = useState(0);
+  const lastClientFetchKeyRef = useRef<string | null>(null);
+  const fetchRequestIdRef = useRef(0);
 
   /* =======================================================
      MODALS
@@ -159,40 +173,77 @@ export default function Contacts() {
      FETCH LIST
   ======================================================== */
 
+  const useClientPagination = Boolean(appliedFromDate || appliedToDate || pageSize > 100);
+
   const fetchContacts = useCallback(async () => {
+    const requestId = fetchRequestIdRef.current + 1;
+    fetchRequestIdRef.current = requestId;
     setLoading(true);
     setError(null);
 
     try {
-      const response = await FormDetailService.getFormDetails(page, pageSize, statusFilter, search);
+      if (useClientPagination) {
+        const requestSize = appliedFromDate || appliedToDate ? 100 : pageSize;
+        const firstResponse = await FormDetailService.getFormDetails(
+          1,
+          requestSize,
+          statusFilter,
+          appliedSearch
+        );
+        const data = firstResponse.data;
+        const contacts = [...(data?.result ?? [])];
+        const total = data?.meta?.total ?? contacts.length;
+        const actualPageSize = data?.meta?.pageSize || requestSize;
+        const pageCount = Math.max(data?.meta?.pages ?? 0, Math.ceil(total / actualPageSize));
 
-      /*
-       * Backend response:
-       *
-       * {
-       *   statusCode: 200,
-       *   error: null,
-       *   message: "...",
-       *   data: {
-       *     meta: {
-       *       page: 1,
-       *       pageSize: 10,
-       *       pages: 1,
-       *       total: 2
-       *     },
-       *     result: [...]
-       *   }
-       * }
-       */
+        for (let currentPage = 2; currentPage <= pageCount; currentPage += 1) {
+          const response = await FormDetailService.getFormDetails(
+            currentPage,
+            requestSize,
+            statusFilter,
+            appliedSearch
+          );
+          if (requestId !== fetchRequestIdRef.current) {
+            return;
+          }
+          contacts.push(...(response.data?.result ?? []));
+        }
 
-      const data = response.data;
+        if (requestId !== fetchRequestIdRef.current) {
+          return;
+        }
 
-      const contacts = data?.result ?? [];
+        const fromTime = appliedFromDate
+          ? new Date(`${appliedFromDate}T00:00:00`).getTime()
+          : Number.NEGATIVE_INFINITY;
+        const toTime = appliedToDate
+          ? new Date(`${appliedToDate}T23:59:59.999`).getTime()
+          : Number.POSITIVE_INFINITY;
+        const filteredContacts = contacts.filter((contact) => {
+          const createdTime = new Date(contact.createdAt).getTime();
+          return !Number.isNaN(createdTime) && createdTime >= fromTime && createdTime <= toTime;
+        });
 
-      setContactList(contacts);
-
-      setTotalElements(data?.meta?.total ?? contacts.length);
+        setContactList(filteredContacts);
+        setTotalElements(filteredContacts.length);
+      } else {
+        const response = await FormDetailService.getFormDetails(
+          page,
+          pageSize,
+          statusFilter,
+          appliedSearch
+        );
+        if (requestId !== fetchRequestIdRef.current) {
+          return;
+        }
+        const contacts = response.data?.result ?? [];
+        setContactList(contacts);
+        setTotalElements(response.data?.meta?.total ?? contacts.length);
+      }
     } catch (err: unknown) {
+      if (requestId !== fetchRequestIdRef.current) {
+        return;
+      }
       console.error('Lỗi khi tải danh sách form:', err);
 
       setError(err instanceof Error ? err.message : 'Không thể tải danh sách biểu mẫu.');
@@ -200,17 +251,44 @@ export default function Contacts() {
       setContactList([]);
       setTotalElements(0);
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [page, pageSize, statusFilter, search]);
+  }, [
+    page,
+    pageSize,
+    statusFilter,
+    appliedSearch,
+    appliedFromDate,
+    appliedToDate,
+    useClientPagination,
+  ]);
 
   /* =======================================================
      LOAD
   ======================================================== */
 
   useEffect(() => {
+    if (useClientPagination) {
+      const filterKey = `${statusFilter}\u0000${appliedSearch.trim()}\u0000${appliedFromDate}\u0000${appliedToDate}`;
+      if (lastClientFetchKeyRef.current === filterKey) {
+        return;
+      }
+      lastClientFetchKeyRef.current = filterKey;
+    } else {
+      lastClientFetchKeyRef.current = null;
+    }
+
     fetchContacts();
-  }, [fetchContacts]);
+  }, [
+    fetchContacts,
+    useClientPagination,
+    statusFilter,
+    appliedSearch,
+    appliedFromDate,
+    appliedToDate,
+  ]);
 
   const fetchCategories = useCallback(async () => {
     setCategoriesLoading(true);
@@ -235,9 +313,16 @@ export default function Contacts() {
      SEARCH
   ======================================================== */
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
+  const applySearchFilters = () => {
+    if (fromDateInput && toDateInput && fromDateInput > toDateInput) {
+      return;
+    }
+
+    setAppliedSearch(searchInput.trim());
+    setAppliedFromDate(fromDateInput);
+    setAppliedToDate(toDateInput);
     setPage(1);
+    setPageInput('1');
   };
 
   /* =======================================================
@@ -247,7 +332,40 @@ export default function Contacts() {
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status);
     setPage(1);
+    setPageInput('1');
   };
+
+  const handlePageSizeChange = (value: string) => {
+    setPageSize(Number(value));
+    setPage(1);
+    setPageInput('1');
+  };
+
+  const clearSearchFilters = () => {
+    setSearchInput('');
+    setAppliedSearch('');
+    setFromDateInput('');
+    setToDateInput('');
+    setAppliedFromDate('');
+    setAppliedToDate('');
+    setStatusFilter('ALL');
+    setPage(1);
+    setPageInput('1');
+  };
+
+  const handleGoToPage = () => {
+    const requestedPage = Number(pageInput);
+    if (!pageInput.trim() || !Number.isInteger(requestedPage)) {
+      setPageInput(String(page));
+      return;
+    }
+
+    setPage(Math.min(totalPages, Math.max(1, requestedPage)));
+  };
+
+  useEffect(() => {
+    setPageInput(String(page));
+  }, [page]);
 
   /* =======================================================
      VIEW DETAIL
@@ -492,6 +610,9 @@ export default function Contacts() {
   ======================================================== */
 
   const totalPages = Math.max(1, Math.ceil(totalElements / pageSize));
+  const visibleContacts = useClientPagination
+    ? contactList.slice((page - 1) * pageSize, page * pageSize)
+    : contactList;
 
   /* =======================================================
      RENDER
@@ -640,8 +761,14 @@ export default function Contacts() {
               />
 
               <input
-                value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    applySearchFilters();
+                  }
+                }}
                 placeholder="Tìm theo tên, email..."
                 className="
               w-full rounded-lg
@@ -655,6 +782,80 @@ export default function Contacts() {
                   borderColor: 'var(--border)',
                 }}
               />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-xs text-text-secondary">
+                  Từ ngày
+                  <input
+                    type="date"
+                    value={fromDateInput}
+                    max={toDateInput || undefined}
+                    onChange={(event) => setFromDateInput(event.target.value)}
+                    className="rounded-lg border px-2 py-2 text-sm"
+                    style={{
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                      borderColor: 'var(--border)',
+                    }}
+                  />
+                </label>
+
+                <label className="flex items-center gap-2 text-xs text-text-secondary">
+                  Đến ngày
+                  <input
+                    type="date"
+                    value={toDateInput}
+                    min={fromDateInput || undefined}
+                    onChange={(event) => setToDateInput(event.target.value)}
+                    className="rounded-lg border px-2 py-2 text-sm"
+                    style={{
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                      borderColor: 'var(--border)',
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={applySearchFilters}
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold"
+                  style={{
+                    background: 'var(--primary)',
+                    color: 'var(--primary-foreground)',
+                  }}
+                >
+                  <Search size={15} />
+                  Tìm kiếm
+                </button>
+
+                {(searchInput.trim() ||
+                  fromDateInput ||
+                  toDateInput ||
+                  appliedSearch ||
+                  appliedFromDate ||
+                  appliedToDate) && (
+                  <button
+                    type="button"
+                    onClick={clearSearchFilters}
+                    className="rounded-lg border px-3 py-2 text-xs font-medium"
+                    style={{
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Xóa lọc
+                  </button>
+                )}
+              </div>
+
+              {fromDateInput && toDateInput && fromDateInput > toDateInput && (
+                <p className="text-xs text-red-600" role="alert">
+                  Từ ngày phải nhỏ hơn hoặc bằng Đến ngày
+                </p>
+              )}
             </div>
 
             <div className="flex gap-1">
@@ -818,8 +1019,8 @@ export default function Contacts() {
                         </div>
                       </td>
                     </tr>
-                  ) : contactList.length > 0 ? (
-                    contactList.map((contact) => {
+                  ) : visibleContacts.length > 0 ? (
+                    visibleContacts.map((contact) => {
                       const status = getStatus(contact);
 
                       const config = statusConfig[status] ?? statusConfig.new;
@@ -1044,30 +1245,56 @@ export default function Contacts() {
             PAGINATION
         ================================================== */}
 
-            {!loading && contactList.length > 0 && (
+            {!loading && totalElements > 0 && (
               <div
                 className="
-                flex items-center
-                justify-between
+                flex flex-col gap-3
                 border-t px-5 py-3
+                md:flex-row md:items-center md:justify-between
               "
                 style={{
                   borderColor: 'var(--border)',
                   background: 'var(--surface-secondary)',
                 }}
               >
-                <span
-                  className="text-xs"
-                  style={{
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  Trang {page} / {totalPages}
-                  {' · '}
-                  {totalElements} biểu mẫu
-                </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span
+                    className="text-xs"
+                    style={{
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Trang {page} / {totalPages}
+                    {' · '}
+                    {totalElements} biểu mẫu
+                  </span>
 
-                <div className="flex gap-2">
+                  <label
+                    className="flex items-center gap-2 text-xs"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Hiển thị
+                    <select
+                      value={pageSize}
+                      onChange={(event) => handlePageSizeChange(event.target.value)}
+                      className="rounded-lg border px-2 py-1.5 text-sm"
+                      style={{
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        borderColor: 'var(--border)',
+                      }}
+                    >
+                      {[10, 20, 50, 100, 300, 500].map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                    / trang
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={page <= 1}
@@ -1086,6 +1313,55 @@ export default function Contacts() {
                   >
                     Trước
                   </button>
+
+                  <form
+                    className="flex items-center gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      handleGoToPage();
+                    }}
+                  >
+                    <label htmlFor="contact-page-number" className="text-xs">
+                      Trang
+                    </label>
+                    <input
+                      id="contact-page-number"
+                      type="number"
+                      min={1}
+                      max={totalPages}
+                      value={pageInput}
+                      onChange={(event) => setPageInput(event.target.value)}
+                      onBlur={() => {
+                        const requestedPage = Number(pageInput);
+                        if (!pageInput.trim() || !Number.isInteger(requestedPage)) {
+                          setPageInput(String(page));
+                          return;
+                        }
+                        setPageInput(String(Math.min(totalPages, Math.max(1, requestedPage))));
+                      }}
+                      className="w-16 rounded-lg border px-2 py-1.5 text-sm"
+                      style={{
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        borderColor: 'var(--border)',
+                      }}
+                    />
+                    <span className="text-xs">/ {totalPages}</span>
+                    <button
+                      type="submit"
+                      className="
+                        rounded-lg border
+                        px-3 py-1.5
+                        text-xs
+                      "
+                      style={{
+                        borderColor: 'var(--border)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Đi
+                    </button>
+                  </form>
 
                   <button
                     type="button"
