@@ -85,9 +85,7 @@ export default function PermissionPage() {
 
       <div
         className={`grid grid-cols-1 gap-5 ${
-          isRolePanelCollapsed
-            ? ''
-            : 'lg:grid-cols-[minmax(19rem,0.9fr)_minmax(0,2fr)]'
+          isRolePanelCollapsed ? '' : 'lg:grid-cols-[minmax(19rem,0.9fr)_minmax(0,2fr)]'
         }`}
       >
         <aside
@@ -142,7 +140,9 @@ export default function PermissionPage() {
               onClick={() => setIsRolePanelCollapsed((collapsed) => !collapsed)}
               aria-expanded={!isRolePanelCollapsed}
               aria-controls="permission-role-picker-content"
-              aria-label={isRolePanelCollapsed ? 'Mở rộng danh sách nhóm' : 'Thu gọn danh sách nhóm'}
+              aria-label={
+                isRolePanelCollapsed ? 'Mở rộng danh sách nhóm' : 'Thu gọn danh sách nhóm'
+              }
               title={isRolePanelCollapsed ? 'Mở rộng danh sách nhóm' : 'Thu gọn danh sách nhóm'}
             >
               {isRolePanelCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
@@ -191,9 +191,7 @@ export default function PermissionPage() {
               </button>
             </form>
 
-            <p className="mt-3 text-xs text-text-muted">
-              Chọn một nhóm để xem và chỉnh sửa quyền.
-            </p>
+            <p className="mt-3 text-xs text-text-muted">Chọn một nhóm để xem và chỉnh sửa quyền.</p>
 
             <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-border">
               <table className="w-full border-collapse text-left text-sm">
@@ -419,10 +417,7 @@ export default function PermissionPage() {
                                 }
                               }}
                               onChange={(event) =>
-                                handleSetPermissions(
-                                  rowPermissions,
-                                  event.currentTarget.checked
-                                )
+                                handleSetPermissions(rowPermissions, event.currentTarget.checked)
                               }
                             />
                           </td>
