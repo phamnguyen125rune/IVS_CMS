@@ -1,10 +1,10 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
-  CheckCircle2,
+  Eye,
+  EyeOff,
+  ImageMinus,
   ImagePlus,
   KeyRound,
   Loader2,
@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { UserGender, UserResponse } from '@/types/user.type';
 import { calculateAge } from '@/utils/age';
 import { resolveAssetUrl } from '@/utils/asset-url';
@@ -51,14 +52,19 @@ const emptyPasswordForm: PasswordForm = {
 };
 
 export default function Profile() {
+  const toast = useToast();
   const [profile, setProfile] = useState<UserResponse | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyProfileForm);
   const [passwordForm, setPasswordForm] = useState<PasswordForm>(emptyPasswordForm);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [confirmingAvatarRemoval, setConfirmingAvatarRemoval] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,7 +121,7 @@ export default function Profile() {
       }).then(readJson);
 
       setProfile(data);
-      setMessage('Đã lưu thông tin hồ sơ cá nhân');
+      toast.success('Đã lưu thông tin hồ sơ cá nhân');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không lưu được hồ sơ');
     } finally {
@@ -143,12 +149,33 @@ export default function Profile() {
 
       setForm((value) => ({ ...value, avatarUrl: data.avatarUrl }));
       setProfile((value) => (value ? { ...value, avatarUrl: data.avatarUrl } : value));
-      setMessage('Đã cập nhật ảnh đại diện');
+      toast.success('Đã cập nhật ảnh đại diện');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không upload được ảnh đại diện');
     } finally {
       setUploadingAvatar(false);
       event.target.value = '';
+    }
+  }
+
+  async function removeAvatar() {
+    if (!form.avatarUrl || removingAvatar) {
+      return;
+    }
+
+    setRemovingAvatar(true);
+    clearFeedback();
+
+    try {
+      await fetch('/api/users/avatar', { method: 'DELETE' }).then(readJson);
+      setForm((value) => ({ ...value, avatarUrl: '' }));
+      setProfile((value) => (value ? { ...value, avatarUrl: '' } : value));
+      toast.success('Đã bỏ ảnh đại diện');
+      setConfirmingAvatarRemoval(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không bỏ được ảnh đại diện');
+    } finally {
+      setRemovingAvatar(false);
     }
   }
 
@@ -178,7 +205,7 @@ export default function Profile() {
       }).then(readJson);
 
       setPasswordForm(emptyPasswordForm);
-      setMessage('Đã đổi mật khẩu. Bây giờ bạn có thể sử dụng đầy đủ các chức năng CMS.');
+      toast.success('Đã đổi mật khẩu. Bây giờ bạn có thể sử dụng đầy đủ các chức năng CMS.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không đổi được mật khẩu');
     } finally {
@@ -188,20 +215,19 @@ export default function Profile() {
 
   function clearFeedback() {
     setError(null);
-    setMessage(null);
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="font-display text-xl font-bold text-slate-900">Hồ sơ cá nhân</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-xl font-bold text-text">Hồ sơ cá nhân</h1>
+          <p className="mt-1 text-sm text-text-secondary">
             Nhân sự tự cập nhật thông tin cá nhân và đổi mật khẩu tại đây.
           </p>
         </div>
         {profile && (
-          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
             {profile.avatarUrl ? (
               <img
                 src={resolveAssetUrl(profile.avatarUrl)}
@@ -209,13 +235,13 @@ export default function Profile() {
                 alt={profile.fullName}
               />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 font-bold text-blue-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-light font-bold text-primary-text">
                 {getInitial(profile.fullName)}
               </div>
             )}
             <div>
-              <div className="text-sm font-semibold text-slate-900">{profile.email}</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-sm font-semibold text-text">{profile.email}</div>
+              <div className="text-xs text-text-muted">
                 {profile.employeeCode || 'Chưa có mã'} ·{' '}
                 {profile.role?.roleName || 'Chưa có vai trò'}
               </div>
@@ -224,27 +250,14 @@ export default function Profile() {
         )}
       </div>
 
-      {(message || error) && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            error
-              ? 'border-red-200 bg-red-50 text-red-600'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-          }`}
-        >
-          {message && !error && <CheckCircle2 className="mr-2 inline-block" size={16} />}
-          {error || message}
+      {error && (
+        <div className="rounded-lg border border-error bg-error-light px-4 py-3 text-sm text-error">
+          {error}
         </div>
       )}
 
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        Nếu tài khoản mới được admin tạo, mật khẩu mặc định là{' '}
-        <span className="font-bold">{DEFAULT_PASSWORD}</span>. Vui lòng đổi mật khẩu trước khi dùng
-        các chức năng khác.
-      </div>
-
       {loading ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-lg border border-border bg-surface p-8 text-center text-sm text-text-muted">
           <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
           Đang tải hồ sơ...
         </div>
@@ -252,10 +265,10 @@ export default function Profile() {
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <form
             onSubmit={saveProfile}
-            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+            className="rounded-lg border border-border bg-surface p-5 shadow-sm"
           >
             <SectionTitle icon={<UserRound size={18} />} title="Thông tin cá nhân" />
-            <div className="mt-5 flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <div className="mt-5 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface-secondary p-4">
               {form.avatarUrl ? (
                 <img
                   src={resolveAssetUrl(form.avatarUrl)}
@@ -263,31 +276,46 @@ export default function Profile() {
                   alt={form.fullName || 'Ảnh đại diện'}
                 />
               ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-blue-100 text-xl font-bold text-blue-700">
+                <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-primary-light text-xl font-bold text-primary-text">
                   {getInitial(form.fullName || profile?.fullName || '')}
                 </div>
               )}
               <div className="min-w-56 flex-1">
-                <div className="text-sm font-semibold text-slate-800">Ảnh đại diện</div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Chọn ảnh từ thư mục máy tính để đưa vào dự án.
+                <div className="text-sm font-semibold text-text">Ảnh đại diện</div>
+                <p className="mt-1 text-xs text-text-muted">
+                  Chọn ảnh từ thư mục máy tính để đặt làm ảnh đại diện.
                 </p>
               </div>
-              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700">
-                {uploadingAvatar ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <ImagePlus size={16} />
-                )}
-                Chọn ảnh
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  onChange={uploadAvatar}
-                  className="hidden"
-                  disabled={uploadingAvatar}
-                />
-              </label>
+              <div className="mt-5 grid gap-4 md:grid-rows-2">
+                <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover">
+                  {uploadingAvatar ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <ImagePlus size={16} />
+                  )}
+                  Chọn ảnh
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    onChange={uploadAvatar}
+                    className="hidden"
+                    disabled={uploadingAvatar || removingAvatar}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingAvatarRemoval(true)}
+                  disabled={removingAvatar || uploadingAvatar || !form.avatarUrl}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-error px-4 text-sm font-semibold text-primary-foreground transition hover:bg-error-hover disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {removingAvatar ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <ImageMinus size={16} />
+                  )}
+                  Bỏ ảnh
+                </button>
+              </div>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <Field label="Họ và tên">
@@ -310,7 +338,7 @@ export default function Profile() {
                     setForm((value) => ({ ...value, phoneNumber: event.target.value }))
                   }
                   className={inputClass}
-                  placeholder="0900000000"
+                  placeholder="0900 000 000"
                 />
               </Field>
               <Field label="Giới tính">
@@ -336,14 +364,6 @@ export default function Profile() {
                   className={inputClass}
                 />
               </Field>
-              <Field label="Tuổi tự tính">
-                <input
-                  value={calculateAge(form.dateOfBirth) || ''}
-                  className={inputClass}
-                  placeholder="Tự tính theo ngày sinh"
-                  disabled
-                />
-              </Field>
               <div className="md:col-span-2">
                 <Field label="Địa chỉ">
                   <input
@@ -361,7 +381,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
             >
               {savingProfile ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               Lưu hồ sơ
@@ -370,53 +390,90 @@ export default function Profile() {
 
           <form
             onSubmit={changePassword}
-            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+            className="rounded-lg border border-border bg-surface p-5 shadow-sm"
           >
             <SectionTitle icon={<KeyRound size={18} />} title="Đổi mật khẩu" />
             <div className="mt-5 space-y-4">
               <Field label="Mật khẩu hiện tại">
-                <input
-                  type="password"
-                  value={passwordForm.oldPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({ ...value, oldPassword: event.target.value }))
-                  }
-                  className={inputClass}
-                  placeholder={DEFAULT_PASSWORD}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showCurrentPassword ? 'text' : 'password'}
+                    value={passwordForm.oldPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({ ...value, oldPassword: event.target.value }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    placeholder={DEFAULT_PASSWORD}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((value) => !value)}
+                    aria-label={
+                      showCurrentPassword ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'
+                    }
+                    aria-pressed={showCurrentPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showCurrentPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
               <Field label="Mật khẩu mới">
-                <input
-                  type="password"
-                  value={passwordForm.newPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({ ...value, newPassword: event.target.value }))
-                  }
-                  className={inputClass}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={passwordForm.newPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({ ...value, newPassword: event.target.value }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((value) => !value)}
+                    aria-label={showNewPassword ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                    aria-pressed={showNewPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showNewPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
               <Field label="Nhập lại mật khẩu mới">
-                <input
-                  type="password"
-                  value={passwordForm.confirmPassword}
-                  onChange={(event) =>
-                    setPasswordForm((value) => ({
-                      ...value,
-                      confirmPassword: event.target.value,
-                    }))
-                  }
-                  className={inputClass}
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={passwordForm.confirmPassword}
+                    onChange={(event) =>
+                      setPasswordForm((value) => ({
+                        ...value,
+                        confirmPassword: event.target.value,
+                      }))
+                    }
+                    className={`${inputClass} pr-11`}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((value) => !value)}
+                    aria-label={
+                      showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-text-muted"
+                  >
+                    {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
               </Field>
             </div>
 
             <button
               type="submit"
               disabled={savingPassword}
-              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--dark-background)] px-4 text-sm font-semibold text-[var(--dark-text)] transition hover:bg-[var(--dark-surface)] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {savingPassword ? (
                 <Loader2 size={16} className="animate-spin" />
@@ -428,13 +485,24 @@ export default function Profile() {
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmingAvatarRemoval}
+        onClose={() => setConfirmingAvatarRemoval(false)}
+        onConfirm={removeAvatar}
+        title="Xác nhận bỏ ảnh đại diện"
+        message="Bạn có chắc muốn bỏ ảnh đại diện hiện tại không?"
+        confirmText="Đồng ý"
+        cancelText="Hủy bỏ"
+        danger
+        loading={removingAvatar}
+      />
     </div>
   );
 }
 
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-700">
+    <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-text-secondary">
       {icon}
       {title}
     </div>
@@ -444,7 +512,7 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-slate-600">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-text-secondary">{label}</span>
       {children}
     </label>
   );
@@ -463,4 +531,4 @@ function getInitial(name: string) {
 }
 
 const inputClass =
-  'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500';
+  'h-11 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-text outline-none transition placeholder:text-text-placeholder focus:border-primary focus:ring-4 focus:ring-primary-light disabled:bg-surface-tertiary disabled:text-text-muted';

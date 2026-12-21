@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Image as ImageIcon, Save } from 'lucide-react';
+import { useToast } from '@/components/ui';
 import type { Collaborator } from '@/types/collaborator.type';
 import { apiFetch } from '@/utils/api-client';
 
@@ -23,8 +24,8 @@ export default function CollaboratorPreview({
   columnsPerRow,
   onColumnsChange,
 }: Props) {
+  const toast = useToast();
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
 
   const visibleCollaborators = collaborators
     .filter((item) => item.visible)
@@ -43,17 +44,16 @@ export default function CollaboratorPreview({
         onColumnsChange(result.columnsPerRow);
       } catch (error) {
         console.error('Load collaborator setting error:', error);
-        setMessage('Không thể lấy cấu hình.');
+        toast.error('Không thể lấy cấu hình.');
       }
     };
 
     loadSetting();
-  }, [onColumnsChange]);
+  }, [onColumnsChange, toast]);
 
   const handleSave = async () => {
     try {
       setSaving(true);
-      setMessage('');
 
       await apiFetch<CollaboratorSettingResponse>('/api/v1/collaborator-settings', {
         method: 'PUT',
@@ -62,14 +62,10 @@ export default function CollaboratorPreview({
         }),
       });
 
-      setMessage('Đã lưu cấu hình thành công.');
-
-      setTimeout(() => {
-        setMessage('');
-      }, 3000);
+      toast.success('Đã lưu cấu hình thành công.');
     } catch (error) {
       console.error('Save collaborator setting error:', error);
-      setMessage('Lưu cấu hình thất bại.');
+      toast.error('Lưu cấu hình thất bại.');
     } finally {
       setSaving(false);
     }
@@ -104,16 +100,6 @@ export default function CollaboratorPreview({
           </button>
         </div>
       </div>
-
-      {message && (
-        <div
-          className={
-            message.includes('thành công') ? 'setting-message success' : 'setting-message error'
-          }
-        >
-          {message}
-        </div>
-      )}
 
       {visibleCollaborators.length === 0 ? (
         <div className="preview-empty">Chưa có đối tác nào đang hiển thị.</div>

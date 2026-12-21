@@ -16,3 +16,12 @@ export async function POST(request: Request) {
     return handleUserRouteError(error);
   }
 }
+
+export async function DELETE() {
+  try {
+    await userService.removeMyAvatar();
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    return handleUserRouteError(error);
+  }
+}

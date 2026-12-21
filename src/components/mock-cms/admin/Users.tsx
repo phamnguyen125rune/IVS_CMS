@@ -26,24 +26,16 @@ export default function Users() {
         </div>
       </div>
 
-      {(user.message || user.error) && (
+      {user.error && (
         <div
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
-          style={
-            user.error
-              ? {
-                  borderColor: 'var(--error-light)',
-                  background: 'var(--error-light)',
-                  color: 'var(--error)',
-                }
-              : {
-                  borderColor: 'var(--success-light)',
-                  background: 'var(--success-light)',
-                  color: 'var(--success)',
-                }
-          }
+          style={{
+            borderColor: 'var(--error-light)',
+            background: 'var(--error-light)',
+            color: 'var(--error)',
+          }}
         >
-          <span>{user.error || user.message}</span>
+          <span>{user.error}</span>
 
           {user.error && isAuthError(user.error) && (
             <Link

@@ -16,11 +16,8 @@ interface PostCardProps {
 export default function PostCard({ post, basePath, detailLabel }: PostCardProps) {
   return (
     <Link href={postSectionPath(post.slug, basePath)} className="group block h-full">
-      <article
-        className="rounded-2xl overflow-hidden border hover:shadow-lg transition-all h-full"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <div className="aspect-video overflow-hidden bg-slate-100">
+      <article className="h-full overflow-hidden rounded-2xl border border-border bg-surface transition-all hover:shadow-lg">
+        <div className="aspect-video overflow-hidden bg-surface-tertiary">
           {post.featuredMedia ? (
             <img
               src={post.featuredMedia}
@@ -29,23 +26,23 @@ export default function PostCard({ post, basePath, detailLabel }: PostCardProps)
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
           ) : (
-            <div className="w-full h-full bg-slate-100" />
+            <div className="h-full w-full bg-surface-tertiary" />
           )}
         </div>
 
         <div className="p-5 flex flex-col min-h-[220px]">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+            <span className="rounded-full bg-surface-tertiary px-2.5 py-1 text-xs text-text-secondary">
               {post.category?.name || 'Bài viết'}
             </span>
           </div>
 
-          <h3 className="font-display font-semibold text-slate-900 leading-snug mb-2 group-hover:text-blue-600 transition-colors line-clamp-2">
+          <h3 className="mb-2 line-clamp-2 font-display font-semibold leading-snug text-text transition-colors group-hover:text-primary">
             {post.title}
           </h3>
 
           {post.summary ? (
-            <p className="text-sm text-slate-500 leading-relaxed line-clamp-2 flex-1">
+            <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-text-secondary">
               {post.summary}
             </p>
           ) : (
@@ -53,11 +50,11 @@ export default function PostCard({ post, basePath, detailLabel }: PostCardProps)
           )}
 
           <div className="mt-4 flex items-center justify-between gap-3">
-            <div className="text-xs text-slate-400 truncate">
+            <div className="truncate text-xs text-text-muted">
               {post.author?.name || 'System'}
               {post.publishedAt ? ` · ${formatPostDate(post.publishedAt)}` : ''}
             </div>
-            <span className="text-xs font-medium text-blue-600 flex items-center gap-1 group-hover:gap-2 transition-all shrink-0">
+            <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-all group-hover:gap-2">
               {detailLabel} <ArrowRight size={11} />
             </span>
           </div>

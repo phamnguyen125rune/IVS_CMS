@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle, Loader2, Save } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
@@ -31,7 +31,7 @@ export default function Settings() {
     [router, pathname]
   );
 
-  const { info, loading, saving, saved, handleChange, handleSave } = useGeneralInfo();
+  const { info, loading, saving, handleChange, handleSave } = useGeneralInfo();
 
   /**
    * Save dữ liệu General tab.
@@ -118,30 +118,6 @@ export default function Settings() {
       </div>
 
       {/* =====================================================
-          SUCCESS MESSAGE
-      ====================================================== */}
-      {saved && (
-        <div
-          className="
-            mb-5 flex
-            items-center gap-2.5
-            rounded-xl border
-            px-4 py-3
-            text-sm
-          "
-          style={{
-            background: 'var(--success-light)',
-            borderColor: 'var(--success)',
-            color: 'var(--success)',
-          }}
-        >
-          <CheckCircle size={16} />
-
-          <span>Thông tin cấu hình đã được lưu vào Database thành công!</span>
-        </div>
-      )}
-
-      {/* =====================================================
           MAIN
       ====================================================== */}
       <div
@@ -151,9 +127,6 @@ export default function Settings() {
           md:flex-row
         "
       >
-        {/* Sidebar */}
-        <SettingsTabs activeTab={activeTab} onChange={handleTabChange} />
-
         {/* Content */}
         <main
           className="
@@ -165,40 +138,6 @@ export default function Settings() {
               GENERAL
           ================================================== */}
           {activeTab === 'general' && <GeneralSettings info={info} onChange={handleChange} />}
-
-          {/* =================================================
-              NOTIFICATION
-          ================================================== */}
-          {activeTab === 'notification' && (
-            <EmptyTab
-              title="Thông báo"
-              description="
-                Cấu hình thông báo hệ thống.
-              "
-            />
-          )}
-
-          {/* =================================================
-              SECURITY
-          ================================================== */}
-          {activeTab === 'security' && (
-            <EmptyTab
-              title="Bảo mật"
-              description="
-                Cấu hình bảo mật hệ thống.
-              "
-            />
-          )}
-
-          {/* =================================================
-              APPEARANCE
-          ================================================== */}
-          {activeTab === 'appearance' && <AppearanceSettings info={info} onChange={handleChange} />}
-
-          {/* =================================================
-              LOGS
-          ================================================== */}
-          {activeTab === 'logs' && <SystemLogs />}
         </main>
       </div>
     </div>

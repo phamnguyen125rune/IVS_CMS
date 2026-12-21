@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useToast } from '@/components/ui';
 import { initialForm, MenuFormData, Menu } from '@/types/menu.type';
 
 export function useMenu() {
+  const toast = useToast();
   const [menus, setMenus] = useState<Menu[]>([]);
   const [form, setForm] = useState<MenuFormData>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Menu | null>(null);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
 
@@ -157,6 +161,7 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
+      toast.success(editingId ? 'Đã cập nhật menu.' : 'Đã thêm menu.');
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : 'Không thể lưu menu');
@@ -183,32 +188,42 @@ export function useMenu() {
     setError('');
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = (id: number) => {
     const menu = menus.find((item) => item.menuId === id);
     if (!menu) return;
 
-    if (!window.confirm(`Bạn có chắc muốn xóa menu "${menu.title}"?`)) return;
+    setDeleteTarget(menu);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
 
     try {
       setError('');
 
-      const response = await fetch(`/api/v1/menus/${id}`, { method: 'DELETE' });
+      setDeleting(true);
+      const response = await fetch(`/api/v1/menus/${deleteTarget.menuId}`, { method: 'DELETE' });
 
       if (!response.ok) {
         const message = await response.text();
         throw new Error(message || `Không thể xóa menu (${response.status})`);
       }
 
-      if (editingId === id) handleCancelEdit();
+      if (editingId === deleteTarget.menuId) handleCancelEdit();
 
       const channel = new BroadcastChannel('menu-updated');
       channel.postMessage({ type: 'updated' });
       channel.close();
 
       await loadMenus();
+      toast.success(`Đã xóa menu “${deleteTarget.title}”.`);
+      setDeleteTarget(null);
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : 'Không thể xóa menu');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -239,6 +254,7 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
+      toast.success(menu.visible ? 'Đã ẩn menu.' : 'Đã hiển thị menu.');
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái menu');
@@ -600,6 +616,7 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
+      toast.success('Đã cập nhật thứ tự menu.');
     } catch (err) {
       console.error(err);
 
@@ -632,7 +649,9 @@ export function useMenu() {
     editingId,
     loading,
     saving,
+    deleting,
     error,
+    deleteTarget,
     draggedId,
     dragOverId,
     availableParents,
@@ -646,6 +665,8 @@ export function useMenu() {
     handleEdit,
     handleCancelEdit,
     handleDelete,
+    confirmDelete,
+    setDeleteTarget,
     handleToggleVisible,
     handleDragStart,
     handleDragOver,

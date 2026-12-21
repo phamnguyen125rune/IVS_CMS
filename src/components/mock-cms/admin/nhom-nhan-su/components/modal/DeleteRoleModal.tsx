@@ -1,17 +1,11 @@
-'use client';
-
-import { Trash2 } from 'lucide-react';
-
+import { ConfirmDialog } from '@/components/ui';
 import { RolePermissions } from '@/types';
-
-import styles from '../../Role.module.css';
 
 interface DeleteRoleModalProps {
   role: RolePermissions | null;
   saving: boolean;
-
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export default function DeleteRoleModal({
@@ -20,45 +14,17 @@ export default function DeleteRoleModal({
   onCancel,
   onConfirm,
 }: DeleteRoleModalProps) {
-  if (!role) {
-    return null;
-  }
-
   return (
-    <div
-      className={styles.modalOverlay}
-      onClick={() => {
-        if (!saving) {
-          onCancel();
-        }
-      }}
-    >
-      <div className={styles.deleteModal} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.deleteIcon}>
-          <Trash2 size={24} />
-        </div>
-
-        <h3>Xóa role?</h3>
-
-        <p>
-          Bạn có chắc chắn muốn xóa role <strong>{role.roleName}</strong>?
-        </p>
-
-        <div className={styles.modalFooter}>
-          <button type="button" onClick={onCancel} disabled={saving} className={styles.cancelBtn}>
-            Hủy
-          </button>
-
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={saving}
-            className={styles.confirmDeleteBtn}
-          >
-            {saving ? 'Đang xóa...' : 'Xóa'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmDialog
+      open={role !== null}
+      onClose={onCancel}
+      onConfirm={onConfirm}
+      title="Xóa role?"
+      message={role ? `Bạn có chắc chắn muốn xóa role “${role.roleName}”?` : ''}
+      confirmText={saving ? 'Đang xóa...' : 'Đồng ý'}
+      cancelText="Hủy bỏ"
+      danger
+      loading={saving}
+    />
   );
 }

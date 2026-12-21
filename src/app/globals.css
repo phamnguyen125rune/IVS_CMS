@@ -40,6 +40,9 @@
   --color-info: var(--info);
   --color-info-light: var(--info-light);
   --color-rating: var(--rating);
+
+  --color-action-create: var(--action-create);
+  --color-action-create-light: var(--action-create-light);
 }
 
 :root {
@@ -123,6 +126,12 @@
 
   --info: #06b6d4;
   --info-light: #ecfeff;
+
+  /* ========================================
+     ACTION
+     ======================================== */
+  --action-create: #6d28d9;
+  --action-create-light: #f5f3ff;
 
   /* ========================================
      SPECIAL
@@ -211,6 +220,12 @@
 
   --info: #22d3ee;
   --info-light: #164e63;
+
+  /* ========================================
+     ACTION
+     ======================================== */
+  --action-create: #c4b5fd;
+  --action-create-light: #2e1065;
 
   /* ========================================
      SPECIAL

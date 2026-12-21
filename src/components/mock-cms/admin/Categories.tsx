@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Edit, Folder, Tag as TagIcon, Trash2 } from 'lucide-react';
 
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { categoryService } from '@/services/category.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
@@ -13,6 +14,8 @@ type Tab = 'categories' | 'tags';
 interface CategoriesProps {
   initialTab?: Tab;
 }
+
+type PendingDelete = { kind: 'category'; item: PostCategory } | { kind: 'tag'; item: Tag };
 
 function slugify(value: string) {
   return value
@@ -26,6 +29,7 @@ function slugify(value: string) {
 }
 
 export default function Categories({ initialTab = 'categories' }: CategoriesProps) {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [categories, setCategories] = useState<PostCategory[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -33,6 +37,7 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [editingCategory, setEditingCategory] = useState<PostCategory | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
 
@@ -104,6 +109,13 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
         });
       }
 
+      toast.success(
+        activeTab === 'categories'
+          ? editingCategory
+            ? 'Đã cập nhật danh mục.'
+            : 'Đã thêm danh mục.'
+          : 'Đã thêm thẻ.'
+      );
       resetForm();
       await load();
     } catch (cause) {
@@ -114,8 +126,6 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
   };
 
   const removeCategory = async (item: PostCategory) => {
-    if (!confirm(`Xóa danh mục “${item.categoryName}”?`)) return;
-
     try {
       setBusy(true);
       setError('');
@@ -126,6 +136,7 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
       }
 
       await load();
+      toast.success(`Đã xóa danh mục “${item.categoryName}”.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể xóa danh mục.');
     } finally {
@@ -134,18 +145,29 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
   };
 
   const removeTag = async (item: Tag) => {
-    if (!confirm(`Xóa thẻ “${item.tagName}”?`)) return;
-
     try {
       setBusy(true);
       setError('');
       await tagService.deleteTag(item.tagId);
       await load();
+      toast.success(`Đã xóa thẻ “${item.tagName}”.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể xóa thẻ.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+
+    if (pendingDelete.kind === 'category') {
+      await removeCategory(pendingDelete.item);
+    } else {
+      await removeTag(pendingDelete.item);
+    }
+
+    setPendingDelete(null);
   };
 
   const stats = useMemo(
@@ -287,7 +309,7 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => removeCategory(item)}
+                        onClick={() => setPendingDelete({ kind: 'category', item })}
                         className="p-1 rounded transition-colors disabled:opacity-40"
                         style={{ color: 'var(--text-muted)' }}
                         title="Xóa"
@@ -330,7 +352,7 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => removeTag(item)}
+                      onClick={() => setPendingDelete({ kind: 'tag', item })}
                       className="p-0.5 rounded opacity-0 group-hover:opacity-100 disabled:opacity-40"
                       style={{ color: 'var(--text-placeholder)' }}
                       title="Xóa thẻ"
@@ -479,6 +501,23 @@ export default function Categories({ initialTab = 'categories' }: CategoriesProp
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+        title={pendingDelete?.kind === 'tag' ? 'Xóa thẻ?' : 'Xóa danh mục?'}
+        message={
+          pendingDelete
+            ? pendingDelete.kind === 'tag'
+              ? `Xóa thẻ “${pendingDelete.item.tagName}”?`
+              : `Xóa danh mục “${pendingDelete.item.categoryName}”?`
+            : ''
+        }
+        confirmText={busy ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={busy}
+      />
     </div>
   );
 }

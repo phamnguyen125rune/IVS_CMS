@@ -27,6 +27,7 @@ export interface IUserService {
   hardDeleteUser(id: number): Promise<void>;
   resetUserPassword(id: number): Promise<void>;
   uploadMyAvatar(file: File): Promise<UserAvatarResponse>;
+  removeMyAvatar(): Promise<void>;
   uploadUserAvatar(id: number, file: File): Promise<UserAvatarResponse>;
 }
 
@@ -107,6 +108,10 @@ export class UserService implements IUserService {
       method: 'POST',
       body: formData,
     });
+  }
+
+  removeMyAvatar(): Promise<void> {
+    return apiFetch<void>('/api/v1/users/avatar', { method: 'DELETE' });
   }
 
   uploadUserAvatar(id: number, file: File): Promise<UserAvatarResponse> {

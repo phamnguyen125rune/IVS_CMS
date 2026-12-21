@@ -24,7 +24,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
   cursor: pointer;
   transition:
     box-shadow 0.2s ease,
@@ -33,7 +33,7 @@
 }
 
 .roleCard:hover {
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 8%, transparent);
   transform: translateY(-1px);
 }
 
@@ -41,7 +41,7 @@
   border-color: var(--primary);
   box-shadow:
     0 0 0 2px var(--primary-soft),
-    0 6px 18px rgba(15, 23, 42, 0.08);
+    0 6px 18px color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 .roleCardTop {
@@ -109,7 +109,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
 }
 
 .permissionHeaderContent {
@@ -189,7 +189,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
 }
 
 .summaryContent {
@@ -236,7 +236,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
 }
 
 .matrixHeader {
@@ -304,7 +304,7 @@
   color: var(--primary-foreground);
   border: 1px solid var(--primary);
   background: var(--primary);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .saveBtn:hover {
@@ -380,63 +380,6 @@
 }
 
 /* =========================================================
-   TOGGLE
-========================================================= */
-
-.switch {
-  position: relative;
-  display: inline-flex;
-  width: 44px;
-  height: 24px;
-  align-items: center;
-  cursor: pointer;
-}
-
-.switch input {
-  width: 0;
-  height: 0;
-  opacity: 0;
-}
-
-.slider {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: var(--border-strong);
-  transition: background 0.2s ease;
-}
-
-.slider::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
-  transition: transform 0.2s ease;
-}
-
-.switch input:checked + .slider {
-  background: var(--primary);
-}
-
-.switch input:checked + .slider::before {
-  transform: translateX(20px);
-}
-
-.switch input:focus-visible + .slider {
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
-
-.switch input:disabled + .slider {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* =========================================================
    EMPTY CELL
 ========================================================= */
 
@@ -465,29 +408,24 @@
   gap: 8px;
 }
 
-/*
- * Các màu Action là màu phân biệt trực quan
- * nên giữ nguyên, không chuyển sang semantic variable.
- */
-
 .actionView {
-  color: #1d4ed8;
-  background: #eff6ff;
+  color: var(--primary-text);
+  background: var(--primary-light);
 }
 
 .actionCreate {
-  color: #6d28d9;
-  background: #f5f3ff;
+  color: var(--action-create);
+  background: var(--action-create-light);
 }
 
 .actionUpdate {
-  color: #b45309;
-  background: #fffbeb;
+  color: var(--warning);
+  background: var(--warning-light);
 }
 
 .actionDelete {
-  color: #b91c1c;
-  background: #fef2f2;
+  color: var(--error);
+  background: var(--error-light);
 }
 
 /* =========================================================
@@ -511,9 +449,9 @@
   gap: 12px;
   margin-top: 24px;
   padding: 20px;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--rating);
   border-radius: 16px;
-  background: #fffbeb;
+  background: var(--warning-light);
 }
 
 .noteIcon {
@@ -524,19 +462,19 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  color: #b45309;
-  background: #fef3c7;
+  color: var(--warning);
+  background: var(--warning-light);
 }
 
 .black {
-  color: #0f172a;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
 }
 
 .noteText {
   margin: 4px 0 0;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.6;
 }

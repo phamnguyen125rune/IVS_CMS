@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useState } from 'react';
+import { useToast } from '@/components/ui';
 import { UserService } from '@/services/user.service';
 
 import { RolePermissions, RoleUser2 } from '@/types';
@@ -9,6 +10,7 @@ import { useRole } from './useRole';
 const userService = new UserService();
 
 export function useRoleManagement() {
+  const toast = useToast();
   // =========================================================
   // ROLE API
   // =========================================================
@@ -129,7 +131,7 @@ export function useRoleManagement() {
     try {
       const message = await setUsersToDefaultRole(removedUserIds);
 
-      alert(message);
+      toast.success(message || 'Đã lưu thay đổi thành viên.');
 
       setRemovedUserIds([]);
       setHasChanged(false);
@@ -141,6 +143,7 @@ export function useRoleManagement() {
       }
     } catch (error) {
       console.error('Lỗi khi lưu thay đổi:', error);
+      toast.error(error instanceof Error ? error.message : 'Không thể lưu thay đổi thành viên.');
     }
   };
 
@@ -261,6 +264,9 @@ export function useRoleManagement() {
       setSelectedNewMembers([]);
       setAvailableMembers([]);
       setMemberSearchKeyword('');
+      toast.success(
+        `Đã thêm ${selectedNewMembers.length} thành viên vào role ${selectedRole.roleName}.`
+      );
     } catch (err) {
       console.error('Failed to add members:', err);
 
@@ -318,12 +324,13 @@ export function useRoleManagement() {
       }
 
       await fetchRoles();
+      toast.success(editingRole ? 'Đã cập nhật role.' : 'Đã tạo role mới.');
 
       closeRoleModal();
     } catch (error) {
       console.error('Lỗi lưu role:', error);
 
-      alert(editingRole ? 'Cập nhật role thất bại' : 'Tạo role thất bại');
+      toast.error(editingRole ? 'Cập nhật role thất bại' : 'Tạo role thất bại');
     }
   };
 
@@ -344,10 +351,11 @@ export function useRoleManagement() {
       setDeleteTarget(null);
 
       await fetchRoles();
+      toast.success(`Đã xóa role ${role.roleName}.`);
     } catch (error) {
       console.error('Lỗi xóa role:', error);
 
-      alert('Xóa role thất bại');
+      toast.error('Xóa role thất bại');
     }
   };
 
