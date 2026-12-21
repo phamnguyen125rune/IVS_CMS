@@ -22,120 +22,59 @@ import {
   Activity,
   Calendar,
   Layers,
+  type LucideIcon,
 } from 'lucide-react';
 import { bannerService } from '@/services/banner.service';
 import { postService } from '@/services/post.service';
 import { settingService } from '@/services/setting.service';
+import { homeSettingService } from '@/services/home-setting.service';
 import type { Banner, StatsItem } from '@/types/banner.type';
 import type { ResPostListDTO } from '@/types/post.type';
 import type { GeneralInfo } from '@/types/setting.type';
+import type {
+  HomeContentState,
+  HomeIconName,
+  SectionBgVariant,
+} from '@/types/home-setting.type';
+import { buildHomeContentState } from '@/types/home-setting.type';
 
-// Modern services configuration using Lucide React icons
-const services = [
-  {
-    title: 'Phát triển phần mềm',
-    desc: 'Xây dựng ứng dụng web và mobile hiệu suất cao, đáp ứng nhu cầu kinh doanh phức tạp nhất.',
-    icon: Code2,
-    gradient: 'from-blue-600 to-indigo-600',
-    iconColor: 'text-blue-400',
-  },
-  {
-    title: 'Thiết kế UI/UX',
-    desc: 'Tạo ra trải nghiệm người dùng trực quan, đẹp mắt, và dễ sử dụng trên mọi thiết bị.',
-    icon: Palette,
-    gradient: 'from-violet-600 to-purple-600',
-    iconColor: 'text-violet-400',
-  },
-  {
-    title: 'Tư vấn chuyển đổi số',
-    desc: 'Hỗ trợ doanh nghiệp xây dựng lộ trình chuyển đổi số bài bản, hiệu quả và tiết kiệm chi phí.',
-    icon: Sparkles,
-    gradient: 'from-cyan-600 to-teal-600',
-    iconColor: 'text-cyan-400',
-  },
-  {
-    title: 'Bảo mật hệ thống',
-    desc: 'Kiểm tra, đánh giá và triển khai giải pháp bảo mật toàn diện bảo vệ dữ liệu doanh nghiệp.',
-    icon: ShieldCheck,
-    gradient: 'from-emerald-600 to-green-600',
-    iconColor: 'text-emerald-400',
-  },
-  {
-    title: 'Cloud & DevOps',
-    desc: 'Tối ưu hóa hạ tầng trên đám mây, CI/CD pipeline và tự động hóa quy trình vận hành.',
-    icon: Cloud,
-    gradient: 'from-amber-600 to-orange-600',
-    iconColor: 'text-amber-400',
-  },
-  {
-    title: 'Phân tích dữ liệu',
-    desc: 'Khai thác và phân tích dữ liệu lớn, cung cấp insights có giá trị cho ra quyết định kinh doanh.',
-    icon: BarChart3,
-    gradient: 'from-rose-600 to-pink-600',
-    iconColor: 'text-rose-400',
-  },
-];
+function resolveSectionBg(
+  variant: SectionBgVariant | undefined,
+  fallbackStyle: React.CSSProperties,
+  fallbackIsDark = false
+): { style: React.CSSProperties; isDark: boolean } {
+  if (!variant || variant === 'default') {
+    return { style: fallbackStyle, isDark: fallbackIsDark };
+  }
+  if (variant === 'gradient') {
+    return {
+      style: { background: 'linear-gradient(135deg, #1d4ed8 0%, #1e1b4b 100%)' },
+      isDark: true,
+    };
+  }
+  if (variant === 'dark') {
+    return { style: { background: 'var(--dark-background)' }, isDark: true };
+  }
+  if (variant === 'light') {
+    return { style: { background: 'var(--surface-secondary)' }, isDark: false };
+  }
+  return { style: { background: 'var(--surface)' }, isDark: false };
+}
 
-const projects = [
-  {
-    title: 'Nền tảng Thương mại điện tử TechMart',
-    client: 'TechMart Vietnam',
-    image:
-      'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=600&h=338&fit=crop&auto=format',
-    tag: 'E-Commerce',
-  },
-  {
-    title: 'Ứng dụng quản lý chuỗi cung ứng',
-    client: 'VN Logistics Group',
-    image:
-      'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&h=338&fit=crop&auto=format',
-    tag: 'Enterprise',
-  },
-  {
-    title: 'Hệ thống LMS cho EduTech',
-    client: 'EduTech Vietnam',
-    image:
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=338&fit=crop&auto=format',
-    tag: 'Education',
-  },
-  {
-    title: 'Dashboard phân tích dữ liệu thời gian thực',
-    client: 'FinTech Solutions',
-    image:
-      'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&h=338&fit=crop&auto=format',
-    tag: 'FinTech',
-  },
-];
-
-const testimonials = [
-  {
-    name: 'Nguyễn Hoàng Nam',
-    role: 'CEO, TechStart Vietnam',
-    content:
-      'CMS đã giúp chúng tôi xây dựng nền tảng số vững chắc. Đội ngũ chuyên nghiệp, quy trình làm việc rõ ràng và sản phẩm vượt kỳ vọng.',
-    avatar:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&auto=format',
-    rating: 5,
-  },
-  {
-    name: 'Trần Thị Bảo Châu',
-    role: 'CTO, RetailVN Corporation',
-    content:
-      'Trong 3 tháng hợp tác, CMS đã deliver đúng cam kết và còn vượt xa kỳ vọng về chất lượng. Tôi đánh giá cao sự chuyên nghiệp và tận tâm của toàn đội.',
-    avatar:
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&auto=format',
-    rating: 5,
-  },
-  {
-    name: 'Lê Minh Đức',
-    role: 'Founder, FinTech Solutions',
-    content:
-      'Giải pháp bảo mật mà CMS triển khai đã giúp chúng tôi đạt được chứng chỉ PCI DSS. Đây là bước ngoặt quan trọng cho sự phát triển của công ty.',
-    avatar:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&auto=format',
-    rating: 5,
-  },
-];
+const ICON_MAP: Record<HomeIconName, LucideIcon> = {
+  Code2,
+  Palette,
+  Sparkles,
+  ShieldCheck,
+  Cloud,
+  BarChart3,
+  Users,
+  Award,
+  Building2,
+  Activity,
+  Layers,
+  Star,
+};
 
 const defaultNews = [
   {
@@ -180,8 +119,11 @@ export default function Home() {
   const [currentBannerIdx, setCurrentBannerIdx] = useState(0);
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
   const [generalInfo, setGeneralInfo] = useState<GeneralInfo | null>(null);
+  const [homeContent, setHomeContent] = useState<HomeContentState>(() =>
+    buildHomeContentState(null)
+  );
 
-  // 1. Fetch Banners from database
+  // 1. Fetch Banners & Home Settings from database
   useEffect(() => {
     const fetchBanners = async () => {
       try {
@@ -196,7 +138,20 @@ export default function Home() {
         console.warn('Lỗi tải banner trang chủ, sử dụng dữ liệu mặc định:', err);
       }
     };
+
+    const fetchHomeSettings = async () => {
+      try {
+        const res = await homeSettingService.getSetting();
+        if (res?.data) {
+          setHomeContent(buildHomeContentState(res.data));
+        }
+      } catch (err) {
+        console.warn('Lỗi tải cấu hình trang chủ, sử dụng mặc định:', err);
+      }
+    };
+
     fetchBanners();
+    fetchHomeSettings();
   }, []);
 
   // 2. Fetch Latest Published Posts from database
@@ -229,26 +184,39 @@ export default function Home() {
     fetchGeneralInfo();
   }, []);
 
-  // Banner auto-slider timer
+  const visibleBanners = banners.slice(0, homeContent.maxBanners);
+  const safeBannerIdx =
+    visibleBanners.length > 0 ? currentBannerIdx % visibleBanners.length : 0;
+
+  // Banner auto-slider timer (respects maxBanners and autoSlideInterval; 0 = disabled)
   useEffect(() => {
-    if (banners.length <= 1) return;
+    if (visibleBanners.length <= 1 || homeContent.autoSlideInterval <= 0) return;
     const timer = setInterval(() => {
-      setCurrentBannerIdx((prev) => (prev + 1) % banners.length);
-    }, 6000);
+      setCurrentBannerIdx((prev) => (prev + 1) % visibleBanners.length);
+    }, homeContent.autoSlideInterval);
     return () => clearInterval(timer);
-  }, [banners.length]);
+  }, [visibleBanners.length, homeContent.autoSlideInterval]);
+
+  const testimonialItems = homeContent.testimonials.items;
+  const projectItems = homeContent.projects.items;
 
   // Testimonial auto-slider timer
   useEffect(() => {
+    if (testimonialItems.length <= 1) return;
     const timer = setInterval(
-      () => setTestimonialIdx((prev) => (prev + 1) % testimonials.length),
+      () => setTestimonialIdx((prev) => (prev + 1) % testimonialItems.length),
       5000
     );
 
     return () => clearInterval(timer);
-  }, []);
+  }, [testimonialItems.length]);
 
-  const activeBanner = banners[currentBannerIdx] || {
+  const safeTestimonialIdx =
+    testimonialItems.length > 0 ? testimonialIdx % testimonialItems.length : 0;
+  const safeProjectIdx =
+    projectItems.length > 0 ? Math.min(projectIdx, projectItems.length - 1) : 0;
+
+  const activeBanner = visibleBanners[safeBannerIdx] || {
     title: 'Kiến tạo tương lai số',
     highlightText: 'cho doanh nghiệp của bạn',
     subtitle: 'Đã phục vụ 500+ doanh nghiệp trên toàn quốc',
@@ -401,16 +369,16 @@ export default function Home() {
         </div>
 
         {/* Carousel Slide Indicators & Controls if multiple banners */}
-        {banners.length > 1 && (
+        {visibleBanners.length > 1 && (
           <div className="relative max-w-7xl mx-auto px-6 pb-6 flex items-center justify-between z-20">
             <div className="flex items-center gap-2">
-              {banners.map((_, bIdx) => (
+              {visibleBanners.map((_, bIdx) => (
                 <button
                   key={bIdx}
                   type="button"
                   onClick={() => setCurrentBannerIdx(bIdx)}
                   className={`h-2 rounded-full transition-all ${
-                    currentBannerIdx === bIdx
+                    safeBannerIdx === bIdx
                       ? 'w-8 bg-blue-500'
                       : 'w-2 bg-white/30 hover:bg-white/50'
                   }`}
@@ -423,7 +391,9 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() =>
-                  setCurrentBannerIdx((prev) => (prev - 1 + banners.length) % banners.length)
+                  setCurrentBannerIdx(
+                    (prev) => (prev - 1 + visibleBanners.length) % visibleBanners.length
+                  )
                 }
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/10"
                 aria-label="Banner trước"
@@ -432,7 +402,7 @@ export default function Home() {
               </button>
               <button
                 type="button"
-                onClick={() => setCurrentBannerIdx((prev) => (prev + 1) % banners.length)}
+                onClick={() => setCurrentBannerIdx((prev) => (prev + 1) % visibleBanners.length)}
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/10"
                 aria-label="Banner tiếp theo"
               >
@@ -443,516 +413,812 @@ export default function Home() {
         )}
       </section>
 
-      {/* =========================================================
-          2. About Snippet Section
-          ========================================================= */}
-      <section
-        className="py-20 border-b"
-        style={{ background: 'var(--background)', borderColor: 'var(--border)' }}
-      >
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <div
-                className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2"
-                style={{ color: 'var(--primary)' }}
-              >
-                <Sparkles size={14} /> Về chúng tôi
-              </div>
+      {/* Dynamic Sections rendered in configured sectionOrder */}
+      {homeContent.sectionOrder.map((sectionKey) => {
+        if (sectionKey === 'about' && homeContent.about.isVisible) {
+          const about = homeContent.about;
+          const bg = resolveSectionBg(about.bgVariant, {
+            background: 'var(--background)',
+            borderColor: 'var(--border)',
+          });
+          return (
+            <section
+              key="about"
+              className="py-20 border-b"
+              style={{ ...bg.style, borderColor: 'var(--border)' }}
+            >
+              <div className="max-w-7xl mx-auto px-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+                  <div>
+                    <div
+                      className={`text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2 ${
+                        bg.isDark ? 'text-blue-300' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                    >
+                      <Sparkles size={14} /> {about.eyebrow}
+                    </div>
 
-              <h2
-                className="font-display text-3xl lg:text-4xl font-bold leading-tight mb-5"
-                style={{ color: 'var(--text)' }}
-              >
-                Đối tác công nghệ đáng tin cậy của doanh nghiệp Việt
-              </h2>
+                    <h2
+                      className={`font-display text-3xl lg:text-4xl font-bold leading-tight mb-5 ${
+                        bg.isDark ? 'text-white' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--text)' } : undefined}
+                    >
+                      {about.title}
+                    </h2>
 
-              <p
-                className="text-base leading-relaxed mb-6"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {generalInfo?.websiteDescription ||
-                  'Thành lập từ năm 2014, CMS đã trở thành một trong những công ty công nghệ hàng đầu Việt Nam, chuyên cung cấp giải pháp phần mềm tùy chỉnh và dịch vụ chuyển đổi số.'}
-              </p>
+                    <p
+                      className={`text-base leading-relaxed mb-6 ${
+                        bg.isDark ? 'text-slate-200' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--text-secondary)' } : undefined}
+                    >
+                      {about.description || generalInfo?.websiteDescription}
+                    </p>
 
-              <p className="text-base leading-relaxed mb-8" style={{ color: 'var(--text-muted)' }}>
-                Với đội ngũ hơn 150 kỹ sư và chuyên gia, chúng tôi đã đồng hành cùng hàng trăm doanh
-                nghiệp trong và ngoài nước, từ startup đến tập đoàn lớn.
-              </p>
+                    {about.subDescription && (
+                      <p
+                        className={`text-base leading-relaxed mb-8 ${
+                          bg.isDark ? 'text-slate-300' : ''
+                        }`}
+                        style={!bg.isDark ? { color: 'var(--text-muted)' } : undefined}
+                      >
+                        {about.subDescription}
+                      </p>
+                    )}
 
-              <Link
-                to="/gioi-thieu"
-                className="inline-flex items-center gap-2 font-semibold text-sm transition-opacity hover:opacity-80"
-                style={{ color: 'var(--primary)' }}
-              >
-                Tìm hiểu thêm về {generalInfo?.companyName || 'CMS'} <ArrowRight size={15} />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                {
-                  num: '150+',
-                  label: 'Chuyên gia & kỹ sư',
-                  icon: Users,
-                  accentColor: 'text-blue-500',
-                  bgColor: 'bg-blue-500/10',
-                },
-                {
-                  num: '10+',
-                  label: 'Năm kinh nghiệm',
-                  icon: Award,
-                  accentColor: 'text-violet-500',
-                  bgColor: 'bg-violet-500/10',
-                },
-                {
-                  num: '500+',
-                  label: 'Doanh nghiệp tin dùng',
-                  icon: Building2,
-                  accentColor: 'text-cyan-500',
-                  bgColor: 'bg-cyan-500/10',
-                },
-                {
-                  num: '99.9%',
-                  label: 'Uptime đảm bảo',
-                  icon: Activity,
-                  accentColor: 'text-emerald-500',
-                  bgColor: 'bg-emerald-500/10',
-                },
-              ].map((stat) => (
-                <div
-                  key={stat.num}
-                  className="p-6 rounded-2xl border transition-all hover:shadow-md"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  <div
-                    className={`w-10 h-10 rounded-xl ${stat.bgColor} ${stat.accentColor} flex items-center justify-center mb-3`}
-                  >
-                    <stat.icon size={20} />
+                    {about.linkText && (
+                      <Link
+                        to={about.linkUrl || '/gioi-thieu'}
+                        className={`inline-flex items-center gap-2 font-semibold text-sm transition-opacity hover:opacity-80 ${
+                          bg.isDark ? 'text-blue-300' : ''
+                        }`}
+                        style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                      >
+                        {about.linkText} <ArrowRight size={15} />
+                      </Link>
+                    )}
                   </div>
 
-                  <div
-                    className="font-display font-bold text-3xl mb-1"
-                    style={{ color: 'var(--text)' }}
-                  >
-                    {stat.num}
+                  <div className="grid grid-cols-2 gap-4">
+                    {about.stats.map((stat, sIdx) => {
+                      const StatIcon = ICON_MAP[stat.icon] || Award;
+                      return (
+                        <div
+                          key={`${stat.num}-${sIdx}`}
+                          className="p-6 rounded-2xl border transition-all hover:shadow-md"
+                          style={{
+                            background: 'var(--surface)',
+                            borderColor: 'var(--border)',
+                          }}
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl ${stat.bgColor || 'bg-blue-500/10'} ${stat.accentColor || 'text-blue-500'} flex items-center justify-center mb-3`}
+                          >
+                            <StatIcon size={20} />
+                          </div>
+
+                          <div
+                            className="font-display font-bold text-3xl mb-1"
+                            style={{ color: 'var(--text)' }}
+                          >
+                            {stat.num}
+                          </div>
+
+                          <div
+                            className="text-xs sm:text-sm font-medium"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {stat.label}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  <div
-                    className="text-xs sm:text-sm font-medium"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {stat.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================
-          3. Services Section (Upgraded with Lucide Icons)
-          ========================================================= */}
-      <section className="py-20" style={{ background: 'var(--surface-secondary)' }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-14">
-            <div
-              className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center justify-center gap-2"
-              style={{ color: 'var(--primary)' }}
-            >
-              <Layers size={14} /> Dịch vụ giải pháp
-            </div>
-
-            <h2
-              className="font-display text-3xl lg:text-4xl font-bold"
-              style={{ color: 'var(--text)' }}
-            >
-              Giải pháp công nghệ toàn diện
-            </h2>
-
-            <p
-              className="mt-3 max-w-2xl mx-auto text-sm sm:text-base"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Chúng tôi cung cấp đầy đủ các dịch vụ công nghệ giúp doanh nghiệp phát triển vượt trội
-              trong kỷ nguyên số
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {services.map((service) => (
-              <div
-                key={service.title}
-                className="rounded-2xl p-7 border transition-all duration-300 hover:-translate-y-1 hover:shadow-xl group cursor-pointer"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <div
-                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${service.gradient} flex items-center justify-center text-white mb-5 shadow-lg shadow-blue-500/10 group-hover:scale-110 transition-transform`}
-                >
-                  <service.icon size={22} />
-                </div>
-
-                <h3
-                  className="font-display font-semibold text-lg mb-2.5"
-                  style={{ color: 'var(--text)' }}
-                >
-                  {service.title}
-                </h3>
-
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  {service.desc}
-                </p>
-
-                <div
-                  className="mt-5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold group-hover:gap-2.5 transition-all"
-                  style={{ color: 'var(--primary)' }}
-                >
-                  <span>Tìm hiểu thêm</span>
-                  <ArrowRight size={14} />
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
+            </section>
+          );
+        }
 
-      {/* =========================================================
-          4. Featured Projects
-          ========================================================= */}
-      <section className="py-20" style={{ background: 'var(--surface)' }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex items-end justify-between mb-10">
-            <div>
-              <div
-                className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2"
-                style={{ color: 'var(--primary)' }}
-              >
-                <Award size={14} /> Dự án nổi bật
-              </div>
-
-              <h2 className="font-display text-3xl font-bold" style={{ color: 'var(--text)' }}>
-                Công trình tiêu biểu của chúng tôi
-              </h2>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setProjectIdx(Math.max(0, projectIdx - 1))}
-                className="w-10 h-10 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-                disabled={projectIdx === 0}
-                aria-label="Dự án trước"
-              >
-                <ChevronLeft size={18} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setProjectIdx(Math.min(projects.length - 1, projectIdx + 1))}
-                className="w-10 h-10 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
-                style={{
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-                disabled={projectIdx === projects.length - 1}
-                aria-label="Dự án tiếp theo"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {projects.slice(projectIdx, projectIdx + 3).map((project) => (
-              <Link
-                key={project.title}
-                to="/du-an"
-                className="group block rounded-2xl overflow-hidden border hover:shadow-xl transition-all"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <div
-                  className="relative aspect-video overflow-hidden"
-                  style={{ background: 'var(--surface-tertiary)' }}
-                >
-                  <img
-                    src={project.image}
-                    alt={project.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                  <span className="absolute top-3 left-3 text-xs font-semibold text-white bg-blue-600 px-2.5 py-1 rounded-full shadow-md">
-                    {project.tag}
-                  </span>
-                </div>
-
-                <div className="p-5" style={{ background: 'var(--surface)' }}>
-                  <h3
-                    className="font-display font-semibold leading-snug text-base"
-                    style={{ color: 'var(--text)' }}
+        if (sectionKey === 'services' && homeContent.services.isVisible) {
+          const servicesCfg = homeContent.services;
+          const bg = resolveSectionBg(servicesCfg.bgVariant, {
+            background: 'var(--surface-secondary)',
+          });
+          return (
+            <section key="services" className="py-20" style={bg.style}>
+              <div className="max-w-7xl mx-auto px-6">
+                <div className="text-center mb-14">
+                  <div
+                    className={`text-xs font-bold uppercase tracking-widest mb-3 flex items-center justify-center gap-2 ${
+                      bg.isDark ? 'text-blue-300' : ''
+                    }`}
+                    style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
                   >
-                    {project.title}
-                  </h3>
+                    <Layers size={14} /> {servicesCfg.eyebrow}
+                  </div>
 
-                  <p className="text-xs mt-1.5" style={{ color: 'var(--text-muted)' }}>
-                    Khách hàng: {project.client}
-                  </p>
+                  <h2
+                    className={`font-display text-3xl lg:text-4xl font-bold ${
+                      bg.isDark ? 'text-white' : ''
+                    }`}
+                    style={!bg.isDark ? { color: 'var(--text)' } : undefined}
+                  >
+                    {servicesCfg.title}
+                  </h2>
+
+                  {servicesCfg.description && (
+                    <p
+                      className={`mt-3 max-w-2xl mx-auto text-sm sm:text-base ${
+                        bg.isDark ? 'text-slate-200' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--text-secondary)' } : undefined}
+                    >
+                      {servicesCfg.description}
+                    </p>
+                  )}
                 </div>
-              </Link>
-            ))}
-          </div>
 
-          <div className="text-center mt-10">
-            <Link
-              to="/du-an"
-              className="inline-flex items-center gap-2 font-semibold text-sm px-6 py-3 rounded-xl border hover:opacity-85 transition-opacity"
-              style={{
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-                background: 'var(--surface)',
-              }}
-            >
-              Xem tất cả dự án <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
-      </section>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {servicesCfg.items.map((service, idx) => {
+                    const ServiceIcon = ICON_MAP[service.icon] || Sparkles;
+                    return (
+                      <Link
+                        key={`${service.title}-${idx}`}
+                        to={service.linkUrl || '/dich-vu'}
+                        className="rounded-2xl p-7 border transition-all duration-300 hover:-translate-y-1 hover:shadow-xl group block"
+                        style={{
+                          background: 'var(--surface)',
+                          borderColor: 'var(--border)',
+                        }}
+                      >
+                        <div
+                          className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${service.gradient || 'from-blue-600 to-indigo-600'} flex items-center justify-center text-white mb-5 shadow-lg shadow-blue-500/10 group-hover:scale-110 transition-transform`}
+                        >
+                          <ServiceIcon size={22} />
+                        </div>
 
-      {/* =========================================================
-          5. Testimonials Section
-          ========================================================= */}
-      <section className="py-20" style={{ background: 'var(--dark-background)' }}>
-        <div className="max-w-4xl mx-auto px-6 text-center">
-          <div
-            className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center justify-center gap-2"
-            style={{ color: 'var(--primary)' }}
-          >
-            <Star size={14} className="fill-[var(--primary)]" /> Đánh giá từ khách hàng
-          </div>
+                        <h3
+                          className="font-display font-semibold text-lg mb-2.5"
+                          style={{ color: 'var(--text)' }}
+                        >
+                          {service.title}
+                        </h3>
 
-          <h2
-            className="font-display text-3xl font-bold mb-12"
-            style={{ color: 'var(--dark-text)' }}
-          >
-            Khách hàng nói gì về chúng tôi
-          </h2>
+                        <p
+                          className="text-sm leading-relaxed"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {service.desc}
+                        </p>
 
-          <div className="relative">
-            {testimonials.map((t, i) => (
-              <div
-                key={i}
-                className={`transition-all duration-500 ${
-                  i === testimonialIdx
-                    ? 'opacity-100'
-                    : 'opacity-0 absolute inset-0 pointer-events-none'
-                }`}
-              >
-                <div className="flex justify-center gap-1 mb-4">
-                  {Array.from({ length: t.rating }).map((_, j) => (
-                    <Star
-                      key={j}
-                      size={18}
-                      fill="var(--rating)"
-                      style={{ color: 'var(--rating)' }}
-                    />
+                        <div
+                          className="mt-5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold group-hover:gap-2.5 transition-all"
+                          style={{ color: 'var(--primary)' }}
+                        >
+                          <span>Tìm hiểu thêm</span>
+                          <ArrowRight size={14} />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          );
+        }
+
+        if (sectionKey === 'projects' && homeContent.projects.isVisible) {
+          const projectsCfg = homeContent.projects;
+          const bg = resolveSectionBg(projectsCfg.bgVariant, {
+            background: 'var(--surface)',
+          });
+          return (
+            <section key="projects" className="py-20" style={bg.style}>
+              <div className="max-w-7xl mx-auto px-6">
+                <div className="flex items-end justify-between mb-10">
+                  <div>
+                    <div
+                      className={`text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2 ${
+                        bg.isDark ? 'text-blue-300' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                    >
+                      <Award size={14} /> {projectsCfg.eyebrow}
+                    </div>
+
+                    <h2
+                      className={`font-display text-3xl font-bold ${bg.isDark ? 'text-white' : ''}`}
+                      style={!bg.isDark ? { color: 'var(--text)' } : undefined}
+                    >
+                      {projectsCfg.title}
+                    </h2>
+                  </div>
+
+                  {projectItems.length > 1 && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setProjectIdx(Math.max(0, safeProjectIdx - 1))}
+                        className="w-10 h-10 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
+                        style={{
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-secondary)',
+                        }}
+                        disabled={safeProjectIdx === 0}
+                        aria-label="Dự án trước"
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProjectIdx(Math.min(projectItems.length - 1, safeProjectIdx + 1))
+                        }
+                        className="w-10 h-10 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
+                        style={{
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-secondary)',
+                        }}
+                        disabled={safeProjectIdx >= projectItems.length - 1}
+                        aria-label="Dự án tiếp theo"
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {projectItems.slice(safeProjectIdx, safeProjectIdx + 3).map((project, idx) => (
+                    <Link
+                      key={`${project.title}-${idx}`}
+                      to={project.url || '/du-an'}
+                      className="group block rounded-2xl overflow-hidden border hover:shadow-xl transition-all"
+                      style={{
+                        background: 'var(--surface-secondary)',
+                        borderColor: 'var(--border)',
+                      }}
+                    >
+                      <div
+                        className="relative aspect-video overflow-hidden"
+                        style={{ background: 'var(--surface-tertiary)' }}
+                      >
+                        {project.image && (
+                          <img
+                            src={project.image}
+                            alt={project.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        )}
+
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+
+                        {project.tag && (
+                          <span className="absolute top-3 left-3 text-xs font-semibold text-white bg-blue-600 px-2.5 py-1 rounded-full shadow-md">
+                            {project.tag}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-5" style={{ background: 'var(--surface)' }}>
+                        <h3
+                          className="font-display font-semibold leading-snug text-base"
+                          style={{ color: 'var(--text)' }}
+                        >
+                          {project.title}
+                        </h3>
+
+                        <p className="text-xs mt-1.5" style={{ color: 'var(--text-muted)' }}>
+                          Khách hàng: {project.client}
+                        </p>
+                      </div>
+                    </Link>
                   ))}
                 </div>
 
-                <blockquote
-                  className="text-lg sm:text-xl leading-relaxed italic mb-8"
-                  style={{ color: 'var(--dark-text-secondary)' }}
-                >
-                  "{t.content}"
-                </blockquote>
-
-                <div className="flex items-center justify-center gap-4">
-                  <img
-                    src={t.avatar}
-                    className="w-12 h-12 rounded-full object-cover border-2 border-white/20"
-                    alt={t.name}
-                  />
-
-                  <div className="text-left">
-                    <div className="font-semibold text-sm" style={{ color: 'var(--dark-text)' }}>
-                      {t.name}
-                    </div>
-
-                    <div className="text-xs" style={{ color: 'var(--dark-text-muted)' }}>
-                      {t.role}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-center gap-2 mt-8">
-            {testimonials.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setTestimonialIdx(i)}
-                className={`h-2 rounded-full transition-all ${
-                  i === testimonialIdx ? 'bg-blue-400 w-6' : 'bg-white/20 w-2'
-                }`}
-                aria-label={`Đánh giá ${i + 1}`}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================
-          6. News / Latest Articles (Connected to DB API)
-          ========================================================= */}
-      <section className="py-20" style={{ background: 'var(--surface)' }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex items-end justify-between mb-10">
-            <div>
-              <div
-                className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2"
-                style={{ color: 'var(--primary)' }}
-              >
-                <Calendar size={14} /> Tin tức & Bài viết
-              </div>
-
-              <h2 className="font-display text-3xl font-bold" style={{ color: 'var(--text)' }}>
-                Cập nhật mới nhất
-              </h2>
-            </div>
-
-            <Link
-              to="/bai-viet"
-              className="text-sm font-semibold flex items-center gap-1.5 transition-opacity hover:opacity-80"
-              style={{ color: 'var(--primary)' }}
-            >
-              Tất cả bài viết <ArrowRight size={14} />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {(posts.length > 0
-              ? posts.map((post) => ({
-                  id: post.id,
-                  title: post.title,
-                  category: post.category?.name || 'Tin tức',
-                  image:
-                    post.featuredMedia ||
-                    'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=400&h=250&fit=crop&auto=format',
-                  date: post.publishedAt
-                    ? new Date(post.publishedAt).toLocaleDateString('vi-VN')
-                    : 'Mới cập nhật',
-                  excerpt: post.summary || 'Xem chi tiết bài viết công nghệ và tin tức mới nhất...',
-                  slug: post.slug,
-                }))
-              : defaultNews
-            ).map((item) => (
-              <Link
-                key={item.id}
-                to={`/bai-viet/${item.slug}`}
-                className="group block rounded-2xl overflow-hidden border hover:shadow-xl transition-all"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <div
-                  className="aspect-video overflow-hidden"
-                  style={{ background: 'var(--surface-tertiary)' }}
-                >
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-
-                <div className="p-6">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span
-                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                {projectsCfg.viewAllText && (
+                  <div className="text-center mt-10">
+                    <Link
+                      to={projectsCfg.viewAllUrl || '/du-an'}
+                      className="inline-flex items-center gap-2 font-semibold text-sm px-6 py-3 rounded-xl border hover:opacity-85 transition-opacity"
                       style={{
-                        background: 'var(--primary-light)',
-                        color: 'var(--primary-text)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text)',
+                        background: 'var(--surface)',
                       }}
                     >
-                      {item.category}
-                    </span>
-
-                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {item.date}
-                    </span>
+                      {projectsCfg.viewAllText} <ArrowRight size={15} />
+                    </Link>
                   </div>
+                )}
+              </div>
+            </section>
+          );
+        }
 
-                  <h3
-                    className="font-display font-semibold text-base leading-snug mb-2 group-hover:text-[var(--primary)] transition-colors line-clamp-2"
-                    style={{ color: 'var(--text)' }}
-                  >
-                    {item.title}
-                  </h3>
-
-                  <p
-                    className="text-xs sm:text-sm leading-relaxed line-clamp-2"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {item.excerpt}
-                  </p>
-
-                  <div
-                    className="mt-4 text-xs sm:text-sm font-semibold flex items-center gap-1.5 group-hover:gap-2.5 transition-all"
-                    style={{ color: 'var(--primary)' }}
-                  >
-                    Đọc tiếp <ArrowRight size={13} />
-                  </div>
+        if (sectionKey === 'testimonials' && homeContent.testimonials.isVisible) {
+          const tmCfg = homeContent.testimonials;
+          const bg = resolveSectionBg(
+            tmCfg.bgVariant,
+            { background: 'var(--dark-background)' },
+            true
+          );
+          return (
+            <section key="testimonials" className="py-20" style={bg.style}>
+              <div className="max-w-4xl mx-auto px-6 text-center">
+                <div
+                  className={`text-xs font-bold uppercase tracking-widest mb-3 flex items-center justify-center gap-2 ${
+                    bg.isDark ? 'text-blue-300' : ''
+                  }`}
+                  style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                >
+                  <Star size={14} className="fill-current" /> {tmCfg.eyebrow}
                 </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* =========================================================
-          7. Bottom CTA Banner (Configured via General Info)
-          ========================================================= */}
-      <section
-        className="py-16 px-6 relative overflow-hidden"
-        style={{
-          background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)',
-        }}
-      >
-        <div className="max-w-4xl mx-auto text-center relative z-10">
-          <h2 className="font-display text-3xl sm:text-4xl font-bold text-white mb-4">
-            Sẵn sàng chuyển đổi cùng {generalInfo?.companyName || 'doanh nghiệp chúng tôi'}?
-          </h2>
-          <p className="text-blue-100 text-sm sm:text-base mb-8 max-w-xl mx-auto">
-            Liên hệ ngay hôm nay để nhận tư vấn miễn phí giải pháp công nghệ toàn diện từ đội ngũ
-            chuyên gia.
-          </p>
+                <h2
+                  className="font-display text-3xl font-bold mb-12"
+                  style={{ color: bg.isDark ? 'var(--dark-text)' : 'var(--text)' }}
+                >
+                  {tmCfg.title}
+                </h2>
 
-          <Link
-            to={generalInfo?.headerCtaUrl || '/lien-he'}
-            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl font-bold text-slate-900 bg-white hover:bg-slate-100 shadow-xl transition-all text-sm group"
-          >
-            <span>{generalInfo?.headerCtaText || 'Liên hệ với chúng tôi'}</span>
-            <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
-      </section>
+                {testimonialItems.length > 0 && (
+                  <>
+                    <div className="relative">
+                      {testimonialItems.map((t, i) => (
+                        <div
+                          key={`${t.name}-${i}`}
+                          className={`transition-all duration-500 ${
+                            i === safeTestimonialIdx
+                              ? 'opacity-100'
+                              : 'opacity-0 absolute inset-0 pointer-events-none'
+                          }`}
+                        >
+                          <div className="flex justify-center gap-1 mb-4">
+                            {Array.from({ length: t.rating || 5 }).map((_, j) => (
+                              <Star
+                                key={j}
+                                size={18}
+                                fill="var(--rating)"
+                                style={{ color: 'var(--rating)' }}
+                              />
+                            ))}
+                          </div>
+
+                          <blockquote
+                            className="text-lg sm:text-xl leading-relaxed italic mb-8"
+                            style={{ color: 'var(--dark-text-secondary)' }}
+                          >
+                            "{t.content}"
+                          </blockquote>
+
+                          <div className="flex items-center justify-center gap-4">
+                            {t.avatar && (
+                              <img
+                                src={t.avatar}
+                                className="w-12 h-12 rounded-full object-cover border-2 border-white/20"
+                                alt={t.name}
+                              />
+                            )}
+
+                            <div className="text-left">
+                              <div
+                                className="font-semibold text-sm"
+                                style={{ color: 'var(--dark-text)' }}
+                              >
+                                {t.name}
+                              </div>
+
+                              <div
+                                className="text-xs"
+                                style={{ color: 'var(--dark-text-muted)' }}
+                              >
+                                {t.role}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {testimonialItems.length > 1 && (
+                      <div className="flex justify-center gap-2 mt-8">
+                        {testimonialItems.map((_, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setTestimonialIdx(i)}
+                            className={`h-2 rounded-full transition-all ${
+                              i === safeTestimonialIdx ? 'bg-blue-400 w-6' : 'bg-white/20 w-2'
+                            }`}
+                            aria-label={`Đánh giá ${i + 1}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          );
+        }
+
+        if (sectionKey === 'news' && homeContent.news.isVisible) {
+          const newsCfg = homeContent.news;
+          const bg = resolveSectionBg(newsCfg.bgVariant, { background: 'var(--surface)' });
+          return (
+            <section key="news" className="py-20" style={bg.style}>
+              <div className="max-w-7xl mx-auto px-6">
+                <div className="flex items-end justify-between mb-10">
+                  <div>
+                    <div
+                      className={`text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2 ${
+                        bg.isDark ? 'text-blue-300' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                    >
+                      <Calendar size={14} /> {newsCfg.eyebrow}
+                    </div>
+
+                    <h2
+                      className={`font-display text-3xl font-bold ${bg.isDark ? 'text-white' : ''}`}
+                      style={!bg.isDark ? { color: 'var(--text)' } : undefined}
+                    >
+                      {newsCfg.title}
+                    </h2>
+                  </div>
+
+                  {newsCfg.viewAllText && (
+                    <Link
+                      to={newsCfg.viewAllUrl || '/bai-viet'}
+                      className={`text-sm font-semibold flex items-center gap-1.5 transition-opacity hover:opacity-80 ${
+                        bg.isDark ? 'text-blue-300' : ''
+                      }`}
+                      style={!bg.isDark ? { color: 'var(--primary)' } : undefined}
+                    >
+                      {newsCfg.viewAllText} <ArrowRight size={14} />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {(posts.length > 0
+                    ? posts.map((post) => ({
+                        id: post.id,
+                        title: post.title,
+                        category: post.category?.name || 'Tin tức',
+                        image:
+                          post.featuredMedia ||
+                          'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=400&h=250&fit=crop&auto=format',
+                        date: post.publishedAt
+                          ? new Date(post.publishedAt).toLocaleDateString('vi-VN')
+                          : 'Mới cập nhật',
+                        excerpt:
+                          post.summary || 'Xem chi tiết bài viết công nghệ và tin tức mới nhất...',
+                        slug: post.slug,
+                      }))
+                    : defaultNews
+                  ).map((item) => (
+                    <Link
+                      key={item.id}
+                      to={`/bai-viet/${item.slug}`}
+                      className="group block rounded-2xl overflow-hidden border hover:shadow-xl transition-all"
+                      style={{
+                        background: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                      }}
+                    >
+                      <div
+                        className="aspect-video overflow-hidden"
+                        style={{ background: 'var(--surface-tertiary)' }}
+                      >
+                        <img
+                          src={item.image}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+
+                      <div className="p-6">
+                        <div className="flex items-center gap-2 mb-3">
+                          <span
+                            className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                            style={{
+                              background: 'var(--primary-light)',
+                              color: 'var(--primary-text)',
+                            }}
+                          >
+                            {item.category}
+                          </span>
+
+                          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            {item.date}
+                          </span>
+                        </div>
+
+                        <h3
+                          className="font-display font-semibold text-base leading-snug mb-2 group-hover:text-[var(--primary)] transition-colors line-clamp-2"
+                          style={{ color: 'var(--text)' }}
+                        >
+                          {item.title}
+                        </h3>
+
+                        <p
+                          className="text-xs sm:text-sm leading-relaxed line-clamp-2"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {item.excerpt}
+                        </p>
+
+                        <div
+                          className="mt-4 text-xs sm:text-sm font-semibold flex items-center gap-1.5 group-hover:gap-2.5 transition-all"
+                          style={{ color: 'var(--primary)' }}
+                        >
+                          Đọc tiếp <ArrowRight size={13} />
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </section>
+          );
+        }
+
+        if (sectionKey === 'cta' && homeContent.cta.isVisible) {
+          const cta = homeContent.cta;
+          const bg = resolveSectionBg(
+            cta.bgVariant,
+            { background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)' },
+            true
+          );
+          return (
+            <section key="cta" className="py-16 px-6 relative overflow-hidden" style={bg.style}>
+              <div className="max-w-4xl mx-auto text-center relative z-10">
+                <h2
+                  className={`font-display text-3xl sm:text-4xl font-bold mb-4 ${
+                    bg.isDark ? 'text-white' : ''
+                  }`}
+                  style={!bg.isDark ? { color: 'var(--text)' } : undefined}
+                >
+                  {cta.title}
+                </h2>
+                {cta.description && (
+                  <p
+                    className={`text-sm sm:text-base mb-8 max-w-xl mx-auto ${
+                      bg.isDark ? 'text-blue-100' : ''
+                    }`}
+                    style={!bg.isDark ? { color: 'var(--text-secondary)' } : undefined}
+                  >
+                    {cta.description}
+                  </p>
+                )}
+
+                {cta.btnText && (
+                  <Link
+                    to={cta.btnUrl || generalInfo?.headerCtaUrl || '/lien-he'}
+                    className={`inline-flex items-center gap-2 px-8 py-3.5 rounded-xl font-bold shadow-xl transition-all text-sm group ${
+                      bg.isDark ? 'text-slate-900 bg-white hover:bg-slate-100' : 'hover:opacity-90'
+                    }`}
+                    style={
+                      !bg.isDark
+                        ? {
+                            background: 'var(--primary)',
+                            color: 'var(--primary-foreground)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <span>{cta.btnText}</span>
+                    <ArrowRight
+                      size={16}
+                      className="group-hover:translate-x-1 transition-transform"
+                    />
+                  </Link>
+                )}
+              </div>
+            </section>
+          );
+        }
+
+        if (sectionKey.startsWith('custom:')) {
+          const customId = sectionKey.slice(7);
+          const blk = homeContent.customSections.find((s) => s.id === customId);
+          if (!blk || !blk.isVisible) return null;
+
+          const layout = blk.layout || (blk.imageUrl ? 'split-right' : 'center');
+          const isDark = blk.bgVariant === 'dark' || blk.bgVariant === 'gradient';
+          const bgStyle =
+            blk.bgVariant === 'gradient'
+              ? { background: 'linear-gradient(135deg, #1d4ed8 0%, #1e1b4b 100%)' }
+              : blk.bgVariant === 'dark'
+                ? { background: 'var(--dark-background)' }
+                : blk.bgVariant === 'light'
+                  ? { background: 'var(--surface-secondary)' }
+                  : { background: 'var(--surface)' };
+
+          const buttonsRow =
+            blk.buttonText || blk.secondaryButtonText ? (
+              <div
+                className={`flex flex-wrap items-center gap-3 ${
+                  layout === 'center' || layout === 'cards' ? 'justify-center' : 'justify-start'
+                }`}
+              >
+                {blk.buttonText && (
+                  <Link
+                    to={blk.buttonUrl || '/lien-he'}
+                    className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all ${
+                      isDark
+                        ? 'bg-white text-slate-900 hover:bg-slate-100 shadow-lg'
+                        : 'hover:opacity-90 shadow-sm'
+                    }`}
+                    style={
+                      !isDark
+                        ? {
+                            background: 'var(--primary)',
+                            color: 'var(--primary-foreground)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <span>{blk.buttonText}</span>
+                    <ArrowRight size={15} />
+                  </Link>
+                )}
+                {blk.secondaryButtonText && (
+                  <Link
+                    to={blk.secondaryButtonUrl || '/gioi-thieu'}
+                    className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm border transition-all ${
+                      isDark
+                        ? 'border-white/30 text-white hover:bg-white/10'
+                        : 'hover:opacity-85'
+                    }`}
+                    style={
+                      !isDark
+                        ? {
+                            borderColor: 'var(--border)',
+                            color: 'var(--text)',
+                            background: 'var(--surface)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <span>{blk.secondaryButtonText}</span>
+                  </Link>
+                )}
+              </div>
+            ) : null;
+
+          const textCol = (
+            <div className={layout === 'center' || layout === 'cards' ? 'text-center' : ''}>
+              {blk.eyebrow && (
+                <div
+                  className={`text-xs font-bold uppercase tracking-widest mb-3 inline-flex items-center gap-2 ${
+                    isDark ? 'text-blue-300' : ''
+                  }`}
+                  style={!isDark ? { color: 'var(--primary)' } : undefined}
+                >
+                  <Sparkles size={14} /> {blk.eyebrow}
+                </div>
+              )}
+              <h2
+                className={`font-display text-3xl lg:text-4xl font-bold leading-tight mb-5 ${
+                  isDark ? 'text-white' : ''
+                }`}
+                style={!isDark ? { color: 'var(--text)' } : undefined}
+              >
+                {blk.title}
+              </h2>
+              {blk.description && (
+                <p
+                  className={`text-base leading-relaxed mb-8 whitespace-pre-line ${
+                    layout === 'center' || layout === 'cards' ? 'max-w-2xl mx-auto' : ''
+                  } ${isDark ? 'text-slate-200' : ''}`}
+                  style={!isDark ? { color: 'var(--text-secondary)' } : undefined}
+                >
+                  {blk.description}
+                </p>
+              )}
+              {layout !== 'cards' && buttonsRow}
+            </div>
+          );
+
+          const imgCol = blk.imageUrl ? (
+            <div className="overflow-hidden rounded-2xl border border-black/10 shadow-xl aspect-[16/10] bg-slate-900/5">
+              <img src={blk.imageUrl} alt={blk.title} className="w-full h-full object-cover" />
+            </div>
+          ) : null;
+
+          return (
+            <section key={sectionKey} className="py-20 px-6" style={bgStyle}>
+              <div className="max-w-7xl mx-auto">
+                {layout === 'cards' ? (
+                  <div className="space-y-12">
+                    {textCol}
+                    {blk.cards && blk.cards.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {blk.cards.map((card, cIdx) => {
+                          const CardIcon = ICON_MAP[card.icon] || Sparkles;
+                          const body = (
+                            <div
+                              className={`h-full rounded-2xl p-6 border transition-all hover:shadow-lg ${
+                                isDark ? 'bg-white/10 border-white/15 backdrop-blur-sm' : ''
+                              }`}
+                              style={
+                                !isDark
+                                  ? { background: 'var(--surface)', borderColor: 'var(--border)' }
+                                  : undefined
+                              }
+                            >
+                              <div
+                                className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${
+                                  isDark ? 'bg-blue-500/25 text-blue-200' : ''
+                                }`}
+                                style={
+                                  !isDark
+                                    ? {
+                                        background: 'var(--primary-light)',
+                                        color: 'var(--primary-text)',
+                                      }
+                                    : undefined
+                                }
+                              >
+                                <CardIcon size={20} />
+                              </div>
+                              <h3
+                                className={`font-display font-semibold text-lg mb-2 ${
+                                  isDark ? 'text-white' : ''
+                                }`}
+                                style={!isDark ? { color: 'var(--text)' } : undefined}
+                              >
+                                {card.title}
+                              </h3>
+                              <p
+                                className={`text-sm leading-relaxed ${
+                                  isDark ? 'text-slate-200' : ''
+                                }`}
+                                style={!isDark ? { color: 'var(--text-secondary)' } : undefined}
+                              >
+                                {card.desc}
+                              </p>
+                            </div>
+                          );
+                          return card.url ? (
+                            <Link key={cIdx} to={card.url} className="block">
+                              {body}
+                            </Link>
+                          ) : (
+                            <div key={cIdx}>{body}</div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {buttonsRow}
+                  </div>
+                ) : layout === 'center' || !blk.imageUrl ? (
+                  <div className="max-w-4xl mx-auto">{textCol}</div>
+                ) : layout === 'split-left' ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                    {imgCol}
+                    {textCol}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                    {textCol}
+                    {imgCol}
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        }
+
+        return null;
+      })}
     </div>
   );
 }
