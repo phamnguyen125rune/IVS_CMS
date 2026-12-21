@@ -21,6 +21,7 @@ import {
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/Modal';
+import SpamKeywordsModal from './SpamKeywordsModal';
 import { commentService } from '@/services/comment.service';
 import { postService } from '@/services/post.service';
 import type { ResCommentDTO } from '@/types/comment.type';
@@ -96,6 +97,10 @@ export default function CommentApproval() {
   >(null);
   const [rejectTarget, setRejectTarget] = useState<number[] | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+
+  const [spamModalOpen, setSpamModalOpen] = useState(false);
+  const [commentPage, setCommentPage] = useState(0);
+  const ADMIN_COMMENT_PAGE_SIZE = 10;
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
@@ -294,6 +299,32 @@ export default function CommentApproval() {
     }
   };
 
+  const handleToggleAllowComments = async () => {
+    if (!activePost) return;
+    const nextValue =
+      (postsMap[activePost.postId] as { allowComments?: boolean } | undefined)?.allowComments ===
+      false;
+    try {
+      const res = await fetch(`/api/v1/posts/${activePost.postId}/allow-comments`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowComments: nextValue }),
+      });
+      if (!res.ok) throw new Error('Không thể cập nhật trạng thái bình luận');
+      setPostsMap((prev) => {
+        const current = prev[activePost.postId];
+        if (!current) return prev;
+        return {
+          ...prev,
+          [activePost.postId]: { ...current, allowComments: nextValue },
+        };
+      });
+      showToast(nextValue ? 'Đã bật bình luận cho bài viết' : 'Đã tắt bình luận cho bài viết', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lỗi cập nhật', 'error');
+    }
+  };
+
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
@@ -319,42 +350,58 @@ export default function CommentApproval() {
     return (
       <div
         key={item.commentId}
-        className={depth > 0 ? 'ml-6 mt-3 border-l-2 pl-4' : 'mt-3'}
+        className={depth > 0 ? 'ml-5 mt-2 border-l-2 pl-3' : 'mt-2'}
         style={depth > 0 ? { borderColor: 'var(--border)' } : undefined}
       >
         <div
-          className="rounded-xl border p-4 transition-colors"
+          className="rounded-lg border px-3 py-2.5 transition-colors"
           style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+          <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-12">
+            <div className="flex items-center gap-2 lg:col-span-4">
               <input
                 type="checkbox"
                 checked={selectedIds.includes(item.commentId)}
                 onChange={() => toggleSelect(item.commentId)}
-                className="h-4 w-4 rounded"
+                className="h-3.5 w-3.5 shrink-0 rounded"
                 style={{ accentColor: 'var(--primary)' }}
               />
               <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                 style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}
               >
                 {(item.author?.fullName || 'U').charAt(0).toUpperCase()}
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">{item.author?.fullName || 'Người dùng'}</span>
-                  <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={badge.style}>
-                    {badge.label}
-                  </span>
-                </div>
-                <time className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {formatPostDateTime(item.createdAt)}
-                </time>
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="truncate text-xs font-semibold">
+                  {item.author?.fullName || 'Người dùng'}
+                </span>
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={badge.style}>
+                  {badge.label}
+                </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="min-w-0 lg:col-span-5">
+              <p className="whitespace-pre-wrap text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {displayText}
+              </p>
+              {isLong && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedIds((prev) => ({ ...prev, [item.commentId]: !expanded }))}
+                  className="mt-0.5 text-[11px] font-semibold hover:underline"
+                  style={{ color: 'var(--primary)' }}
+                >
+                  {expanded ? 'Thu gọn' : 'Xem thêm'}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-1 lg:col-span-3">
+              <time className="mr-1 shrink-0 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                {formatPostDateTime(item.createdAt)}
+              </time>
               {item.status !== 'approved' && (
                 <button
                   type="button"
@@ -430,20 +477,6 @@ export default function CommentApproval() {
             </div>
           )}
 
-          <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            {displayText}
-          </p>
-          {isLong && (
-            <button
-              type="button"
-              onClick={() => setExpandedIds((prev) => ({ ...prev, [item.commentId]: !expanded }))}
-              className="mt-1 text-xs font-semibold hover:underline"
-              style={{ color: 'var(--primary)' }}
-            >
-              {expanded ? 'Thu gọn' : 'Xem thêm'}
-            </button>
-          )}
-
           <div className="mt-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
             ID #{item.commentId}
             {item.updatedAt ? ` · Cập nhật: ${formatPostDateTime(item.updatedAt)}` : ''}
@@ -499,16 +532,26 @@ export default function CommentApproval() {
             {tabCounts.pending} bình luận chờ duyệt · {postSummaries.length} bài viết có bình luận
           </p>
         </div>
-        {queryPostId && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => router.push('/vi/admin/binh-luan')}
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
-            style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            onClick={() => setSpamModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-surface-secondary"
+            style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
           >
-            <X size={14} /> Xóa bộ lọc bài viết (#{queryPostId})
+            <ShieldAlert size={14} className="text-amber-500" /> Cài đặt lọc spam
           </button>
-        )}
+          {queryPostId && (
+            <button
+              type="button"
+              onClick={() => router.push('/vi/admin/binh-luan')}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            >
+              <X size={14} /> Xóa bộ lọc bài viết (#{queryPostId})
+            </button>
+          )}
+        </div>
       </header>
 
       <div
@@ -749,6 +792,18 @@ export default function CommentApproval() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => void handleToggleAllowComments()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-surface-secondary"
+                    style={{ borderColor: 'var(--border)' }}
+                  >
+                    <MessageSquare size={14} />
+                    {(postsMap[activePost.postId] as { allowComments?: boolean } | undefined)
+                      ?.allowComments === false
+                      ? 'Bật bình luận'
+                      : 'Tắt bình luận'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setDrawerOpen((v) => !v)}
                     className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
                     style={{ borderColor: 'var(--border)' }}
@@ -786,7 +841,47 @@ export default function CommentApproval() {
               )}
 
               {commentTree.roots.length > 0 ? (
-                <div>{commentTree.roots.map((root) => renderCommentNode(root))}</div>
+                <>
+                  <div>
+                    {commentTree.roots
+                      .slice(
+                        commentPage * ADMIN_COMMENT_PAGE_SIZE,
+                        (commentPage + 1) * ADMIN_COMMENT_PAGE_SIZE
+                      )
+                      .map((root) => renderCommentNode(root))}
+                  </div>
+                  {commentTree.roots.length > ADMIN_COMMENT_PAGE_SIZE && (
+                    <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        Trang {commentPage + 1} /{' '}
+                        {Math.ceil(commentTree.roots.length / ADMIN_COMMENT_PAGE_SIZE)} (
+                        {commentTree.roots.length} bình luận gốc)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={commentPage === 0}
+                          onClick={() => setCommentPage((p) => Math.max(0, p - 1))}
+                          className="rounded-lg border px-3 py-1.5 font-medium disabled:opacity-40"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          Trước
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            (commentPage + 1) * ADMIN_COMMENT_PAGE_SIZE >= commentTree.roots.length
+                          }
+                          onClick={() => setCommentPage((p) => p + 1)}
+                          className="rounded-lg border px-3 py-1.5 font-medium disabled:opacity-40"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          Sau
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
                   {activeTab === 'pending' && !keyword && !fromDate && !toDate
@@ -882,6 +977,11 @@ export default function CommentApproval() {
             : `Xác nhận duyệt ${confirmAction?.ids.length || 0} bình luận đang hiển thị?`}
         </p>
       </ConfirmDialog>
+      <SpamKeywordsModal
+        open={spamModalOpen}
+        onClose={() => setSpamModalOpen(false)}
+        onNotify={(type, message) => showToast(message, type)}
+      />
     </div>
   );
 }
