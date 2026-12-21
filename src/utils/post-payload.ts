@@ -73,5 +73,6 @@ export function preparePostPayload(input: ReqPostCreateDTO): ReqPostCreateDTO {
     publishedAt: optional(input.publishedAt),
     tagIds: uniqueIds(input.tagIds || []),
     mediaIds,
+    allowComments: input.allowComments ?? true,
   };
 }

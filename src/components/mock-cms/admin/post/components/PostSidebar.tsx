@@ -24,6 +24,7 @@ interface PostSidebarProps {
   onTagSearchChange: (value: string) => void;
   onTagDropdownChange: (value: boolean) => void;
   onToggleTag: (tagId: number) => void;
+  onCheckbox?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onImageUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenMedia: (target: PostMediaTarget) => void;
   onRemoveFeatured: () => void;
@@ -45,6 +46,7 @@ export default function PostSidebar({
   onTagSearchChange,
   onTagDropdownChange,
   onToggleTag,
+  onCheckbox,
   onImageUpload,
   onOpenMedia,
   onRemoveFeatured,
@@ -207,6 +209,23 @@ export default function PostSidebar({
               )}
             </div>
           </div>
+
+          {/* ================= ALLOW COMMENTS ================= */}
+          <label
+            className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-semibold"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <input
+              type="checkbox"
+              name="allowComments"
+              checked={formData.allowComments ?? true}
+              onChange={onCheckbox}
+              disabled={disabled}
+              className="h-4 w-4 rounded"
+              style={{ accentColor: 'var(--primary)' }}
+            />
+            Cho phép bình luận
+          </label>
         </div>
       </section>
 

@@ -221,6 +221,7 @@ export default function PostEditor() {
           onTagSearchChange={editor.setTagSearch}
           onTagDropdownChange={editor.setShowTagDropdown}
           onToggleTag={editor.toggleTag}
+          onCheckbox={editor.handleCheckbox}
           onImageUpload={editor.handleImageUpload}
           onOpenMedia={editor.openMediaLibrary}
           onRemoveFeatured={editor.removeFeaturedImage}

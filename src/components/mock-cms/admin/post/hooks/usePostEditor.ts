@@ -37,6 +37,7 @@ const EMPTY_FORM: ReqPostCreateDTO = {
   mediaIds: [],
   featuredMediaId: null,
   ogImageId: null,
+  allowComments: true,
 };
 
 export type PostMediaTarget = 'featured' | 'og';
@@ -119,6 +120,7 @@ export function usePostEditor() {
             tagIds: post.tags?.map((tag) => tag.id) || [],
             mediaIds: post.mediaList?.map((media) => media.id) || [],
             publishedAt: post.publishedAt ? post.publishedAt.slice(0, 16) : '',
+            allowComments: post.allowComments ?? true,
           });
           setFeaturedImageUrl(featuredId ? `/api/v1/media/${featuredId}/view` : null);
         })

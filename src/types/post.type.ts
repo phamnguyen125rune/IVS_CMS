@@ -54,6 +54,7 @@ export interface ResPostDTO {
   metadata?: PostMetadata;
   featuredMediaId?: number | null;
   ogImageId?: number | null;
+  allowComments?: boolean;
   tags?: TagInfo[];
   mediaList?: MediaInfo[];
   latestReview?: ResPostReviewDTO | null;
@@ -96,6 +97,7 @@ export interface ReqPostCreateDTO {
   publishedAt?: string;
   tagIds?: number[];
   mediaIds?: number[];
+  allowComments?: boolean;
 }
 
 export type ReqPostUpdateDTO = ReqPostCreateDTO;
