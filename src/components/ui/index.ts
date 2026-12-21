@@ -4,4 +4,9 @@ export { Input, type InputProps } from './Input';
 export { Badge, type BadgeProps, type BadgeSize, type BadgeVariant } from './Badge';
 export { Modal, type ModalProps, type ModalSize } from './Modal';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export {
+  NotificationDialog,
+  type NotificationDialogProps,
+  type NotificationType,
+} from './NotificationDialog';
 export { ToastProvider, useToast, type ToastOptions, type ToastType } from './ToastProvider';

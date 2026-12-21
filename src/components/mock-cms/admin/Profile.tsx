@@ -2,7 +2,6 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
-  CheckCircle2,
   ImageMinus,
   ImagePlus,
   KeyRound,
@@ -11,6 +10,7 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { UserGender, UserResponse } from '@/types/user.type';
 import { calculateAge } from '@/utils/age';
 import { resolveAssetUrl } from '@/utils/asset-url';
@@ -50,6 +50,7 @@ const emptyPasswordForm: PasswordForm = {
 };
 
 export default function Profile() {
+  const toast = useToast();
   const [profile, setProfile] = useState<UserResponse | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyProfileForm);
   const [passwordForm, setPasswordForm] = useState<PasswordForm>(emptyPasswordForm);
@@ -58,7 +59,7 @@ export default function Profile() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [confirmingAvatarRemoval, setConfirmingAvatarRemoval] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export default function Profile() {
       }).then(readJson);
 
       setProfile(data);
-      setMessage('Đã lưu thông tin hồ sơ cá nhân');
+      toast.success('Đã lưu thông tin hồ sơ cá nhân');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không lưu được hồ sơ');
     } finally {
@@ -143,7 +144,7 @@ export default function Profile() {
 
       setForm((value) => ({ ...value, avatarUrl: data.avatarUrl }));
       setProfile((value) => (value ? { ...value, avatarUrl: data.avatarUrl } : value));
-      setMessage('Đã cập nhật ảnh đại diện');
+      toast.success('Đã cập nhật ảnh đại diện');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không upload được ảnh đại diện');
     } finally {
@@ -164,7 +165,8 @@ export default function Profile() {
       await fetch('/api/users/avatar', { method: 'DELETE' }).then(readJson);
       setForm((value) => ({ ...value, avatarUrl: '' }));
       setProfile((value) => (value ? { ...value, avatarUrl: '' } : value));
-      setMessage('Đã bỏ ảnh đại diện');
+      toast.success('Đã bỏ ảnh đại diện');
+      setConfirmingAvatarRemoval(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không bỏ được ảnh đại diện');
     } finally {
@@ -198,7 +200,7 @@ export default function Profile() {
       }).then(readJson);
 
       setPasswordForm(emptyPasswordForm);
-      setMessage('Đã đổi mật khẩu. Bây giờ bạn có thể sử dụng đầy đủ các chức năng CMS.');
+      toast.success('Đã đổi mật khẩu. Bây giờ bạn có thể sử dụng đầy đủ các chức năng CMS.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không đổi được mật khẩu');
     } finally {
@@ -208,7 +210,6 @@ export default function Profile() {
 
   function clearFeedback() {
     setError(null);
-    setMessage(null);
   }
 
   return (
@@ -244,16 +245,9 @@ export default function Profile() {
         )}
       </div>
 
-      {(message || error) && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            error
-              ? 'border-error bg-error-light text-error'
-              : 'border-success bg-success-light text-success'
-          }`}
-        >
-          {message && !error && <CheckCircle2 className="mr-2 inline-block" size={16} />}
-          {error || message}
+      {error && (
+        <div className="rounded-lg border border-error bg-error-light px-4 py-3 text-sm text-error">
+          {error}
         </div>
       )}
 
@@ -311,7 +305,7 @@ export default function Profile() {
                 </label>
                 <button
                   type="button"
-                  onClick={removeAvatar}
+                  onClick={() => setConfirmingAvatarRemoval(true)}
                   disabled={removingAvatar || uploadingAvatar || !form.avatarUrl}
                   className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-error px-4 text-sm font-semibold text-primary-foreground transition hover:bg-error-hover disabled:cursor-not-allowed disabled:opacity-70"
                 >
@@ -455,6 +449,17 @@ export default function Profile() {
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmingAvatarRemoval}
+        onClose={() => setConfirmingAvatarRemoval(false)}
+        onConfirm={removeAvatar}
+        title="Xác nhận bỏ ảnh đại diện"
+        message="Bạn có chắc muốn bỏ ảnh đại diện hiện tại không?"
+        confirmText="Đồng ý"
+        cancelText="Hủy bỏ"
+        danger
+        loading={removingAvatar}
+      />
     </div>
   );
 }

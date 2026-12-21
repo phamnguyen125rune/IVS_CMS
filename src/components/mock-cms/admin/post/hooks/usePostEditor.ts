@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 
 import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
+import { useToast } from '@/components/ui';
 import { RECRUITMENT_CATEGORY_ID } from '@/config/post-sections';
 import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
@@ -40,6 +41,7 @@ export function usePostEditor() {
   const params = useParams();
   const id = params?.id ? Number(params.id) : null;
   const navigate = useNavigate();
+  const toast = useToast();
   const isEditMode = Boolean(id);
   const submitting = useRef(false);
 
@@ -296,6 +298,12 @@ export function usePostEditor() {
         await postService.changeStatus(currentPostId, 'PENDING');
       }
 
+      const savedMessage = isEditMode ? 'Đã cập nhật bài viết.' : 'Đã tạo bài viết.';
+      toast.success(
+        targetStatus === 'PENDING'
+          ? `${savedMessage} Bài viết đã được gửi kiểm duyệt.`
+          : savedMessage
+      );
       navigate('/admin/bai-viet');
     } catch (error) {
       const message =

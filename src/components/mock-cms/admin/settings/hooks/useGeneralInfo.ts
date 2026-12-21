@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { useToast } from '@/components/ui';
 import { settingService } from '@/services/setting.service';
 
 import type { GeneralInfo, UpdateGeneralInfoRequest } from '@/types/setting.type';
@@ -11,6 +12,7 @@ import { DEFAULT_GENERAL_INFO } from '../constants/settings.constants';
 import { validateGeneralInfo } from '../utils/settings.validation';
 
 export function useGeneralInfo() {
+  const toast = useToast();
   const [info, setInfo] = useState<GeneralInfo>(DEFAULT_GENERAL_INFO);
 
   const [editInfo, setEditInfo] = useState<GeneralInfo>(DEFAULT_GENERAL_INFO);
@@ -22,8 +24,6 @@ export function useGeneralInfo() {
   const [footerModalLoading, setFooterModalLoading] = useState(false);
 
   const [isFooterModalOpen, setIsFooterModalOpen] = useState(false);
-
-  const [saved, setSaved] = useState(false);
 
   /**
    * GET general info.
@@ -44,13 +44,13 @@ export function useGeneralInfo() {
     } catch (error) {
       console.error('Lỗi khi tải thông tin chung:', error);
 
-      alert('Không thể tải thông tin website.');
+      toast.error('Không thể tải thông tin website.');
 
       return null;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   /**
    * Load dữ liệu lần đầu.
@@ -94,7 +94,7 @@ export function useGeneralInfo() {
       const response = await settingService.getGeneralInfo();
 
       if (!response?.data) {
-        alert('Không tìm thấy thông tin website.');
+        toast.error('Không tìm thấy thông tin website.');
         return;
       }
 
@@ -108,7 +108,7 @@ export function useGeneralInfo() {
     } catch (error) {
       console.error('Lỗi khi tải dữ liệu Footer:', error);
 
-      alert('Không thể tải dữ liệu hiện tại.');
+      toast.error('Không thể tải dữ liệu hiện tại.');
     } finally {
       setFooterModalLoading(false);
     }
@@ -129,7 +129,9 @@ export function useGeneralInfo() {
    * POST general info.
    */
   const handleSave = async (data: GeneralInfo, closeModal = false) => {
-    if (!validateGeneralInfo(data)) {
+    const validationError = validateGeneralInfo(data);
+    if (validationError) {
+      toast.warning(validationError);
       return;
     }
 
@@ -188,7 +190,7 @@ export function useGeneralInfo() {
       const response = await settingService.updateGeneralInfo(payload);
 
       if (!response?.data) {
-        alert('Cập nhật thông tin website thất bại.');
+        toast.error('Cập nhật thông tin website thất bại.');
         return;
       }
 
@@ -202,11 +204,7 @@ export function useGeneralInfo() {
         ...response.data,
       });
 
-      setSaved(true);
-
-      setTimeout(() => {
-        setSaved(false);
-      }, 3000);
+      toast.success('Thông tin cấu hình đã được lưu thành công.');
 
       if (closeModal) {
         setIsFooterModalOpen(false);
@@ -214,7 +212,7 @@ export function useGeneralInfo() {
     } catch (error) {
       console.error('Lỗi lưu thông tin chung:', error);
 
-      alert('Không thể cập nhật thông tin website.');
+      toast.error('Không thể cập nhật thông tin website.');
     } finally {
       setSaving(false);
     }
@@ -226,8 +224,6 @@ export function useGeneralInfo() {
 
     loading,
     saving,
-    saved,
-
     footerModalLoading,
     isFooterModalOpen,
 

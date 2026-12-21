@@ -11,6 +11,7 @@ import {
   UserStatus,
   UserUpdateRequest,
 } from '@/types/user.type';
+import { useToast } from '@/components/ui';
 import { isSuperAdmin } from '../user.utils';
 
 export const DEFAULT_USER_PASSWORD = '123456';
@@ -37,6 +38,7 @@ export type UserConfirmAction =
   | { type: 'hard-delete'; user: UserResponse };
 
 export function useUsers() {
+  const toast = useToast();
   const [users, setUsers] = useState<UserResponse[]>([]);
   const [deletedUsers, setDeletedUsers] = useState<UserResponse[]>([]);
   const [roles, setRoles] = useState<UserRoleOption[]>([]);
@@ -60,7 +62,6 @@ export function useUsers() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
@@ -155,7 +156,6 @@ export function useUsers() {
   }, [currentPage, totalPages]);
 
   const clearFeedback = useCallback(() => {
-    setMessage(null);
     setError(null);
   }, []);
 
@@ -244,7 +244,7 @@ export function useUsers() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        setMessage(`Đã cập nhật người dùng ${fullName}`);
+        toast.success(`Đã cập nhật người dùng ${fullName}`);
       } else {
         const payload: UserCreateRequest = {
           fullName,
@@ -262,7 +262,7 @@ export function useUsers() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        setMessage(`Đã tạo người dùng ${fullName}. Mật khẩu mặc định: ${DEFAULT_USER_PASSWORD}`);
+        toast.success(`Đã tạo người dùng ${fullName}. Mật khẩu mặc định: ${DEFAULT_USER_PASSWORD}`);
       }
 
       setFormOpen(false);
@@ -309,7 +309,7 @@ export function useUsers() {
           user.userId === editingUser.userId ? { ...user, avatarUrl: data.avatarUrl } : user
         )
       );
-      setMessage(`Đã cập nhật ảnh đại diện của ${editingUser.fullName}`);
+      toast.success(`Đã cập nhật ảnh đại diện của ${editingUser.fullName}`);
     } catch (uploadError) {
       setError(getErrorMessage(uploadError, 'Không upload được ảnh đại diện'));
     } finally {
@@ -332,30 +332,32 @@ export function useUsers() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status }),
         });
-        setMessage(`${status === 'ACTIVE' ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${user.fullName}`);
+        toast.success(
+          `${status === 'ACTIVE' ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${user.fullName}`
+        );
         await loadUsers();
       }
 
       if (type === 'reset-password') {
         await requestJson(`/api/users/${user.userId}/reset-password`, { method: 'PUT' });
-        setMessage(`Đã reset mật khẩu của ${user.fullName} về ${DEFAULT_USER_PASSWORD}`);
+        toast.success(`Đã reset mật khẩu của ${user.fullName} về ${DEFAULT_USER_PASSWORD}`);
       }
 
       if (type === 'soft-delete') {
         await requestJson(`/api/users/${user.userId}`, { method: 'DELETE' });
-        setMessage(`Đã xóa mềm tài khoản ${user.fullName}`);
+        toast.success(`Đã xóa mềm tài khoản ${user.fullName}`);
         await Promise.all([loadUsers(), loadDeletedUsers()]);
       }
 
       if (type === 'restore') {
         await requestJson(`/api/users/${user.userId}/restore`, { method: 'PUT' });
-        setMessage(`Đã khôi phục tài khoản ${user.fullName}`);
+        toast.success(`Đã khôi phục tài khoản ${user.fullName}`);
         await Promise.all([loadUsers(), loadDeletedUsers()]);
       }
 
       if (type === 'hard-delete') {
         await requestJson(`/api/users/${user.userId}/hard`, { method: 'DELETE' });
-        setMessage(`Đã xóa vĩnh viễn tài khoản ${user.fullName}`);
+        toast.success(`Đã xóa vĩnh viễn tài khoản ${user.fullName}`);
         await loadDeletedUsers();
       }
 
@@ -412,7 +414,6 @@ export function useUsers() {
     loading,
     saving,
     uploadingAvatar,
-    message,
     error,
     setSearchInput,
     setRoleFilter,

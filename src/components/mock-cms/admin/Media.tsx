@@ -11,6 +11,7 @@ import MediaPreview from './media/preview/MediaPreview';
 
 import { useMedia } from './media/hooks/useMedia';
 import { Media, ViewMode } from '@/types/media.type';
+import { ConfirmDialog } from '@/components/ui';
 
 import '@/components/layout/admin/media_styles/MediaPage.css';
 
@@ -20,9 +21,13 @@ export default function MediaPage() {
     search,
     loading,
     uploading,
+    deleting,
+    pendingDeleteCount,
     uploadFiles,
     deleteMedia,
     deleteMultipleMedia,
+    confirmDelete,
+    cancelDelete,
     downloadMultipleMedia,
     searchAndFilter,
   } = useMedia();
@@ -123,6 +128,21 @@ export default function MediaPage() {
           onDownload={handleDownload}
         />
       )}
+      <ConfirmDialog
+        open={pendingDeleteCount > 0}
+        onClose={cancelDelete}
+        onConfirm={confirmDelete}
+        title={pendingDeleteCount === 1 ? 'Xóa file?' : 'Xóa các file đã chọn?'}
+        message={
+          pendingDeleteCount === 1
+            ? 'Bạn có chắc muốn xóa file này?'
+            : `Bạn có chắc muốn xóa ${pendingDeleteCount} file đã chọn?`
+        }
+        confirmText={deleting ? 'Đang xóa...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger
+        loading={deleting}
+      />
     </div>
   );
 }

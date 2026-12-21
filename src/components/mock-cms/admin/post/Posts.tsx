@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
+import { ConfirmDialog } from '@/components/ui';
 
 import PostDeleteDialog from './components/PostDeleteDialog';
 import PostTable from './components/PostTable';
@@ -77,6 +78,25 @@ export default function Posts() {
         busy={postList.busy}
         onCancel={() => postList.setDeletePost(null)}
         onConfirm={postList.deleteSelectedPost}
+      />
+      <ConfirmDialog
+        open={postList.pendingStatusChange !== null}
+        onClose={() => postList.setPendingStatusChange(null)}
+        onConfirm={postList.confirmStatusChange}
+        title="Xác nhận thay đổi trạng thái?"
+        message={
+          postList.pendingStatusChange
+            ? postList.pendingStatusChange.action === 'PENDING'
+              ? `Gửi bài viết “${postList.pendingStatusChange.post.title}” đi kiểm duyệt?`
+              : postList.pendingStatusChange.action === 'PUBLISHED'
+                ? `Xuất bản bài viết “${postList.pendingStatusChange.post.title}”?`
+                : `Ngừng xuất bản bài viết “${postList.pendingStatusChange.post.title}”?`
+            : ''
+        }
+        confirmText={postList.busy ? 'Đang xử lý...' : 'Đồng ý'}
+        cancelText="Hủy bỏ"
+        danger={postList.pendingStatusChange?.action === 'UNPUBLISHED'}
+        loading={postList.busy}
       />
     </div>
   );
