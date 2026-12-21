@@ -507,34 +507,29 @@ Thứ 7: 08:00 - 12:00`}
         title="Liên kết Footer"
         description="Các liên kết phụ hiển thị ở khu vực cuối trang."
       >
-        <Field label="Liên kết phụ Footer" hint="Nhập các tên liên kết, ngăn cách bằng dấu phẩy.">
-          <textarea
-            rows={3}
-            value={info.footerLinks || ''}
-            onChange={(e) => onChange('footerLinks', e.target.value)}
-            className={`${inputClass} resize-none`}
-            placeholder="Chính sách bảo mật, Điều khoản sử dụng, Cookie"
-          />
-        </Field>
+        <div className="space-y-4">
+          <Field label="Footer Name" hint="Nhập các tên liên kết, ngăn cách bằng dấu phẩy.">
+            <textarea
+              rows={3}
+              value={info.footerName || ''}
+              onChange={(e) => onChange('footerName', e.target.value)}
+              className={`${inputClass} resize-none`}
+              placeholder="Chính sách bảo mật, Điều khoản sử dụng"
+            />
+          </Field>
 
-        <div className="mt-4 flex items-start gap-2">
-          <ExternalLink
-            size={14}
-            className="mt-0.5 shrink-0"
-            style={{
-              color: 'var(--text-muted)',
-            }}
-          />
-
-          <p
-            className="text-xs"
-            style={{
-              color: 'var(--text-muted)',
-            }}
+          <Field
+            label="Footer Link"
+            hint="Nhập các URL theo đúng thứ tự với Footer Name, ngăn cách bằng dấu phẩy."
           >
-            Hiện tại database chỉ lưu danh sách dưới dạng text. Việc cấu hình URL riêng cho từng
-            linker có thể được mở rộng sau.
-          </p>
+            <textarea
+              rows={3}
+              value={info.footerLinks || ''}
+              onChange={(e) => onChange('footerLinks', e.target.value)}
+              className={`${inputClass} resize-none`}
+              placeholder="/chinh-sach-bao-mat, /dieu-khoan-su-dung"
+            />
+          </Field>
         </div>
       </SettingsSection>
     </div>

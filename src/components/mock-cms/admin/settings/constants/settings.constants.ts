@@ -51,6 +51,7 @@ export const DEFAULT_GENERAL_INFO: GeneralInfo = {
   workingHours: '',
   mapEmbedUrl: '',
 
+  footerName: '',
   footerLinks: '',
   showTopbar: true,
   topbarAnnouncementText: '',

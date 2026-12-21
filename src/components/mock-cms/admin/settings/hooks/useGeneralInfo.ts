@@ -169,6 +169,7 @@ export function useGeneralInfo() {
 
         mapEmbedUrl: data.mapEmbedUrl?.trim() || '',
 
+        footerName: data.footerName?.trim() || '',
         footerLinks: data.footerLinks?.trim() || '',
 
         showTopbar: data.showTopbar ?? true,
