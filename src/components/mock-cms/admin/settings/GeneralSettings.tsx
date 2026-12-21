@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Check,
   Clock3,
   ExternalLink,
+  FolderOpen,
   Globe,
   Image as ImageIcon,
   ImagePlus,
@@ -12,11 +14,13 @@ import {
   MapPin,
   Phone,
   RotateCcw,
+  Search,
   Share2,
+  X,
 } from 'lucide-react';
 
 import { useToast } from '@/components/ui';
-import type { Media } from '@/types/media.type';
+import type { Media, MediaResponse } from '@/types/media.type';
 import type { GeneralInfo } from '@/types/setting.type';
 import { apiFetch } from '@/utils/api-client';
 import {
@@ -42,6 +46,12 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
   const [isMapUrlEditing, setIsMapUrlEditing] = useState(false);
   const [urlSearchLoading, setUrlSearchLoading] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaPickerLoading, setMediaPickerLoading] = useState(false);
+  const [mediaPickerError, setMediaPickerError] = useState('');
+  const [mediaPickerItems, setMediaPickerItems] = useState<Media[]>([]);
+  const [mediaSearch, setMediaSearch] = useState('');
+  const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
   const skipMapPreviewRef = useRef(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
@@ -95,6 +105,47 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
       ? info.logo
       : `/images/${info.logo}`
     : '';
+
+  const openMediaPicker = async () => {
+    setMediaPickerOpen(true);
+    setMediaPickerLoading(true);
+    setMediaPickerError('');
+    setMediaSearch('');
+    setSelectedMedia(null);
+
+    try {
+      const response = await apiFetch<MediaResponse>('/api/v1/media?fileType=image');
+      const items = Array.isArray(response) ? response : response.data || response.result || [];
+      setMediaPickerItems(items.filter((media) => media.mimeType?.toLowerCase().startsWith('image/')));
+    } catch (error) {
+      console.error('Lỗi khi tải thư viện Media:', error);
+      setMediaPickerItems([]);
+      setMediaPickerError(
+        error instanceof Error ? error.message : 'Không thể tải thư viện Media.'
+      );
+    } finally {
+      setMediaPickerLoading(false);
+    }
+  };
+
+  const closeMediaPicker = () => {
+    setMediaPickerOpen(false);
+    setSelectedMedia(null);
+  };
+
+  const confirmMediaSelection = () => {
+    if (!selectedMedia?.filePath) {
+      return;
+    }
+
+    onChange('logo', selectedMedia.filePath);
+    toast.success('Đã chọn logo từ Media. Nhấn “Lưu cài đặt” để áp dụng.');
+    closeMediaPicker();
+  };
+
+  const filteredMediaItems = mediaPickerItems.filter((media) =>
+    media.fileName.toLowerCase().includes(mediaSearch.trim().toLowerCase())
+  );
 
   useEffect(() => {
     if (isMapUrlEditing) {
@@ -219,9 +270,9 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
         title="Thông tin website"
         description="Thông tin nhận diện và giới thiệu chung của website."
       >
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* Logo */}
-          <div>
+          <div className="md:col-span-2">
             <p
               className="mb-1.5 block text-xs font-semibold"
               style={{ color: 'var(--text-secondary)' }}
@@ -229,28 +280,26 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
               Logo website
             </p>
             <div
-              className="flex items-center gap-3 rounded-xl border p-3"
+              className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center"
               style={{
                 background: 'var(--surface-secondary)',
                 borderColor: 'var(--border)',
               }}
             >
-              <div
-                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-muted)',
-                }}
-              >
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center">
                 {logoPreviewUrl ? (
                   <img
                     src={logoPreviewUrl}
                     alt="Logo website hiện tại"
-                    className="h-full w-full object-contain p-1"
+                    className="h-16 w-16 rounded-lg border bg-white object-contain p-1"
                   />
                 ) : (
-                  <ImageIcon size={24} />
+                  <div
+                    className="flex h-16 w-16 items-center justify-center rounded-lg border bg-white"
+                    style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+                  >
+                    <ImageIcon size={24} />
+                  </div>
                 )}
               </div>
 
@@ -280,6 +329,20 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
                       <ImagePlus size={14} />
                     )}
                     {uploadingLogo ? 'Đang tải...' : 'Chọn logo'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void openMediaPicker()}
+                    disabled={uploadingLogo}
+                    className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{
+                      color: 'var(--primary-text)',
+                      borderColor: 'var(--primary)',
+                      background: 'var(--primary-light)',
+                    }}
+                  >
+                    <FolderOpen size={14} />
+                    Chọn từ Media
                   </button>
                   <button
                     type="button"
@@ -702,6 +765,155 @@ Thứ 7: 08:00 - 12:00`}
           </Field>
         </div>
       </SettingsSection>
+
+      {mediaPickerOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={closeMediaPicker}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logo-media-picker-title"
+            className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            style={{ background: 'var(--surface)' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between border-b px-5 py-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center gap-2">
+                <FolderOpen size={19} style={{ color: 'var(--primary)' }} />
+                <h2
+                  id="logo-media-picker-title"
+                  className="text-base font-semibold"
+                  style={{ color: 'var(--text)' }}
+                >
+                  Chọn logo từ Media
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeMediaPicker}
+                aria-label="Đóng Media Picker"
+                className="rounded-lg p-2"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="border-b p-4" style={{ borderColor: 'var(--border)' }}>
+              <div className="relative max-w-md">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--text-muted)' }}
+                />
+                <input
+                  value={mediaSearch}
+                  onChange={(event) => setMediaSearch(event.target.value)}
+                  placeholder="Tìm theo tên file..."
+                  className={`${inputClass} pl-9`}
+                />
+              </div>
+            </div>
+
+            <div
+              className="min-h-48 flex-1 overflow-y-auto p-5"
+              style={{ background: 'var(--surface-secondary)' }}
+            >
+              {mediaPickerLoading ? (
+                <div
+                  className="flex flex-col items-center justify-center gap-2 py-12 text-sm"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <Loader2 className="animate-spin" size={22} />
+                  Đang tải thư viện Media...
+                </div>
+              ) : mediaPickerError ? (
+                <p className="py-10 text-center text-sm text-red-600" role="alert">
+                  {mediaPickerError}
+                </p>
+              ) : filteredMediaItems.length ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {filteredMediaItems.map((item) => {
+                    const isSelected = selectedMedia?.mediaId === item.mediaId;
+                    return (
+                      <button
+                        key={item.mediaId}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedMedia(item)}
+                        className={`overflow-hidden rounded-xl border-2 text-left transition ${
+                          isSelected ? 'ring-2 ring-[var(--primary)]' : ''
+                        }`}
+                        style={{
+                          background: 'var(--surface)',
+                          borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                        }}
+                      >
+                        <img
+                          src={item.filePath}
+                          alt={item.fileName}
+                          className="aspect-square w-full bg-white object-contain p-2"
+                        />
+                        <span
+                          className="block truncate px-2.5 py-2 text-xs"
+                          style={{ color: 'var(--text-secondary)' }}
+                          title={item.fileName}
+                        >
+                          {item.fileName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p
+                  className="py-10 text-center text-sm"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {mediaPickerItems.length
+                    ? 'Không tìm thấy ảnh phù hợp.'
+                    : 'Chưa có hình ảnh trong thư viện Media.'}
+                </p>
+              )}
+            </div>
+
+            <div
+              className="flex justify-end gap-2 border-t px-5 py-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <button
+                type="button"
+                onClick={closeMediaPicker}
+                className="rounded-lg border px-4 py-2 text-sm font-medium"
+                style={{
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={confirmMediaSelection}
+                disabled={!selectedMedia || mediaPickerLoading}
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                style={{
+                  background: 'var(--primary)',
+                  color: 'var(--primary-foreground)',
+                }}
+              >
+                <Check size={16} />
+                Xác nhận chọn
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

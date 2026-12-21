@@ -1441,7 +1441,7 @@ export default function Contacts() {
                     className="border-b"
                     style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}
                   >
-                    {['ID', 'Tên danh mục', 'Ngày tạo', 'Ngày cập nhật', 'Hành động'].map(
+                    {['STT', 'Tên danh mục', 'Ngày tạo', 'Ngày cập nhật', 'Hành động'].map(
                       (heading) => (
                         <th
                           key={heading}
@@ -1467,14 +1467,14 @@ export default function Contacts() {
                       </td>
                     </tr>
                   ) : categories.length ? (
-                    categories.map((category) => (
+                    categories.map((category, index) => (
                       <tr
                         key={category.formCategoryId}
                         className="border-t"
                         style={{ borderColor: 'var(--border)' }}
                       >
                         <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
-                          {category.formCategoryId}
+                          {index + 1}
                         </td>
                         <td className="px-5 py-3.5 font-medium" style={{ color: 'var(--text)' }}>
                           {category.categoryName}
