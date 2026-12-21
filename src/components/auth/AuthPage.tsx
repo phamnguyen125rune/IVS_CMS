@@ -308,7 +308,7 @@ export default function AuthPage() {
         </section>
 
         <Link
-          href={`/${language}/gioi-thieu`}
+          href={`/${language}/about`}
           className="flex items-center gap-2 text-sm font-medium text-sky-200 hover:text-white"
         >
           <Globe2 size={16} />

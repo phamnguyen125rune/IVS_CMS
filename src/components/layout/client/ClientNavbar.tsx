@@ -47,7 +47,7 @@ const DEFAULT_CLIENT_MENUS: MenuItem[] = [
     menuId: -2,
     parentId: null,
     title: 'Giới thiệu',
-    url: '/gioi-thieu',
+    url: '/about',
     displayOrder: 2,
     level: 1,
     visible: true,
