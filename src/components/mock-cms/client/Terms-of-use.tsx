@@ -1,14 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  FileText,
-  Scale,
-  Copyright,
-  AlertCircle,
-  Mail,
-  ChevronDown,
-} from 'lucide-react';
+import { FileText, Scale, Copyright, AlertCircle, Mail, ChevronDown } from 'lucide-react';
 
 type TermSection = {
   id: string;
