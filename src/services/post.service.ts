@@ -22,8 +22,9 @@ export class PostService {
 
     if (filter.keyword?.trim()) params.set('keyword', filter.keyword.trim());
     if (filter.status) params.set('status', filter.status);
+    if (filter.reviewAction) params.set('reviewAction', filter.reviewAction);
     if (filter.categoryId) params.set('categoryId', String(filter.categoryId));
-    if (filter.authorId) params.set('authorId', String(filter.authorId));
+    if (filter.authorName?.trim()) params.set('authorName', filter.authorName.trim());
     if (filter.fromDate) params.set('fromDate', filter.fromDate);
     if (filter.toDate) params.set('toDate', filter.toDate);
 
@@ -31,7 +32,7 @@ export class PostService {
   }
 
   getPublicPosts(
-    filter: Omit<ReqPostFilterDTO, 'status' | 'authorId' | 'fromDate' | 'toDate'> = {},
+    filter: Omit<ReqPostFilterDTO, 'status' | 'authorName' | 'fromDate' | 'toDate'> = {},
     page = 1,
     size = 10
   ): Promise<PaginatedResponse<ResPostListDTO>> {
@@ -94,7 +95,7 @@ export class PostService {
   }
 
   async getPublicPostsExcludingCategory(
-    filter: Omit<ReqPostFilterDTO, 'status' | 'authorId' | 'fromDate' | 'toDate'>,
+    filter: Omit<ReqPostFilterDTO, 'status' | 'authorName' | 'fromDate' | 'toDate'>,
     excludedCategoryId: number,
     page = 1,
     size = 10
@@ -142,10 +143,10 @@ export class PostService {
     return apiFetch<void>(`/api/v1/posts/${id}`, { method: 'DELETE' });
   }
 
-  changeStatus(id: number, status: PostStatus): Promise<void> {
+  changeStatus(id: number, status: PostStatus, withdrawReason?: string): Promise<void> {
     return apiFetch<void>(`/api/v1/posts/${id}/status`, {
       method: 'PUT',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(withdrawReason !== undefined ? { withdrawReason } : {}) }),
     });
   }
 

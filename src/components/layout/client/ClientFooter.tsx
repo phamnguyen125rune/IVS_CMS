@@ -32,6 +32,7 @@ const defaultGeneralInfo: GeneralInfo = {
   address: '',
   workingHours: '',
   mapEmbedUrl: '',
+  footerName: '',
   footerLinks: '',
 };
 
@@ -135,19 +136,16 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
    * FOOTER LINKS
    * =========================================================
    *
-   * Hiện tại footerLinks đang được lưu dạng:
-   *
-   * "Chính sách bảo mật, Điều khoản sử dụng, Cookie"
-   *
-   * nên trước mắt chỉ tách thành danh sách text.
+   * Footer names and URLs are stored as comma-separated strings.
    */
 
-  const legalLinks = generalInfo.footerLinks
-    ? generalInfo.footerLinks
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean)
-    : [];
+  const footerNames = (generalInfo.footerName ?? '').split(',').map((item) => item.trim());
+  const footerUrls = (generalInfo.footerLinks ?? '').split(',').map((item) => item.trim());
+  const legalLinks = generalInfo.footerName?.trim()
+    ? footerNames
+        .map((label, index) => ({ label, href: footerUrls[index] || '#' }))
+        .filter((item) => item.label)
+    : footerUrls.filter(Boolean).map((label) => ({ label, href: null }));
 
   /*
    * =========================================================
@@ -599,22 +597,51 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
 
           {legalLinks.length > 0 && (
             <div className="flex items-center gap-5">
-              {legalLinks.map((item) => (
-                <a
-                  key={item}
-                  href="#"
-                  className="
-                    text-xs
-                    transition-colors
-                    hover:text-[var(--dark-text)]
-                  "
-                  style={{
-                    color: 'var(--dark-text-muted)',
-                  }}
-                >
-                  {item}
-                </a>
-              ))}
+              {legalLinks.map(({ label, href }, index) => {
+                const className = `
+                  text-xs
+                  transition-colors
+                  hover:text-[var(--dark-text)]
+                `;
+                const style = { color: 'var(--dark-text-muted)' };
+
+                if (href === null) {
+                  return (
+                    <span key={`${label}-${index}`} className={className} style={style}>
+                      {label}
+                    </span>
+                  );
+                }
+
+                if (href.startsWith('/')) {
+                  return (
+                    <Link key={`${label}-${index}`} href={href} className={className} style={style}>
+                      {label}
+                    </Link>
+                  );
+                }
+
+                if (/^https?:\/\//i.test(href)) {
+                  return (
+                    <a
+                      key={`${label}-${index}`}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={className}
+                      style={style}
+                    >
+                      {label}
+                    </a>
+                  );
+                }
+
+                return (
+                  <a key={`${label}-${index}`} href={href} className={className} style={style}>
+                    {label}
+                  </a>
+                );
+              })}
             </div>
           )}
         </div>

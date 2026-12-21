@@ -6,10 +6,21 @@ import { useToast } from '@/components/ui';
 import { settingService } from '@/services/setting.service';
 
 import type { GeneralInfo, UpdateGeneralInfoRequest } from '@/types/setting.type';
+import { createAddressMapEmbedUrl } from '@/utils/map-embed-url';
 
 import { DEFAULT_GENERAL_INFO } from '../constants/settings.constants';
 
 import { validateGeneralInfo } from '../utils/settings.validation';
+
+const normalizeGeneralInfoMap = (data: GeneralInfo): GeneralInfo => {
+  const mapEmbedUrl = data.mapEmbedUrl?.trim() || '';
+  if (mapEmbedUrl && !/[?&]pb=$/.test(mapEmbedUrl)) {
+    return data;
+  }
+
+  const address = data.address?.trim();
+  return address ? { ...data, mapEmbedUrl: createAddressMapEmbedUrl(address) } : data;
+};
 
 export function useGeneralInfo() {
   const toast = useToast();
@@ -32,15 +43,16 @@ export function useGeneralInfo() {
     try {
       setLoading(true);
 
-      const response = await settingService.getGeneralInfo();
+      const response = await settingService.getGeneralInfo({ cache: 'no-store' });
 
       if (!response?.data) {
         return null;
       }
 
-      setInfo(response.data);
+      const generalInfo = normalizeGeneralInfoMap(response.data);
+      setInfo(generalInfo);
 
-      return response.data;
+      return generalInfo;
     } catch (error) {
       console.error('Lỗi khi tải thông tin chung:', error);
 
@@ -91,17 +103,18 @@ export function useGeneralInfo() {
     try {
       setFooterModalLoading(true);
 
-      const response = await settingService.getGeneralInfo();
+      const response = await settingService.getGeneralInfo({ cache: 'no-store' });
 
       if (!response?.data) {
         toast.error('Không tìm thấy thông tin website.');
         return;
       }
 
-      setInfo(response.data);
+      const generalInfo = normalizeGeneralInfoMap(response.data);
+      setInfo(generalInfo);
 
       setEditInfo({
-        ...response.data,
+        ...generalInfo,
       });
 
       setIsFooterModalOpen(true);
@@ -169,6 +182,7 @@ export function useGeneralInfo() {
 
         mapEmbedUrl: data.mapEmbedUrl?.trim() || '',
 
+        footerName: data.footerName?.trim() || '',
         footerLinks: data.footerLinks?.trim() || '',
 
         showTopbar: data.showTopbar ?? true,

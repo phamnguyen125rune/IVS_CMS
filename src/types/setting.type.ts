@@ -21,6 +21,7 @@ export interface GeneralInfo {
   workingHours?: string;
   mapEmbedUrl?: string;
 
+  footerName?: string;
   footerLinks?: string;
 
   // Header customization

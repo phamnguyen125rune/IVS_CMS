@@ -62,7 +62,7 @@ export type FormDetailFormData = {
   email: string;
   phoneNumber: string;
   company?: string;
-  formCategoryId: number; // Thay vì dichVu kiểu string như cũ
+  formCategoryId: number;
   message: string;
   consent: boolean;
 };

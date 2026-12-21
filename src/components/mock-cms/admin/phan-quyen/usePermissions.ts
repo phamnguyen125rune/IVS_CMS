@@ -5,7 +5,12 @@ import { roleService } from '@/services/role.service';
 
 import { permissionService } from '@/services/permission.service';
 
-import { RolePermissions, Api, Action } from '@/types';
+import { RolePermissions, Api, Action, PermissionLink } from '@/types';
+
+const getPermissionKeys = (permissions: PermissionLink[] | null | undefined) =>
+  (permissions ?? []).map(
+    (permission) => `${permission.apiLink}:${permission.actionName.toUpperCase()}`
+  );
 
 export const usePermissions = () => {
   const toast = useToast();
@@ -80,11 +85,7 @@ export const usePermissions = () => {
       return;
     }
 
-    const permissionKeys = (role.permissions ?? []).map(
-      (permission) => `${permission.apiLink}:${permission.actionName.toUpperCase()}`
-    );
-
-    setRolePermissions(permissionKeys);
+    setRolePermissions(getPermissionKeys(role.permissions));
   }, [selectedRole, roles]);
 
   const isActionSupported = (apiLink: string, actionName: string) => {
@@ -105,20 +106,47 @@ export const usePermissions = () => {
     return rolePermissions.includes(key);
   };
 
-  const handleTogglePermission = (apiLink: string, actionName: string) => {
-    if (!isActionSupported(apiLink, actionName)) {
+  const handleSetPermissions = (permissions: PermissionLink[], isAllowed: boolean) => {
+    const permissionKeys = new Set(
+      permissions
+        .filter(({ apiLink, actionName }) => isActionSupported(apiLink, actionName))
+        .map(({ apiLink, actionName }) => `${apiLink}:${actionName.toUpperCase()}`)
+    );
+
+    if (permissionKeys.size === 0) {
       return;
     }
 
-    const key = `${apiLink}:${actionName.toUpperCase()}`;
-
     setRolePermissions((previous) => {
-      if (previous.includes(key)) {
-        return previous.filter((permission) => permission !== key);
+      if (isAllowed) {
+        const newPermissions = Array.from(permissionKeys).filter(
+          (permission) => !previous.includes(permission)
+        );
+
+        return newPermissions.length > 0 ? [...previous, ...newPermissions] : previous;
       }
 
-      return [...previous, key];
+      return previous.filter((permission) => !permissionKeys.has(permission));
     });
+  };
+
+  const handleRestorePermissions = () => {
+    if (selectedRole === null) {
+      toast.warning('Vui lòng chọn role!');
+
+      return;
+    }
+
+    const role = roles.find((item) => item.roleId === selectedRole);
+
+    if (!role) {
+      toast.error('Không tìm thấy role để khôi phục quyền!');
+
+      return;
+    }
+
+    setRolePermissions(getPermissionKeys(role.permissions));
+    toast.success('Đã khôi phục quyền đã lưu cho role.');
   };
 
   const buildPermissionPayload = () => {
@@ -193,7 +221,9 @@ export const usePermissions = () => {
 
     isActionSupported,
 
-    handleTogglePermission,
+    handleSetPermissions,
+
+    handleRestorePermissions,
 
     handleSave,
 

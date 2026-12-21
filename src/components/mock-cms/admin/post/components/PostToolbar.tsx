@@ -10,11 +10,17 @@ interface PostToolbarProps {
   search: string;
   status: PostStatus | '';
   categoryId?: number;
+  authorName: string;
+  fromDate: string;
+  toDate: string;
   categories: PostCategory[];
+  canCreate: boolean;
   onCreate: () => void;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: PostStatus | '') => void;
   onCategoryChange: (value?: number) => void;
+  onAuthorChange: (value: string) => void;
+  onDateChange: (fromDate: string, toDate: string) => void;
 }
 
 export default function PostToolbar({
@@ -22,11 +28,17 @@ export default function PostToolbar({
   search,
   status,
   categoryId,
+  authorName,
+  fromDate,
+  toDate,
   categories,
+  canCreate,
   onCreate,
   onSearchChange,
   onStatusChange,
   onCategoryChange,
+  onAuthorChange,
+  onDateChange,
 }: PostToolbarProps) {
   return (
     <>
@@ -41,17 +53,19 @@ export default function PostToolbar({
           </p>
         </div>
 
-        <button
-          onClick={onCreate}
-          className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
-          style={{
-            background: 'var(--primary)',
-            color: 'var(--primary-foreground)',
-          }}
-        >
-          <Plus size={15} />
-          Tạo bài viết
-        </button>
+        {canCreate && (
+          <button
+            onClick={onCreate}
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+            style={{
+              background: 'var(--primary)',
+              color: 'var(--primary-foreground)',
+            }}
+          >
+            <Plus size={15} />
+            Tạo bài viết
+          </button>
+        )}
       </div>
 
       <div
@@ -104,6 +118,54 @@ export default function PostToolbar({
             </option>
           ))}
         </select>
+
+        <input
+          type="search"
+          value={authorName}
+          onChange={(event) => onAuthorChange(event.target.value)}
+          placeholder="Tên tác giả"
+          aria-label="Lọc theo tên tác giả"
+          className="w-40 rounded-lg border px-3 py-2 text-xs outline-none focus:border-[var(--primary)]"
+          style={{
+            background: 'var(--surface)',
+            color: 'var(--text-secondary)',
+            borderColor: 'var(--border)',
+          }}
+        />
+
+        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+          Từ
+          <input
+            type="date"
+            value={fromDate}
+            max={toDate || undefined}
+            onChange={(event) => onDateChange(event.target.value, toDate)}
+            aria-label="Ngày tạo từ"
+            className="rounded-lg border px-2 py-2 text-xs"
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--text-secondary)',
+              borderColor: 'var(--border)',
+            }}
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+          Đến
+          <input
+            type="date"
+            value={toDate}
+            min={fromDate || undefined}
+            onChange={(event) => onDateChange(fromDate, event.target.value)}
+            aria-label="Ngày tạo đến"
+            className="rounded-lg border px-2 py-2 text-xs"
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--text-secondary)',
+              borderColor: 'var(--border)',
+            }}
+          />
+        </label>
 
         {/* Status */}
         <div className="flex flex-wrap gap-1.5">

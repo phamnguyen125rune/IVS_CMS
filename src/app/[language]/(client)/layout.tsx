@@ -15,7 +15,7 @@ export default async function ClientLayout({ children, params }: ClientLayoutPro
 
   let initialGeneralInfo: GeneralInfo | null = null;
   try {
-    const response = await settingService.getGeneralInfo();
+    const response = await settingService.getGeneralInfo({ cache: 'no-store' });
     initialGeneralInfo = response?.data ?? null;
   } catch {
     initialGeneralInfo = null;

@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@/components/ui';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ResPostListDTO } from '@/types/post.type';
 
 interface PostDeleteDialogProps {
@@ -16,15 +16,15 @@ export default function PostDeleteDialog({
 }: PostDeleteDialogProps) {
   return (
     <ConfirmDialog
-      open={post !== null}
+      open={Boolean(post)}
       onClose={onCancel}
       onConfirm={onConfirm}
-      title="Xóa bài viết?"
-      message={post ? `Bạn có chắc chắn muốn xóa bài viết “${post.title}”?` : ''}
-      confirmText={busy ? 'Đang xóa...' : 'Đồng ý'}
-      cancelText="Hủy bỏ"
-      danger
       loading={busy}
-    />
+      danger
+      title="Xóa bài viết?"
+      confirmText="Xóa"
+    >
+      Bạn có chắc chắn muốn xóa bài viết <strong>{post?.title}</strong>?
+    </ConfirmDialog>
   );
 }

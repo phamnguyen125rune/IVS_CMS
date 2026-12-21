@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore, useRef } from 'react';
+import { useEffect, useSyncExternalStore, useRef } from 'react';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   ClassicEditor,
@@ -93,6 +93,7 @@ interface RichTextEditorProps {
   onChange: (value: string) => void;
   placeholder?: string;
   onPendingChange?: (pending: boolean) => void;
+  readOnly?: boolean;
 }
 
 const emptySubscribe = () => () => {};
@@ -109,10 +110,18 @@ export default function RichTextEditor({
   onChange,
   placeholder,
   onPendingChange,
+  readOnly = false,
 }: RichTextEditorProps) {
   const isMounted = useIsMounted();
   // Khai báo đúng kiểu instance ClassicEditor
   const editorRef = useRef<ClassicEditor | null>(null);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (readOnly) editor.enableReadOnlyMode('post-readonly');
+    else editor.disableReadOnlyMode('post-readonly');
+  }, [readOnly]);
 
   if (!isMounted) {
     return <div className="min-h-[600px] border rounded-xl bg-slate-50 animate-pulse"></div>;
@@ -148,6 +157,7 @@ export default function RichTextEditor({
         }}
         onReady={(editor) => {
           editorRef.current = editor;
+          if (readOnly) editor.enableReadOnlyMode('post-readonly');
           const pending = editor.plugins.get(PendingActions);
           pending.on('change:hasAny', () => onPendingChange?.(pending.hasAny));
         }}
