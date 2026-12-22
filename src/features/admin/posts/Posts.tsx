@@ -14,11 +14,12 @@ import { usePostPermissions } from './hooks/usePostPermissions';
 
 export default function Posts() {
   const navigate = useNavigate();
-  const { permissions, loading: permissionsLoading, error: permissionsError } =
-    usePostPermissions();
-  const postList = usePostList(
-    !permissionsLoading && !permissionsError && permissions.view
-  );
+  const {
+    permissions,
+    loading: permissionsLoading,
+    error: permissionsError,
+  } = usePostPermissions();
+  const postList = usePostList(!permissionsLoading && !permissionsError && permissions.view);
   const [pendingAction, setPendingAction] = useState<{
     post: ResPostListDTO;
     status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED';
@@ -135,7 +136,11 @@ export default function Posts() {
           }}
         />
       ) : !permissionsLoading && !permissionsError ? (
-        <div role="alert" className="rounded-xl border p-6 text-sm" style={{ borderColor: 'var(--border)' }}>
+        <div
+          role="alert"
+          className="rounded-xl border p-6 text-sm"
+          style={{ borderColor: 'var(--border)' }}
+        >
           Bạn không có quyền xem danh sách bài viết.
         </div>
       ) : null}

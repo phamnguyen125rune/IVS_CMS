@@ -38,7 +38,12 @@ export default function PostComments({ postId, allowComments = true }: PostComme
         setLoadingMore(true);
       }
       try {
-        const data = await commentService.getPostComments(postId, 'approved', targetPage, PAGE_SIZE);
+        const data = await commentService.getPostComments(
+          postId,
+          'approved',
+          targetPage,
+          PAGE_SIZE
+        );
         const list = Array.isArray(data) ? data : [];
         setComments((prev) => (append ? [...prev, ...list] : list));
         setPage(targetPage);
@@ -185,7 +190,9 @@ export default function PostComments({ postId, allowComments = true }: PostComme
         </p>
       ) : !isAuthenticated ? (
         <div className="rounded-xl border border-border bg-surface-secondary p-5 text-center">
-          <p className="mb-3 text-sm text-text-secondary">Vui lòng đăng nhập để tham gia bình luận.</p>
+          <p className="mb-3 text-sm text-text-secondary">
+            Vui lòng đăng nhập để tham gia bình luận.
+          </p>
           <Link
             href={loginHref}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
@@ -195,10 +202,15 @@ export default function PostComments({ postId, allowComments = true }: PostComme
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="mb-6 space-y-3 rounded-xl border border-border bg-surface-secondary p-4">
+        <form
+          onSubmit={handleSubmit}
+          className="mb-6 space-y-3 rounded-xl border border-border bg-surface-secondary p-4"
+        >
           {replyTo && (
             <div className="flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-1.5 text-xs text-blue-600">
-              <span>Đang trả lời: <strong>{replyTo.author?.fullName}</strong></span>
+              <span>
+                Đang trả lời: <strong>{replyTo.author?.fullName}</strong>
+              </span>
               <button type="button" onClick={() => setReplyTo(null)} className="underline">
                 Hủy
               </button>
@@ -231,7 +243,9 @@ export default function PostComments({ postId, allowComments = true }: PostComme
         <p className="mt-4 text-sm text-text-muted">Đang tải bình luận...</p>
       ) : comments.length > 0 ? (
         <>
-          <div className="divide-y divide-border">{comments.map((item) => renderComment(item))}</div>
+          <div className="divide-y divide-border">
+            {comments.map((item) => renderComment(item))}
+          </div>
           {(hasMore || comments.length > PAGE_SIZE) && (
             <div className="mt-4 flex items-center gap-4">
               {hasMore && (

@@ -4,7 +4,12 @@ import { Download, Eye, Trash2 } from 'lucide-react';
 
 import { Media } from '@/types/media.type';
 
-import { getFileName, getFileTypeLabel, isImage, canPreview } from '@/features/admin/media/utils/media-file';
+import {
+  getFileName,
+  getFileTypeLabel,
+  isImage,
+  canPreview,
+} from '@/features/admin/media/utils/media-file';
 
 import { formatFileSize } from '@/features/admin/media/utils/media-format';
 import MediaFileIcon from './MediaFileIcon';

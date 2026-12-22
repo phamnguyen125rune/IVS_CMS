@@ -93,8 +93,8 @@ Chỉ tạo `components/`, `hooks/`, `utils/` hoặc `types/` khi feature thực
 
 ## Các thư mục không chỉnh sửa thủ công
 
-| Thư mục | Lý do |
-| --- | --- |
-| `node_modules/` | Được npm quản lý |
-| `.next/` | Build output do Next.js tạo |
-| `public/` | Tài nguyên tĩnh của ứng dụng |
+| Thư mục         | Lý do                        |
+| --------------- | ---------------------------- |
+| `node_modules/` | Được npm quản lý             |
+| `.next/`        | Build output do Next.js tạo  |
+| `public/`       | Tài nguyên tĩnh của ứng dụng |

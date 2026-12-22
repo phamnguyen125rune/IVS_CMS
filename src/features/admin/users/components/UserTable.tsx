@@ -15,7 +15,12 @@ import {
 } from 'lucide-react';
 import { UserResponse } from '@/types/user.type';
 import { resolveAssetUrl } from '@/utils/asset-url';
-import { formatDateTime, getRoleLabel, getUserInitial, isProfileComplete } from '../utils/user.utils';
+import {
+  formatDateTime,
+  getRoleLabel,
+  getUserInitial,
+  isProfileComplete,
+} from '../utils/user.utils';
 import { UserConfirmAction } from '../hooks/useUsers';
 
 interface UserTableProps {

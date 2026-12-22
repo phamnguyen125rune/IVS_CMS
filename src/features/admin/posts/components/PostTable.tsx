@@ -310,22 +310,22 @@ export default function PostTable({
                           post.status === 'REJECTED' ||
                           post.status === 'UNPUBLISHED') &&
                           permissions.update && (
-                          <button
-                            disabled={busy}
-                            title="Gửi duyệt"
-                            onClick={() => onAction(post, 'PENDING')}
-                            className="rounded-lg p-1.5 transition-colors disabled:opacity-50"
-                            style={{ color: 'var(--primary)' }}
-                            onMouseEnter={(event) => {
-                              event.currentTarget.style.background = 'var(--primary-light)';
-                            }}
-                            onMouseLeave={(event) => {
-                              event.currentTarget.style.background = 'transparent';
-                            }}
-                          >
-                            <Send size={16} />
-                          </button>
-                        )}
+                            <button
+                              disabled={busy}
+                              title="Gửi duyệt"
+                              onClick={() => onAction(post, 'PENDING')}
+                              className="rounded-lg p-1.5 transition-colors disabled:opacity-50"
+                              style={{ color: 'var(--primary)' }}
+                              onMouseEnter={(event) => {
+                                event.currentTarget.style.background = 'var(--primary-light)';
+                              }}
+                              onMouseLeave={(event) => {
+                                event.currentTarget.style.background = 'transparent';
+                              }}
+                            >
+                              <Send size={16} />
+                            </button>
+                          )}
 
                         {post.status === 'PENDING' && permissions.update && (
                           <button

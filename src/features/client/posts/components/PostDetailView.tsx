@@ -60,9 +60,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
               {authorInitial}
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-text text-sm">
-                {post.author?.name || 'System'}
-              </p>
+              <p className="font-semibold text-text text-sm">{post.author?.name || 'System'}</p>
             </div>
           </div>
 
@@ -132,10 +130,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
               className="bg-surface rounded-2xl border border-border p-5 shadow-sm"
               aria-labelledby="recent-posts-title"
             >
-              <h2
-                id="recent-posts-title"
-                className="font-display font-bold text-text text-lg mb-4"
-              >
+              <h2 id="recent-posts-title" className="font-display font-bold text-text text-lg mb-4">
                 {section.relatedTitle}
               </h2>
               <div className="divide-y divide-border">

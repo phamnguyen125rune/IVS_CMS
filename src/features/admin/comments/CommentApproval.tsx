@@ -38,24 +38,25 @@ const TABS: Array<{ value: CommentTab; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
 ];
 
-const STATUS_STYLE: Record<ResCommentDTO['status'], { label: string; style: React.CSSProperties }> = {
-  pending: {
-    label: 'Chờ duyệt',
-    style: { background: 'var(--warning-light)', color: 'var(--warning)' },
-  },
-  approved: {
-    label: 'Đã duyệt',
-    style: { background: 'var(--success-light)', color: 'var(--success)' },
-  },
-  rejected: {
-    label: 'Từ chối',
-    style: { background: 'var(--error-light)', color: 'var(--error)' },
-  },
-  spam: {
-    label: 'Spam',
-    style: { background: 'var(--surface-tertiary)', color: 'var(--text-muted)' },
-  },
-};
+const STATUS_STYLE: Record<ResCommentDTO['status'], { label: string; style: React.CSSProperties }> =
+  {
+    pending: {
+      label: 'Chờ duyệt',
+      style: { background: 'var(--warning-light)', color: 'var(--warning)' },
+    },
+    approved: {
+      label: 'Đã duyệt',
+      style: { background: 'var(--success-light)', color: 'var(--success)' },
+    },
+    rejected: {
+      label: 'Từ chối',
+      style: { background: 'var(--error-light)', color: 'var(--error)' },
+    },
+    spam: {
+      label: 'Spam',
+      style: { background: 'var(--surface-tertiary)', color: 'var(--text-muted)' },
+    },
+  };
 
 interface PostSummary {
   postId: number;
@@ -91,9 +92,7 @@ export default function CommentApproval() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [confirmAction, setConfirmAction] = useState<
-    | { type: 'delete'; ids: number[] }
-    | { type: 'approveAll'; ids: number[] }
-    | null
+    { type: 'delete'; ids: number[] } | { type: 'approveAll'; ids: number[] } | null
   >(null);
   const [rejectTarget, setRejectTarget] = useState<number[] | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -122,7 +121,10 @@ export default function CommentApproval() {
       }
       setPostsMap(map);
     } catch (reason) {
-      showToast(reason instanceof Error ? reason.message : 'Không thể tải dữ liệu bình luận.', 'error');
+      showToast(
+        reason instanceof Error ? reason.message : 'Không thể tải dữ liệu bình luận.',
+        'error'
+      );
     } finally {
       setLoading(false);
     }
@@ -201,13 +203,18 @@ export default function CommentApproval() {
       });
     }
 
-    return result.sort((a, b) => b.pendingCount - a.pendingCount || b.comments.length - a.comments.length);
+    return result.sort(
+      (a, b) => b.pendingCount - a.pendingCount || b.comments.length - a.comments.length
+    );
   }, [allComments, postsMap, queryPostId, keyword]);
 
   useEffect(() => {
     if (queryPostId) {
       setSelectedPostId(queryPostId);
-    } else if (postSummaries.length > 0 && !postSummaries.some((p) => p.postId === selectedPostId)) {
+    } else if (
+      postSummaries.length > 0 &&
+      !postSummaries.some((p) => p.postId === selectedPostId)
+    ) {
       setSelectedPostId(postSummaries[0].postId);
     } else if (postSummaries.length === 0) {
       setSelectedPostId(null);
@@ -253,7 +260,10 @@ export default function CommentApproval() {
     try {
       await Promise.all(ids.map((id) => commentService.changeStatus(id, status)));
       setSelectedIds([]);
-      showToast(`Đã cập nhật ${ids.length} bình luận sang ${STATUS_STYLE[status].label}.`, 'success');
+      showToast(
+        `Đã cập nhật ${ids.length} bình luận sang ${STATUS_STYLE[status].label}.`,
+        'success'
+      );
       await fetchData();
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : 'Cập nhật thất bại.', 'error');
@@ -319,7 +329,10 @@ export default function CommentApproval() {
           [activePost.postId]: { ...current, allowComments: nextValue },
         };
       });
-      showToast(nextValue ? 'Đã bật bình luận cho bài viết' : 'Đã tắt bình luận cho bài viết', 'success');
+      showToast(
+        nextValue ? 'Đã bật bình luận cho bài viết' : 'Đã tắt bình luận cho bài viết',
+        'success'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Lỗi cập nhật', 'error');
     }
@@ -376,20 +389,28 @@ export default function CommentApproval() {
                 <span className="truncate text-xs font-semibold">
                   {item.author?.fullName || 'Người dùng'}
                 </span>
-                <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={badge.style}>
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  style={badge.style}
+                >
                   {badge.label}
                 </span>
               </div>
             </div>
 
             <div className="min-w-0 lg:col-span-5">
-              <p className="whitespace-pre-wrap text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <p
+                className="whitespace-pre-wrap text-xs leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 {displayText}
               </p>
               {isLong && (
                 <button
                   type="button"
-                  onClick={() => setExpandedIds((prev) => ({ ...prev, [item.commentId]: !expanded }))}
+                  onClick={() =>
+                    setExpandedIds((prev) => ({ ...prev, [item.commentId]: !expanded }))
+                  }
                   className="mt-0.5 text-[11px] font-semibold hover:underline"
                   style={{ color: 'var(--primary)' }}
                 >
@@ -483,13 +504,21 @@ export default function CommentApproval() {
           </div>
 
           {replyTarget?.commentId === item.commentId && (
-            <form onSubmit={handleReplySubmit} className="mt-3 flex gap-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+            <form
+              onSubmit={handleReplySubmit}
+              className="mt-3 flex gap-2 border-t pt-3"
+              style={{ borderColor: 'var(--border)' }}
+            >
               <input
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Nhập phản hồi quản trị viên..."
                 className="flex-1 rounded-lg border px-3 py-1.5 text-sm outline-none"
-                style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                style={{
+                  background: 'var(--surface-secondary)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
                 required
               />
               <button
@@ -508,7 +537,9 @@ export default function CommentApproval() {
     );
   };
 
-  const pendingInView = visiblePostComments.filter((c) => c.status === 'pending').map((c) => c.commentId);
+  const pendingInView = visiblePostComments
+    .filter((c) => c.status === 'pending')
+    .map((c) => c.commentId);
 
   return (
     <div className="relative p-6" style={{ color: 'var(--text)' }}>
@@ -600,13 +631,21 @@ export default function CommentApproval() {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-56 flex-1">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+            <Search
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2"
+              style={{ color: 'var(--text-muted)' }}
+            />
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Tìm nội dung, tên người dùng, tiêu đề bài viết..."
               className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm outline-none"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+              style={{
+                background: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
             />
           </div>
           <input
@@ -614,7 +653,11 @@ export default function CommentApproval() {
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             className="rounded-lg border px-2.5 py-2 text-xs"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text-secondary)',
+            }}
             aria-label="Từ ngày"
           />
           <input
@@ -622,7 +665,11 @@ export default function CommentApproval() {
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
             className="rounded-lg border px-2.5 py-2 text-xs"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text-secondary)',
+            }}
             aria-label="Đến ngày"
           />
         </div>
@@ -704,7 +751,11 @@ export default function CommentApproval() {
           <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
             {loading ? (
               Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-16 animate-pulse rounded-xl" style={{ background: 'var(--surface-secondary)' }} />
+                <div
+                  key={i}
+                  className="h-16 animate-pulse rounded-xl"
+                  style={{ background: 'var(--surface-secondary)' }}
+                />
               ))
             ) : postSummaries.length > 0 ? (
               postSummaries.map((item) => {
@@ -724,18 +775,28 @@ export default function CommentApproval() {
                     }}
                   >
                     {item.featuredMedia ? (
-                      <img src={item.featuredMedia} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                      <img
+                        src={item.featuredMedia}
+                        alt=""
+                        className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                      />
                     ) : (
                       <div
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
-                        style={{ background: 'var(--surface-secondary)', color: 'var(--text-muted)' }}
+                        style={{
+                          background: 'var(--surface-secondary)',
+                          color: 'var(--text-muted)',
+                        }}
                       >
                         <MessageSquare size={16} />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-2 text-xs font-semibold">{item.title}</div>
-                      <div className="mt-1 flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <div
+                        className="mt-1 flex items-center gap-2 text-[11px]"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
                         {item.pendingCount > 0 && (
                           <span
                             className="rounded-full px-1.5 py-0.5 font-semibold"
@@ -766,12 +827,19 @@ export default function CommentApproval() {
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl" style={{ background: 'var(--surface-secondary)' }} />
+                <div
+                  key={i}
+                  className="h-24 animate-pulse rounded-xl"
+                  style={{ background: 'var(--surface-secondary)' }}
+                />
               ))}
             </div>
           ) : activePost ? (
             <>
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--border)' }}>
+              <div
+                className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b pb-4"
+                style={{ borderColor: 'var(--border)' }}
+              >
                 <div>
                   <h2 className="text-lg font-bold">{activePost.title}</h2>
                   <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
@@ -933,17 +1001,19 @@ export default function CommentApproval() {
         }
       >
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {['Nội dung không phù hợp', 'Ngôn từ thiếu chuẩn mực', 'Quảng cáo / Spam'].map((sample) => (
-            <button
-              key={sample}
-              type="button"
-              onClick={() => setRejectReason(sample)}
-              className="rounded-full border px-2.5 py-1 text-xs hover:bg-[var(--hover)]"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-            >
-              {sample}
-            </button>
-          ))}
+          {['Nội dung không phù hợp', 'Ngôn từ thiếu chuẩn mực', 'Quảng cáo / Spam'].map(
+            (sample) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => setRejectReason(sample)}
+                className="rounded-full border px-2.5 py-1 text-xs hover:bg-[var(--hover)]"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+              >
+                {sample}
+              </button>
+            )
+          )}
         </div>
         <textarea
           value={rejectReason}
@@ -951,7 +1021,11 @@ export default function CommentApproval() {
           rows={3}
           placeholder="Nhập lý do từ chối (không bắt buộc)..."
           className="w-full rounded-lg border p-3 text-sm outline-none"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+          style={{
+            background: 'var(--surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--text)',
+          }}
         />
       </Modal>
 

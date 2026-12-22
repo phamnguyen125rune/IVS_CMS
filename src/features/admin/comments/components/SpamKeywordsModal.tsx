@@ -190,7 +190,9 @@ export default function SpamKeywordsModal({ open, onClose, onNotify }: SpamKeywo
                       <td className="px-3 py-2.5 font-medium text-text">{item.keyword}</td>
                       <td className="px-3 py-2.5 text-xs text-text-muted">{item.matchType}</td>
                       <td className="px-3 py-2.5">
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}
+                        >
                           {badge.label}
                         </span>
                       </td>

@@ -40,10 +40,10 @@ export function usePostPermissions() {
     let active = true;
 
     Promise.all(
-      PERMISSION_CHECKS.map(async ([key, apiLink, actionName]) => [
-        key,
-        await permissionService.checkPermission({ apiLink, actionName }),
-      ] as const)
+      PERMISSION_CHECKS.map(
+        async ([key, apiLink, actionName]) =>
+          [key, await permissionService.checkPermission({ apiLink, actionName })] as const
+      )
     )
       .then((results) => {
         if (!active) return;
@@ -56,9 +56,7 @@ export function usePostPermissions() {
       })
       .catch((reason: unknown) => {
         if (!active) return;
-        setError(
-          reason instanceof Error ? reason.message : 'Không thể xác minh quyền bài viết.'
-        );
+        setError(reason instanceof Error ? reason.message : 'Không thể xác minh quyền bài viết.');
       })
       .finally(() => {
         if (active) setLoading(false);
