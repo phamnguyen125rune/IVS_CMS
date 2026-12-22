@@ -3,10 +3,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import ReorderButtons from '@/components/shared/ReorderButtons';
 import type { AboutSectionKey, AboutSettings } from '@/types/about.type';
-import {
-  ABOUT_SECTION_META,
-  normalizeSectionOrder,
-} from '@/features/about/about.constants';
+import { ABOUT_SECTION_META, normalizeSectionOrder } from '@/features/about/about.constants';
 
 interface LayoutTabProps {
   settings: AboutSettings;
