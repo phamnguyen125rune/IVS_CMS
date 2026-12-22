@@ -14,12 +14,12 @@ interface MediaGridProps {
 
 export default function MediaGrid({ groups, onPreview, onDownload, onDelete }: MediaGridProps) {
   return (
-    <div className="media-grid">
+    <div className="cms-media-grid">
       {groups.map(([date, items]) => (
-        <div key={date} className="media-grid__group">
-          <h2 className="media-grid__title">{date}</h2>
+        <div key={date} className="cms-media-grid__group">
+          <h2 className="cms-media-grid__title">{date}</h2>
 
-          <div className="media-grid__items">
+          <div className="cms-media-grid__items">
             {items.map((item) => (
               <MediaCard
                 key={item.mediaId}

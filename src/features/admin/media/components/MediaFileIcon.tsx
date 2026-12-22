@@ -1,15 +1,16 @@
 'use client';
 
 import Image from 'next/image';
-
-import { FileArchive, File, Presentation } from 'lucide-react';
+import { File, FileArchive, Play, Presentation } from 'lucide-react';
 
 import { Media } from '@/types/media.type';
-import { getFileExtension } from '@/features/admin/media/utils/media-file';
+import { getFileExtension, isVideo } from '@/features/admin/media/utils/media-file';
 
 import pdfIcon from '@/app/icon/pdf.png';
 import docxIcon from '@/app/icon/docx.png';
 import xlsxIcon from '@/app/icon/xlsx.png';
+
+import '@/features/admin/media/styles/MediaFileIcon.css';
 
 interface MediaFileIconProps {
   file: Media;
@@ -18,13 +19,41 @@ interface MediaFileIconProps {
 }
 
 export default function MediaFileIcon({ file, size = 64, className = '' }: MediaFileIconProps) {
+  if (isVideo(file)) {
+    const viewUrl = `/api/v1/media/${file.mediaId}/view`;
+
+    return (
+      <div className={`media-file-video ${className}`}>
+        <video
+          src={viewUrl}
+          muted
+          preload="metadata"
+          playsInline
+          className="media-file-video__thumbnail"
+        />
+
+        <div className="media-file-video__play">
+          <Play fill="white" stroke="white" />
+        </div>
+      </div>
+    );
+  }
+
   const extension = getFileExtension(file);
+  const image =
+    extension === 'pdf'
+      ? pdfIcon
+      : extension === 'doc' || extension === 'docx'
+        ? docxIcon
+        : ['xls', 'xlsx', 'xlsm', 'csv'].includes(extension)
+          ? xlsxIcon
+          : null;
 
-  if (extension === 'pdf') {
+  if (image) {
     return (
       <Image
-        src={pdfIcon}
-        alt="PDF"
+        src={image}
+        alt={extension.toUpperCase()}
         width={size}
         height={size}
         className={`object-contain ${className}`}
@@ -32,35 +61,11 @@ export default function MediaFileIcon({ file, size = 64, className = '' }: Media
     );
   }
 
-  if (extension === 'doc' || extension === 'docx') {
-    return (
-      <Image
-        src={docxIcon}
-        alt="Word"
-        width={size}
-        height={size}
-        className={`object-contain ${className}`}
-      />
-    );
-  }
-
-  if (extension === 'xls' || extension === 'xlsx' || extension === 'xlsm' || extension === 'csv') {
-    return (
-      <Image
-        src={xlsxIcon}
-        alt="Excel"
-        width={size}
-        height={size}
-        className={`object-contain ${className}`}
-      />
-    );
-  }
-
-  if (extension === 'ppt' || extension === 'pptx') {
+  if (['ppt', 'pptx'].includes(extension)) {
     return <Presentation size={size} className={className} />;
   }
 
-  if (extension === 'zip' || extension === 'rar' || extension === '7z') {
+  if (['zip', 'rar', '7z'].includes(extension)) {
     return <FileArchive size={size} className={className} />;
   }
 
