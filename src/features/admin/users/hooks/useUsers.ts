@@ -90,8 +90,8 @@ export function useUsers() {
   }, []);
 
   const loadRoles = useCallback(async () => {
-    // const data = await requestJson<UserRoleOption[]>('/api/roles');ư
-    // setRoles(Array.isArray(data) ? data : []);
+    const data = await requestJson<UserRoleOption[]>('/api/roles');
+    setRoles(Array.isArray(data) ? data : []);
   }, []);
 
   const loadCurrentUser = useCallback(async () => {

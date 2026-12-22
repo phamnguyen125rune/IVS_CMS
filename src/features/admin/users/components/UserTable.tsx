@@ -62,12 +62,13 @@ export default function UserTable({
 
   return (
     <>
+      {/* Pagination toolbar */}
       <div
-        className="mb-3 flex items-center justify-end gap-6 text-sm"
+        className="mb-3 flex min-w-0 flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-5"
         style={{ color: 'var(--text-secondary)' }}
       >
-        <label className="flex items-center gap-2">
-          <span>Số dòng/trang:</span>
+        <label className="flex shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap">Số dòng/trang:</span>
 
           <select
             value={rowsPerPage}
@@ -87,12 +88,12 @@ export default function UserTable({
           </select>
         </label>
 
-        <div className="flex items-center gap-3">
-          <span>
+        <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-start">
+          <span className="whitespace-nowrap">
             {rangeStart} - {rangeEnd} của {total}
           </span>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <IconButton
               label="Trang trước"
               disabled={currentPage === 1}
@@ -112,14 +113,16 @@ export default function UserTable({
         </div>
       </div>
 
+      {/* Responsive data table */}
       <div
-        className="w-full overflow-x-auto rounded-lg border"
+        className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border"
         style={{
           borderColor: 'var(--border)',
           background: 'var(--surface)',
+          WebkitOverflowScrolling: 'touch',
         }}
       >
-        <table className="w-full min-w-[1120px] text-sm">
+        <table className="w-full min-w-[980px] table-auto text-sm 2xl:min-w-0">
           <thead>
             <tr
               className="border-b"
@@ -128,14 +131,16 @@ export default function UserTable({
                 background: 'var(--surface-secondary)',
               }}
             >
-              <HeaderCell>Người dùng</HeaderCell>
-              <HeaderCell>Mã NV</HeaderCell>
-              <HeaderCell>Vai trò</HeaderCell>
-              <HeaderCell>Hồ sơ</HeaderCell>
-              <HeaderCell>Trạng thái</HeaderCell>
-              <HeaderCell>Tạo bởi</HeaderCell>
-              <HeaderCell>Cập nhật</HeaderCell>
-              <HeaderCell align="right">Hành động</HeaderCell>
+              <HeaderCell className="min-w-[210px]">Người dùng</HeaderCell>
+              <HeaderCell className="min-w-[80px]">Mã NV</HeaderCell>
+              <HeaderCell className="min-w-[105px]">Vai trò</HeaderCell>
+              <HeaderCell className="min-w-[120px]">Hồ sơ</HeaderCell>
+              <HeaderCell className="min-w-[105px]">Trạng thái</HeaderCell>
+              <HeaderCell className="min-w-[145px]">Tạo bởi</HeaderCell>
+              <HeaderCell className="min-w-[145px]">Cập nhật</HeaderCell>
+              <HeaderCell className="min-w-[150px]" align="right">
+                Hành động
+              </HeaderCell>
             </tr>
           </thead>
 
@@ -173,40 +178,51 @@ export default function UserTable({
                     className="border-t transition-colors hover:bg-slate-50"
                     style={{ borderColor: 'var(--border)' }}
                   >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
+                    {/* Người dùng */}
+                    <td className="min-w-[210px] px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
+                      <div className="flex min-w-0 items-center gap-3">
                         {user.avatarUrl ? (
                           <img
                             src={resolveAssetUrl(user.avatarUrl)}
-                            className="h-9 w-9 rounded-lg object-cover"
+                            className="h-9 w-9 shrink-0 rounded-lg object-cover"
                             alt={user.fullName}
                           />
                         ) : (
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-sm font-bold text-blue-700">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-sm font-bold text-blue-700">
                             {getUserInitial(user.fullName)}
                           </div>
                         )}
 
-                        <div>
-                          <div className="font-medium" style={{ color: 'var(--text)' }}>
+                        <div className="min-w-0">
+                          <div
+                            className="truncate font-medium"
+                            style={{ color: 'var(--text)' }}
+                            title={user.fullName}
+                          >
                             {user.fullName}
                           </div>
 
-                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                          <div
+                            className="truncate text-xs"
+                            style={{ color: 'var(--text-muted)' }}
+                            title={user.email}
+                          >
                             {user.email}
                           </div>
                         </div>
                       </div>
                     </td>
 
+                    {/* Mã nhân viên */}
                     <td
-                      className="px-5 py-3.5 font-mono text-xs"
+                      className="whitespace-nowrap px-3 py-3 font-mono text-xs sm:px-4 lg:px-5 lg:py-3.5"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {user.employeeCode || '-'}
                     </td>
 
-                    <td className="px-5 py-3.5">
+                    {/* Vai trò */}
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
                       <span
                         className="rounded-full px-2.5 py-1 text-xs font-medium"
                         style={{
@@ -218,7 +234,8 @@ export default function UserTable({
                       </span>
                     </td>
 
-                    <td className="px-5 py-3.5">
+                    {/* Hồ sơ */}
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
                       <span
                         className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                         style={{
@@ -229,12 +246,12 @@ export default function UserTable({
                         }}
                       >
                         <FileUser size={13} />
-
                         {isProfileComplete(user) ? 'Đã cập nhật' : 'Chưa đầy đủ'}
                       </span>
                     </td>
 
-                    <td className="px-5 py-3.5">
+                    {/* Trạng thái */}
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
                       <span
                         className="flex w-fit items-center gap-1.5 text-xs font-medium"
                         style={{
@@ -246,7 +263,7 @@ export default function UserTable({
                         }}
                       >
                         <span
-                          className="h-1.5 w-1.5 rounded-full"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
                           style={{
                             background: showDeleted
                               ? 'var(--error)'
@@ -260,15 +277,26 @@ export default function UserTable({
                       </span>
                     </td>
 
-                    <td className="px-5 py-3.5">
-                      <AuditInfo by={user.createdBy} at={user.createdAt} userNames={userNames} />
+                    {/* Tạo bởi */}
+                    <td className="px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
+                      <AuditInfo
+                        by={user.createdBy}
+                        at={user.createdAt}
+                        userNames={userNames}
+                      />
                     </td>
 
-                    <td className="px-5 py-3.5">
-                      <AuditInfo by={user.updatedBy} at={user.updatedAt} userNames={userNames} />
+                    {/* Cập nhật */}
+                    <td className="px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
+                      <AuditInfo
+                        by={user.updatedBy}
+                        at={user.updatedAt}
+                        userNames={userNames}
+                      />
                     </td>
 
-                    <td className="px-5 py-3.5">
+                    {/* Hành động */}
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
                       <div className="flex items-center justify-end gap-1">
                         {!showDeleted && (
                           <IconButton label="Xem chi tiết" onClick={() => onDetail(user)}>
@@ -365,15 +393,17 @@ export default function UserTable({
 function HeaderCell({
   children,
   align = 'left',
+  className = '',
 }: {
   children: React.ReactNode;
   align?: 'left' | 'right';
+  className?: string;
 }) {
   return (
     <th
-      className={`px-5 py-3 text-xs font-semibold uppercase tracking-wide ${
+      className={`px-3 py-3 text-xs font-semibold uppercase tracking-wide sm:px-4 lg:px-5 ${
         align === 'right' ? 'text-right' : 'text-left'
-      }`}
+      } ${className}`}
       style={{ color: 'var(--text-muted)' }}
     >
       {children}
@@ -399,7 +429,7 @@ function IconButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="rounded-lg border p-1.5 text-slate-400 transition-colors hover:bg-slate-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+      className="shrink-0 rounded-lg border p-1.5 text-slate-400 transition-colors hover:bg-slate-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
       style={{
         borderColor: 'var(--border)',
         color: 'var(--text-muted)',
@@ -421,11 +451,17 @@ function AuditInfo({
 }) {
   return (
     <div className="min-w-28">
-      <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+      <div
+        className="truncate text-xs font-semibold"
+        style={{ color: 'var(--text-secondary)' }}
+      >
         {by ? userNames.get(by) || 'Không xác định' : '-'}
       </div>
 
-      <div className="mt-1 whitespace-nowrap text-xs" style={{ color: 'var(--text-muted)' }}>
+      <div
+        className="mt-1 whitespace-nowrap text-xs"
+        style={{ color: 'var(--text-muted)' }}
+      >
         {formatDateTime(at)}
       </div>
     </div>
