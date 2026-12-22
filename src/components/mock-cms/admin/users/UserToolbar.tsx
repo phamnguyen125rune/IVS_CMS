@@ -1,7 +1,7 @@
-import { FileUser, Plus, Search, Trash2, X } from 'lucide-react';
+//import { FileUser, Plus, Search, Trash2, X } from 'lucide-react';
 import { FormEvent } from 'react';
 import { UserRoleOption } from '@/types/user.type';
-
+import { ArrowLeft, Plus, Search, Trash2, X } from 'lucide-react';
 interface UserToolbarProps {
   showDeleted: boolean;
   deletedCount: number;
@@ -49,7 +49,7 @@ export default function UserToolbar({
             color: 'var(--text-secondary)',
           }}
         >
-          {showDeleted ? <FileUser size={15} /> : <Trash2 size={15} />}
+          {showDeleted ? <ArrowLeft size={15} /> : <Trash2 size={15} />}
           {showDeleted ? 'Danh sách người dùng' : `Đã xóa (${deletedCount})`}
         </button>
 
