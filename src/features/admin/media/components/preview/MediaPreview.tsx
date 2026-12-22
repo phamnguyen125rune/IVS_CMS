@@ -82,9 +82,7 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
 
           {video && <VideoPreview file={file} />}
 
-          {unsupported && (
-            <UnsupportedPreview file={file} onDownload={onDownload} />
-          )}
+          {unsupported && <UnsupportedPreview file={file} onDownload={onDownload} />}
         </div>
 
         <div className="flex shrink-0 justify-end gap-3 border-t border-border bg-surface px-5 py-4">
