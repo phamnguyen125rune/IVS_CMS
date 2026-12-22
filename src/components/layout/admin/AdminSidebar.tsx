@@ -319,9 +319,10 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
           overflow-hidden whitespace-nowrap
           transition-all duration-300
 
-          ${sidebarOpen
-            ? 'translate-x-0 lg:static lg:translate-x-0 lg:w-64'
-            : '-translate-x-full lg:static lg:translate-x-0 lg:w-20'
+          ${
+            sidebarOpen
+              ? 'translate-x-0 lg:static lg:translate-x-0 lg:w-64'
+              : '-translate-x-full lg:static lg:translate-x-0 lg:w-20'
           }
         `}
         style={{

@@ -279,20 +279,12 @@ export default function UserTable({
 
                     {/* Tạo bởi */}
                     <td className="px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
-                      <AuditInfo
-                        by={user.createdBy}
-                        at={user.createdAt}
-                        userNames={userNames}
-                      />
+                      <AuditInfo by={user.createdBy} at={user.createdAt} userNames={userNames} />
                     </td>
 
                     {/* Cập nhật */}
                     <td className="px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5">
-                      <AuditInfo
-                        by={user.updatedBy}
-                        at={user.updatedAt}
-                        userNames={userNames}
-                      />
+                      <AuditInfo by={user.updatedBy} at={user.updatedAt} userNames={userNames} />
                     </td>
 
                     {/* Hành động */}
@@ -451,17 +443,11 @@ function AuditInfo({
 }) {
   return (
     <div className="min-w-28">
-      <div
-        className="truncate text-xs font-semibold"
-        style={{ color: 'var(--text-secondary)' }}
-      >
+      <div className="truncate text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
         {by ? userNames.get(by) || 'Không xác định' : '-'}
       </div>
 
-      <div
-        className="mt-1 whitespace-nowrap text-xs"
-        style={{ color: 'var(--text-muted)' }}
-      >
+      <div className="mt-1 whitespace-nowrap text-xs" style={{ color: 'var(--text-muted)' }}>
         {formatDateTime(at)}
       </div>
     </div>
