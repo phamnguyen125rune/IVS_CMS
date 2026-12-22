@@ -105,16 +105,12 @@ export function useMedia() {
     if (ids.length === 0) return;
 
     const videoIds = ids.filter((id) =>
-        mediaList.some(
-            (item: Media) =>
-                item.mediaId === id &&
-                item.mimeType?.startsWith('video/')
-        )
+      mediaList.some((item: Media) => item.mediaId === id && item.mimeType?.startsWith('video/'))
     );
 
     if (videoIds.length > MAX_DELETE_VIDEO) {
-        toast.error(`Mỗi lần chỉ được xóa tối đa ${MAX_DELETE_VIDEO} video!`);
-        return;
+      toast.error(`Mỗi lần chỉ được xóa tối đa ${MAX_DELETE_VIDEO} video!`);
+      return;
     }
 
     setPendingDeleteIds(ids);
@@ -122,34 +118,53 @@ export function useMedia() {
 
   const confirmDelete = async () => {
     if (!pendingDeleteIds?.length || deleting) return;
-
+  
+    const idsToDelete = [...pendingDeleteIds];
+  
     setDeleting(true);
-    if (pendingDeleteIds.length > 1) setLoading(true);
-
+    if (idsToDelete.length > 1) setLoading(true);
+  
+    console.log('========== START DELETE MEDIA ==========');
+    console.log('Media IDs:', idsToDelete);
+  
     try {
-      for (const id of pendingDeleteIds) {
+      for (const id of idsToDelete) {
+        console.log(`STEP 1 - Sending DELETE request: ${id}`);
+  
         await apiFetch(`/api/v1/media/${id}`, {
           method: 'DELETE',
         });
+  
+        console.log(`STEP 2 - DELETE request successful: ${id}`);
       }
-
+  
+      console.log('STEP 3 - Reloading media list');
+  
       await loadMedia(search, fileFilter);
-
+  
+      console.log('STEP 4 - DELETE ALL SUCCESS');
+  
       toast.success(
-        pendingDeleteIds.length === 1
+        idsToDelete.length === 1
           ? 'Xóa file thành công!'
-          : `Đã xóa ${pendingDeleteIds.length} file thành công!`
+          : `Đã xóa ${idsToDelete.length} file thành công!`
       );
     } catch (error) {
-      console.error(error);
-
+      console.error('========== DELETE MEDIA FAILED ==========');
+      console.error('Media IDs:', idsToDelete);
+      console.error('Error:', error);
+  
       toast.error(
-        error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại'
+        error instanceof Error
+          ? `Xóa file thất bại: ${error.message}`
+          : 'Xóa file thất bại'
       );
     } finally {
       setLoading(false);
       setDeleting(false);
       setPendingDeleteIds(null);
+  
+      console.log('========== END DELETE MEDIA ==========');
     }
   };
 
