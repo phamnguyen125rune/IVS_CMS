@@ -41,7 +41,10 @@ export default function UserLoginView() {
 
   const handleGoogleLogin = () => {
     sessionStorage.setItem('oauth_callback_url', callbackUrl);
-    const backendUrl = process.env.BACKEND_API_URL || 'http://localhost:8080';
+    const backendUrl =
+      process.env.NEXT_PUBLIC_BACKEND_API_URL ||
+      process.env.NEXT_PUBLIC_BACKEND_URL ||
+      'http://localhost:8080';
     window.location.href = `${backendUrl}/oauth2/authorization/google`;
   };
 
