@@ -86,7 +86,7 @@ export default function Settings() {
           </p>
         </div>
 
-        {activeTab !== 'logs' && (
+        {(activeTab === 'general' || activeTab === 'appearance') && (
           <button
             type="button"
             onClick={handleGeneralSave}
@@ -138,6 +138,36 @@ export default function Settings() {
               GENERAL
           ================================================== */}
           {activeTab === 'general' && <GeneralSettings info={info} onChange={handleChange} />}
+
+          {/* =================================================
+              APPEARANCE
+          ================================================== */}
+          {activeTab === 'appearance' && <AppearanceSettings info={info} onChange={handleChange} />}
+
+          {/* =================================================
+              NOTIFICATION
+          ================================================== */}
+          {activeTab === 'notification' && (
+            <EmptyTab
+              title="Cài đặt thông báo"
+              description="Tính năng cấu hình thông báo đang được phát triển và sẽ sớm được bổ sung."
+            />
+          )}
+
+          {/* =================================================
+              SECURITY
+          ================================================== */}
+          {activeTab === 'security' && (
+            <EmptyTab
+              title="Cài đặt bảo mật"
+              description="Tính năng cấu hình bảo mật động (chính sách mật khẩu, xác thực 2 lớp theo vai trò, Cloudflare Turnstile) đang được triển khai."
+            />
+          )}
+
+          {/* =================================================
+              LOGS
+          ================================================== */}
+          {activeTab === 'logs' && <SystemLogs />}
         </main>
       </div>
     </div>
