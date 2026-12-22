@@ -78,7 +78,7 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
 
   const navigationLinks = [
     ['Trang chủ', '/'],
-    ['Giới thiệu', '/gioi-thieu'],
+    ['Giới thiệu', '/about'],
     ['Tuyển dụng', '/tuyen-dung'],
     ['Dự án', '/du-an'],
     ['Bài viết', '/bai-viet'],

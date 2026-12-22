@@ -481,7 +481,7 @@ export default function Home() {
               </p>
 
               <Link
-                to="/gioi-thieu"
+                to="/about"
                 className="inline-flex items-center gap-2 font-semibold text-sm transition-opacity hover:opacity-80"
                 style={{ color: 'var(--primary)' }}
               >
