@@ -1,10 +1,5 @@
-import { redirect } from 'next/navigation';
+import About from '@/features/client/about/About';
 
-export default async function LegacyAboutRedirect({
-  params,
-}: {
-  params: Promise<{ language: string }>;
-}) {
-  const { language } = await params;
-  redirect(`/${language}/about`);
+export default function AboutPage() {
+  return <About />;
 }

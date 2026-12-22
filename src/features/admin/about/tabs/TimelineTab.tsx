@@ -7,7 +7,7 @@ import ImagePicker from '@/components/shared/ImagePicker';
 import ReorderButtons from '@/components/shared/ReorderButtons';
 import { Button, ConfirmDialog, Modal } from '@/components/ui';
 import type { AboutSettings, AboutTimelineItem, ReqAboutTimeline } from '@/types/about.type';
-import { isSafeUrl } from '../../about.constants';
+import { isSafeUrl } from '@/features/about/about.constants';
 import SectionHeaderFields from '../SectionHeaderFields';
 import { useAboutCollection } from '../useAboutCollection';
 

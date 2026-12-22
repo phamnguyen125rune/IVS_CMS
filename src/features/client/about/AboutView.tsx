@@ -13,7 +13,7 @@ import {
   normalizeSectionOrder,
   TEAM_GRID_CLASS_MAP,
   VALUES_GRID_CLASS_MAP,
-} from '../about.constants';
+} from '@/features/about/about.constants';
 import type { AboutBgVariant, AboutPageData, AboutSectionKey } from '@/types/about.type';
 
 interface AboutViewProps {

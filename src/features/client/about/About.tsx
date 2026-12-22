@@ -1,1 +1,8 @@
-export { default } from '@/components/pages/about/client/AboutView';
+import { aboutService } from '@/services/about.service';
+
+import AboutView from './AboutView';
+
+export default async function About() {
+  const data = await aboutService.getPublicAbout();
+  return <AboutView data={data} />;
+}

@@ -4,7 +4,10 @@ import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import ReorderButtons from '@/components/shared/ReorderButtons';
 import { Button, ConfirmDialog, Modal } from '@/components/ui';
 import type { AboutSettings, AboutValueItem, ReqAboutValue } from '@/types/about.type';
-import { getAboutColorThemeClass, getAboutIconComponent } from '../../about.constants';
+import {
+  getAboutColorThemeClass,
+  getAboutIconComponent,
+} from '@/features/about/about.constants';
 import AboutColorPicker from '../AboutColorPicker';
 import AboutIconPicker from '../AboutIconPicker';
 import SectionHeaderFields from '../SectionHeaderFields';

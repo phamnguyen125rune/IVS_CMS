@@ -1,7 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { ABOUT_COLOR_THEME_MAP, ABOUT_COLOR_THEME_OPTIONS } from '../about.constants';
+import { ABOUT_COLOR_THEME_MAP, ABOUT_COLOR_THEME_OPTIONS } from '@/features/about/about.constants';
 
 interface AboutColorPickerProps {
   value: string;

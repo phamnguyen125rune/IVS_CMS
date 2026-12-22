@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Laptop, Maximize2, Monitor, Minimize2, Smartphone, Tablet } from 'lucide-react';
 import type { AboutPageData } from '@/types/about.type';
-import AboutView from '../client/AboutView';
+import AboutView from '@/features/client/about/AboutView';
 
 const PRESETS = [
   { key: 'wide', width: 1440, icon: Monitor, title: 'Màn lớn (1440px)' },

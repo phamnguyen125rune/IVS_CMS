@@ -23,7 +23,7 @@ import { Button, useToast } from '@/components/ui';
 import { permissionService } from '@/services/permission.service';
 import { aboutService } from '@/services/about.service';
 import type { AboutPageData, AboutSettings } from '@/types/about.type';
-import { DEFAULT_ABOUT_DATA } from '../about.constants';
+import { DEFAULT_ABOUT_DATA } from '@/features/about/about.constants';
 import AboutPreviewPane from './AboutPreviewPane';
 import CtaTab from './tabs/CtaTab';
 import HeroTab from './tabs/HeroTab';
