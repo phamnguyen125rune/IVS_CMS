@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
   --font-display: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
