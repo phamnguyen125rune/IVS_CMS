@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
-import RecruitmentDetailView from '@/components/mock-cms/client/posts/RecruitmentDetailView';
+import RecruitmentDetailView from '@/features/client/recruitment/RecruitmentDetailView';
 import { RECRUITMENT_POST_SECTION } from '@/config/post-sections';
 import { postService } from '@/services/post.service';
 import type { ResPostDTO, ResPostListDTO } from '@/types/post.type';
@@ -14,7 +14,7 @@ import {
   postRobots,
   postSectionPath,
   serializeJsonLd,
-} from '@/utils/post-seo';
+} from '@/features/posts/shared/utils/post-seo';
 
 interface PageProps {
   params: Promise<{ language: string; slug: string }>;

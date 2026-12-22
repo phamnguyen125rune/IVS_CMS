@@ -1,4 +1,4 @@
-import About from '@/components/mock-cms/client/About';
+import About from '@/features/client/about/About';
 
 export default function AboutPage() {
   return <About />;

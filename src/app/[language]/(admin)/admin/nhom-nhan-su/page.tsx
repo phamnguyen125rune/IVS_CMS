@@ -1,4 +1,4 @@
-import Roles from '@/components/mock-cms/admin/nhom-nhan-su/Role';
+import Roles from '@/features/admin/roles/Role';
 
 export default function RolesPage() {
   return <Roles />;

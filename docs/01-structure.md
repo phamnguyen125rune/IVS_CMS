@@ -2,94 +2,99 @@
 
 ## Tổng quan
 
-```
+```text
 src/
-├── app/                         ← Next.js App Router
-│   ├── [language]/              ← Wrapper đa ngôn ngữ (vd: /vi/..., /en/...)
-│   │   ├── layout.tsx           ← Layout nhận locale, set lang attribute
-│   │   ├── page.tsx             ← Trang chủ "/"
-│   │   │
-│   │   ├── (auth)/              ← Nhóm route xác thực (không xuất hiện trong URL)
-│   │   │   └── login/
-│   │   │       └── page.tsx
-│   │   │
-│   │   ├── (admin)/             ← Nhóm route quản trị (yêu cầu đăng nhập)
-│   │   │   ├── users/
-│   │   │   └── profile/
-│   │   │
-│   │   └── (client)/            ← Nhóm route công khai cho khách hàng
-│   │       ├── layout.tsx       ← Layout riêng: header/footer công khai
-│   │       ├── trang-gioi-thieu/
-│   │       ├── san-pham/
-│   │       ├── tin-tuc/
-│   │       └── lien-he/
-│   │
-│   ├── api/                     ← API Routes (không cần locale prefix)
-│   │   └── auth/
-│   │       ├── login/
-│   │       ├── logout/
-│   │       └── profile/
-│   │
-│   ├── layout.tsx               ← Root layout tối giản (html, body)
+├── app/                              # Next.js App Router: URL, layout và API routes
+│   ├── [language]/
+│   │   ├── (admin)/
+│   │   ├── (auth)/
+│   │   └── (client)/
+│   ├── api/
+│   ├── layout.tsx
 │   └── globals.css
-│
-├── components/             ← UI Component tái sử dụng
-│   └── navbar/
-│
-├── services/               ← Lớp giao tiếp với Java API
-│   ├── auth.service.ts
-│   ├── user.service.ts
-│   └── index.ts            ← Re-export tất cả service
-│
-├── types/                  ← Định nghĩa TypeScript interface / type dùng chung
-│   └── index.ts
-│
-├── utils/                  ← Hàm tiện ích thuần túy (không gọi API)
-│
-└── proxy.ts                 ← Chạy trước mọi request (bảo vệ route)
+├── features/
+│   ├── admin/                        # Giao diện và logic theo phân hệ quản trị
+│   │   ├── users/
+│   │   ├── posts/
+│   │   ├── media/
+│   │   ├── roles/
+│   │   ├── permissions/
+│   │   ├── settings/
+│   │   └── ...
+│   ├── client/                       # Giao diện theo tính năng phía khách hàng
+│   │   ├── posts/
+│   │   ├── projects/
+│   │   ├── recruitment/
+│   │   └── ...
+│   └── posts/shared/utils/           # Helper bài viết dùng chung admin và client
+├── components/
+│   ├── ui/                           # Primitive UI dùng ở nhiều feature
+│   ├── layout/                       # Admin/client shells dùng chung
+│   └── navigation/
+├── config/                           # Cấu hình ứng dụng, theme và điều hướng admin
+├── services/                         # Giao tiếp với API theo domain
+├── types/                            # Type dùng chung giữa các feature
+├── utils/                            # Helper dùng chung, không thuộc riêng một feature
+└── proxy.ts
 ```
+
+## Ranh giới giữa route, feature và shared
+
+- `src/app/` sở hữu URL và quy ước file của Next.js. Giữ `page.tsx` làm route entry point và để phần giao diện/nghiệp vụ trong feature tương ứng.
+- `src/features/<khu-vuc>/<tinh-nang>/` sở hữu UI, hooks, helper, type và CSS chỉ phục vụ tính năng đó.
+- `src/features/posts/shared/` chỉ dành cho logic bài viết thực sự dùng chung giữa admin và client.
+- `src/components/ui/`, `src/components/layout/` và `src/components/navigation/` chỉ chứa thành phần có nhiều nơi sử dụng; không chuyển component nghiệp vụ vào đây chỉ để làm thư mục feature gọn hơn.
+- `src/services/` giữ các service gọi API theo domain. Type chỉ dùng trong một feature nên đặt gần feature; type dùng xuyên nhiều feature có thể tiếp tục ở `src/types/`.
+- `src/config/` chứa cấu hình và dữ liệu điều hướng, không chứa component giao diện.
+- Không tạo lại thư mục `components/mock-cms`; màn hình thật thuộc feature tương ứng.
+
+## Ví dụ tổ chức feature
+
+```text
+src/features/admin/users/
+├── UsersPage.tsx
+├── components/
+├── hooks/
+└── utils/
+```
+
+Route gọi feature bằng alias:
+
+```tsx
+import UsersPage from '@/features/admin/users/UsersPage';
+
+export default function Page() {
+  return <UsersPage />;
+}
+```
+
+Chỉ tạo `components/`, `hooks/`, `utils/` hoặc `types/` khi feature thực sự có nội dung thuộc nhóm đó. Tránh tách các đoạn giao diện quá nhỏ nếu chúng không được tái sử dụng và không làm rõ trách nhiệm.
 
 ## Quy tắc đặt file mới
 
-### Thêm một trang mới
+### Thêm trang mới
 
-```
-src/app/(dashboard)/ten-tinh-nang/page.tsx
-```
+1. Tạo route `page.tsx` trong `src/app/[language]/...` theo URL và nhóm quyền phù hợp.
+2. Đặt màn hình và logic theo tính năng trong `src/features/`.
+3. Giữ nguyên URL, không chuyển file route ra ngoài `src/app/`.
 
-- Đặt trong nhóm `(dashboard)/` nếu cần đăng nhập
-- Đặt trong nhóm `(auth)/` nếu là trang xác thực
-- Đặt thẳng vào `app/` nếu là trang public
+### Thêm component
 
-### Thêm một component mới
+- Component dùng ở một feature: đặt trong feature đó, thường tại `components/`.
+- Component UI dùng xuyên nhiều feature: đặt trong `src/components/ui/`.
+- Layout admin/client: đặt trong `src/components/layout/` nếu thực sự được chia sẻ bởi nhiều route cùng khu vực.
+- Tên component và file component dùng PascalCase.
 
-```
-src/components/ten-component/TenComponent.tsx
-```
+### Thêm service, type và helper
 
-- Mỗi component một thư mục riêng
-- Tên file PascalCase, trùng với tên thư mục
+- Service gọi API: `src/services/<domain>.service.ts`.
+- Type chỉ dùng trong một feature: đặt trong feature đó; type được chia sẻ rộng mới đặt trong `src/types/`.
+- Helper chỉ dùng trong một feature: đặt trong feature đó; helper thuần dùng chung mới đặt trong `src/utils/`.
 
-### Thêm một service mới
+## Các thư mục không chỉnh sửa thủ công
 
-```
-src/services/ten-tinh-nang.service.ts
-```
-
-- Khai báo interface trước: `ITenTinhNangService`
-- Sau đó implement class: `TenTinhNangService implements ITenTinhNangService`
-- Export singleton ở cuối file: `export const tenTinhNangService = new TenTinhNangService()`
-- Thêm re-export vào `src/services/index.ts`
-
-### Thêm một type mới
-
-- Type dùng trong 1 file duy nhất → khai báo **ngay trong file đó**
-- Type dùng ở nhiều nơi → khai báo trong `src/types/index.ts`
-
-## Các thư mục KHÔNG chỉnh sửa thủ công
-
-| Thư mục         | Lý do                                |
-| --------------- | ------------------------------------ |
-| `node_modules/` | Được npm quản lý tự động             |
-| `.next/`        | Build output, được Next.js tạo ra    |
-| `public/`       | Chỉ chứa tài nguyên tĩnh (ảnh, icon) |
+| Thư mục | Lý do |
+| --- | --- |
+| `node_modules/` | Được npm quản lý |
+| `.next/` | Build output do Next.js tạo |
+| `public/` | Tài nguyên tĩnh của ứng dụng |

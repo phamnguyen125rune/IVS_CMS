@@ -1,4 +1,4 @@
-import Posts from '@/components/mock-cms/admin/post/Posts';
+import Posts from '@/features/admin/posts/Posts';
 
 export default function PostsPage() {
   return <Posts />;

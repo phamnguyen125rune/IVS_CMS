@@ -51,19 +51,21 @@ const name = user.profile.fullname;
 
 ---
 
-## Import — Bắt buộc dùng Alias `@/`
+## Import — Ưu tiên Alias `@/` giữa các module
 
-Không dùng đường dẫn tương đối nhiều cấp:
+Giữa các feature hoặc từ route/layout dùng alias `@/` để thể hiện ranh giới module. Trong cùng một feature, có thể dùng đường dẫn tương đối ngắn cho các file con liên quan trực tiếp; tránh relative path nhiều cấp.
 
 ```typescript
 // ✅ Đúng — alias @/ trỏ đến src/
 import { userService } from '@/services';
 import { User } from '@/types';
-import Navbar from '@/components/navbar/Navbar';
+import UsersPage from '@/features/admin/users/UsersPage';
 
-// ❌ Sai — khó đọc, dễ vỡ khi di chuyển file
+// ❌ Sai — relative path sâu, khó đọc và dễ vỡ khi di chuyển file
 import { userService } from '../../../../services/user.service';
 ```
+
+Component, hook và helper chỉ phục vụ một tính năng nên nằm trong `src/features/<khu-vuc>/<tinh-nang>/`. Chỉ đưa vào `src/components/` hoặc `src/utils/` khi chúng thực sự được chia sẻ giữa nhiều feature.
 
 ---
 
