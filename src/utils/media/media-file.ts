@@ -30,9 +30,7 @@ export const isImage = (item: Media) => {
 
   if (mimeType.startsWith('image/')) return true;
 
-  return ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'svg', 'avif'].includes(
-    getFileExtension(item)
-  );
+  return ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'svg', 'avif'].includes(getFileExtension(item));
 };
 
 export const isGif = (item: Media) => {

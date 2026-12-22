@@ -3,12 +3,7 @@
 import { Download, X } from 'lucide-react';
 import { Media } from '@/types/media.type';
 
-import {
-  getFileName,
-  getFileTypeLabel,
-  isImage,
-  isVideo,
-} from '@/utils/media/media-file';
+import { getFileName, getFileTypeLabel, isImage, isVideo } from '@/utils/media/media-file';
 
 import { formatDate, formatFileSize } from '@/utils/media/media-format';
 
@@ -35,10 +30,7 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
       <div className="media-preview-modal" onClick={(e) => e.stopPropagation()}>
         <div className="media-preview-header">
           <div className="media-preview-info">
-            <h2
-              className="media-preview-title"
-              title={getFileName(file)}
-            >
+            <h2 className="media-preview-title" title={getFileName(file)}>
               {getFileName(file)}
             </h2>
 
@@ -51,11 +43,7 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
             </p>
           </div>
 
-          <button
-            onClick={onClose}
-            className="media-preview-close"
-            title="Đóng"
-          >
+          <button onClick={onClose} className="media-preview-close" title="Đóng">
             <X size={22} />
           </button>
         </div>
@@ -66,25 +54,17 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
           {video && <VideoPreview file={file} />}
 
           {unsupported && (
-            <div className="media-preview-unsupported">
-              Định dạng file không hỗ trợ xem trước.
-            </div>
+            <div className="media-preview-unsupported">Định dạng file không hỗ trợ xem trước.</div>
           )}
         </div>
 
         <div className="media-preview-footer">
-          <button
-            onClick={() => onDownload(file)}
-            className="media-preview-download"
-          >
+          <button onClick={() => onDownload(file)} className="media-preview-download">
             <Download size={16} />
             Tải xuống
           </button>
 
-          <button
-            onClick={onClose}
-            className="media-preview-close-button"
-          >
+          <button onClick={onClose} className="media-preview-close-button">
             Đóng
           </button>
         </div>

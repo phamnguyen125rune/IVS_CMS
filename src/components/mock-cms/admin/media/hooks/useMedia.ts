@@ -6,6 +6,7 @@ import { apiFetch } from '@/utils/api-client';
 import { Media, MediaResponse } from '@/types/media.type';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_DELETE_VIDEO = 2;
 
 export function useMedia() {
   const toast = useToast();
@@ -102,6 +103,19 @@ export function useMedia() {
 
   const deleteMultipleMedia = async (ids: number[]) => {
     if (ids.length === 0) return;
+
+    const videoIds = ids.filter((id) =>
+        mediaList.some(
+            (item: Media) =>
+                item.mediaId === id &&
+                item.mimeType?.startsWith('video/')
+        )
+    );
+
+    if (videoIds.length > MAX_DELETE_VIDEO) {
+        toast.error(`Mỗi lần chỉ được xóa tối đa ${MAX_DELETE_VIDEO} video!`);
+        return;
+    }
 
     setPendingDeleteIds(ids);
   };

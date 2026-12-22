@@ -11,14 +11,10 @@ interface MediaFileIconProps {
   className?: string;
 }
 
-export default function MediaFileIcon({
-  file,
-  size = 64,
-  className = '',
-}: MediaFileIconProps) {
+export default function MediaFileIcon({ file, size = 64, className = '' }: MediaFileIconProps) {
   if (isVideo(file)) {
     const viewUrl = `/api/v1/media/${file.mediaId}/view`;
-  
+
     return (
       <div className={`media-file-video ${className}`}>
         <video
@@ -28,7 +24,7 @@ export default function MediaFileIcon({
           playsInline
           className="media-file-video__thumbnail"
         />
-  
+
         <div className="media-file-video__play">
           <Play fill="white" stroke="white" />
         </div>
