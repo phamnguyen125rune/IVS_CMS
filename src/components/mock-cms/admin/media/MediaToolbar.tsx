@@ -8,7 +8,7 @@ import { ViewMode } from '@/types/media.type';
 
 import '@/components/layout/admin/media_styles/MediaToolbar.css';
 
-export type MediaFilter = 'all' | 'image' | 'pdf' | 'word' | 'excel' | 'other';
+export type MediaFilter = 'all' | 'image' | 'gif' | 'video';
 
 interface MediaToolbarProps {
   search: string;
@@ -93,13 +93,9 @@ export default function MediaToolbar({
 
           <option value="image">Hình ảnh</option>
 
-          <option value="pdf">PDF</option>
+          <option value="gif">GIF</option>
 
-          <option value="word">Word</option>
-
-          <option value="excel">Excel</option>
-
-          <option value="other">Khác</option>
+          <option value="video">Video</option>
         </select>
       </div>
 

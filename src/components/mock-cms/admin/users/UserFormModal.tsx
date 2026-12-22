@@ -95,7 +95,7 @@ export default function UserFormModal({
                 </div>
 
                 <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  JPEG, PNG, GIF hoặc WebP; tối đa 5MB.
+                  JPEG, PNG, GIF hoặc WebP; tối đa 10MB.
                 </p>
               </div>
 
