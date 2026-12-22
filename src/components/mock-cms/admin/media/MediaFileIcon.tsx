@@ -1,15 +1,9 @@
 'use client';
 
-import Image from 'next/image';
-
-import { FileArchive, File, Presentation } from 'lucide-react';
+import { File, Play } from 'lucide-react';
 
 import { Media } from '@/types/media.type';
-import { getFileExtension } from '@/utils/media/media-file';
-
-import pdfIcon from '@/app/icon/pdf.png';
-import docxIcon from '@/app/icon/docx.png';
-import xlsxIcon from '@/app/icon/xlsx.png';
+import { isVideo } from '@/utils/media/media-file';
 
 interface MediaFileIconProps {
   file: Media;
@@ -18,50 +12,24 @@ interface MediaFileIconProps {
 }
 
 export default function MediaFileIcon({ file, size = 64, className = '' }: MediaFileIconProps) {
-  const extension = getFileExtension(file);
+  if (isVideo(file)) {
+    const viewUrl = `/api/v1/media/${file.mediaId}/view`;
 
-  if (extension === 'pdf') {
     return (
-      <Image
-        src={pdfIcon}
-        alt="PDF"
-        width={size}
-        height={size}
-        className={`object-contain ${className}`}
-      />
+      <div className={`media-file-video ${className}`}>
+        <video
+          src={viewUrl}
+          muted
+          preload="metadata"
+          playsInline
+          className="media-file-video__thumbnail"
+        />
+
+        <div className="media-file-video__play">
+          <Play fill="white" stroke="white" />
+        </div>
+      </div>
     );
-  }
-
-  if (extension === 'doc' || extension === 'docx') {
-    return (
-      <Image
-        src={docxIcon}
-        alt="Word"
-        width={size}
-        height={size}
-        className={`object-contain ${className}`}
-      />
-    );
-  }
-
-  if (extension === 'xls' || extension === 'xlsx' || extension === 'xlsm' || extension === 'csv') {
-    return (
-      <Image
-        src={xlsxIcon}
-        alt="Excel"
-        width={size}
-        height={size}
-        className={`object-contain ${className}`}
-      />
-    );
-  }
-
-  if (extension === 'ppt' || extension === 'pptx') {
-    return <Presentation size={size} className={className} />;
-  }
-
-  if (extension === 'zip' || extension === 'rar' || extension === '7z') {
-    return <FileArchive size={size} className={className} />;
   }
 
   return <File size={size} className={className} />;

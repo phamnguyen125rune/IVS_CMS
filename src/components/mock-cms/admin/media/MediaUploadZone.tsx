@@ -63,7 +63,7 @@ export default function MediaUploadZone({ uploading, onUpload }: MediaUploadZone
         </p>
 
         <p className="media-upload-zone__description">
-          Hỗ trợ hình ảnh, PDF, Word, Excel, PowerPoint, ZIP, RAR... tối đa 10MB
+          Hỗ trợ hình ảnh, GIF, video (MP4, WebM, MOV...) tối đa 10MB
         </p>
 
         {uploading && <p className="media-upload-zone__status">Đang tải file lên...</p>}

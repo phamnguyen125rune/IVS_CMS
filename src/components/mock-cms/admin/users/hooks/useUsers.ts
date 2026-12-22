@@ -285,7 +285,7 @@ export function useUsers() {
       return;
     }
     if (file.size > MAX_AVATAR_SIZE) {
-      setError('Ảnh đại diện không được vượt quá 5MB');
+      setError('Ảnh đại diện không được vượt quá 10MB');
       return;
     }
 
