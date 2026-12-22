@@ -1,63 +1,149 @@
 'use client';
 
-import { useState } from 'react';
-import { Eye, Monitor, Smartphone, Tablet } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Eye, Laptop, Maximize2, Monitor, Minimize2, Smartphone, Tablet } from 'lucide-react';
 import type { AboutPageData } from '@/types/about.type';
 import AboutView from '../client/AboutView';
 
-type ViewportMode = 'desktop' | 'tablet' | 'mobile';
+const PRESETS = [
+  { key: 'wide', width: 1440, icon: Monitor, title: 'Màn lớn (1440px)' },
+  { key: 'desktop', width: 1280, icon: Laptop, title: 'Máy tính (1280px)' },
+  { key: 'tablet', width: 768, icon: Tablet, title: 'Máy tính bảng (768px)' },
+  { key: 'mobile', width: 390, icon: Smartphone, title: 'Điện thoại (390px)' },
+] as const;
 
-const VIEWPORT_WIDTH_CLASS: Record<ViewportMode, string> = {
-  desktop: 'w-full',
-  tablet: 'w-[768px] max-w-full',
-  mobile: 'w-[390px] max-w-full',
-};
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 1440;
+const PANE_PADDING = 24;
 
 interface AboutPreviewPaneProps {
   data: AboutPageData;
 }
 
 export default function AboutPreviewPane({ data }: AboutPreviewPaneProps) {
-  const [viewport, setViewport] = useState<ViewportMode>('desktop');
+  const [targetWidth, setTargetWidth] = useState(1280);
+  const [fitMode, setFitMode] = useState(true);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+
+    const update = () => {
+      setContainerWidth(Math.max(0, scrollEl.clientWidth - PANE_PADDING));
+    };
+    update();
+
+    const observer = new ResizeObserver(update);
+    observer.observe(scrollEl);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const contentEl = contentRef.current;
+    if (!contentEl) return;
+
+    const update = () => setContentHeight(contentEl.scrollHeight);
+    update();
+
+    const observer = new ResizeObserver(update);
+    observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, [data, targetWidth]);
+
+  const rawScale = containerWidth > 0 ? Math.min(1, containerWidth / targetWidth) : 1;
+  const scale = fitMode ? rawScale : 1;
+  const scaledWidth = Math.round(targetWidth * scale);
+  const scaledHeight = contentHeight > 0 ? Math.round(contentHeight * scale) : undefined;
+  const scalePercent = Math.round(scale * 100);
 
   return (
-    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[500px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-secondary">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-text">
-          <Eye size={14} className="text-primary" />
-          <span>Xem trước trực tiếp</span>
-        </div>
+    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-secondary">
+      {/* Toolbar */}
+      <div className="shrink-0 space-y-2 border-b border-border bg-surface px-3 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-text">
+            <Eye size={14} className="text-primary" />
+            <span>Xem trước</span>
+            <span className="rounded-md bg-surface-tertiary px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              {targetWidth}px · {scalePercent}%
+            </span>
+          </div>
 
-        <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5">
-          {(
-            [
-              { key: 'desktop', icon: Monitor, title: 'Desktop (100%)' },
-              { key: 'tablet', icon: Tablet, title: 'Tablet (768px)' },
-              { key: 'mobile', icon: Smartphone, title: 'Mobile (390px)' },
-            ] as const
-          ).map(({ key, icon: Icon, title }) => (
+          <div className="flex items-center gap-1.5">
+            <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5">
+              {PRESETS.map(({ key, width, icon: Icon, title }) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={title}
+                  onClick={() => setTargetWidth(width)}
+                  className={`rounded-lg p-1.5 transition-colors ${
+                    targetWidth === width
+                      ? 'bg-primary-light text-primary-text'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  <Icon size={14} />
+                </button>
+              ))}
+            </div>
+
             <button
-              key={key}
               type="button"
-              title={title}
-              onClick={() => setViewport(key)}
-              className={`rounded-lg p-1.5 transition-colors ${
-                viewport === key
-                  ? 'bg-primary-light text-primary-text'
-                  : 'text-text-muted hover:text-text'
+              title={fitMode ? 'Xem tỷ lệ thật (100%)' : 'Thu vừa khung'}
+              onClick={() => setFitMode((v) => !v)}
+              className={`rounded-lg border p-1.5 transition-colors ${
+                fitMode
+                  ? 'border-primary bg-primary-light text-primary-text'
+                  : 'border-border bg-surface-secondary text-text-muted hover:text-text'
               }`}
             >
-              <Icon size={14} />
+              {fitMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
-          ))}
+          </div>
+        </div>
+
+        {/* Custom width slider */}
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-text-muted">{MIN_WIDTH}</span>
+          <input
+            type="range"
+            min={MIN_WIDTH}
+            max={MAX_WIDTH}
+            step={10}
+            value={targetWidth}
+            onChange={(e) => setTargetWidth(Number(e.target.value))}
+            aria-label="Chiều rộng khung xem trước"
+            className="h-1.5 flex-1 cursor-pointer accent-primary"
+          />
+          <span className="text-[11px] text-text-muted">{MAX_WIDTH}</span>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto p-3">
+      {/* Scrollable scaled viewport */}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto p-3">
         <div
-          className={`${VIEWPORT_WIDTH_CLASS[viewport]} mx-auto rounded-xl border border-border bg-background shadow-sm transition-all`}
+          className="relative mx-auto overflow-hidden rounded-xl border border-border bg-background shadow-sm"
+          style={{
+            width: `${scaledWidth}px`,
+            height: scaledHeight ? `${scaledHeight}px` : undefined,
+          }}
         >
-          <AboutView data={data} isPreview />
+          <div
+            ref={contentRef}
+            style={{
+              width: `${targetWidth}px`,
+              transform: `scale(${scale})`,
+              transformOrigin: 'top left',
+            }}
+          >
+            <AboutView data={data} isPreview />
+          </div>
         </div>
       </div>
     </div>

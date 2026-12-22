@@ -102,7 +102,7 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
             };
 
     return (
-      <section key="hero" className="relative overflow-hidden py-20 lg:py-28" style={backgroundStyle}>
+      <section key="hero" className="relative overflow-hidden py-20 @5xl:py-28" style={backgroundStyle}>
         {hasHeroImage && (
           <>
             <img
@@ -121,7 +121,7 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
             </div>
           )}
 
-          <h1 className="mb-5 font-display text-4xl font-bold text-white lg:text-5xl">
+          <h1 className="mb-5 font-display text-4xl font-bold text-white @5xl:text-5xl">
             {settings.heroTitle}
           </h1>
 
@@ -238,7 +238,7 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
             </div>
           ) : (
             <div className="relative">
-              <div className="absolute bottom-0 left-2 top-0 w-0.5 bg-border md:left-1/2 md:-translate-x-1/2" />
+              <div className="absolute bottom-0 left-2 top-0 w-0.5 bg-border @3xl:left-1/2 @3xl:-translate-x-1/2" />
 
               {activeTimeline.map((item, i) => {
                 const isEven = i % 2 === 0;
@@ -246,25 +246,25 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
                 return (
                   <div
                     key={item.timelineId}
-                    className={`relative mb-10 flex items-start gap-4 md:items-center md:gap-8 ${
-                      isEven ? 'md:flex-row' : 'md:flex-row-reverse'
+                    className={`relative mb-10 flex items-start gap-4 @3xl:items-center @3xl:gap-8 ${
+                      isEven ? '@3xl:flex-row' : '@3xl:flex-row-reverse'
                     }`}
                   >
-                    <div className="z-10 mt-5 h-4 w-4 shrink-0 rounded-full border-4 border-primary bg-surface md:hidden" />
+                    <div className="z-10 mt-5 h-4 w-4 shrink-0 rounded-full border-4 border-primary bg-surface @3xl:hidden" />
 
-                    <div className={`flex-1 ${isEven ? 'md:text-right' : 'md:text-left'}`}>
-                      <div className="inline-block w-full rounded-2xl border border-border bg-surface p-5 text-left md:w-auto md:max-w-sm">
+                    <div className={`flex-1 ${isEven ? '@3xl:text-right' : '@3xl:text-left'}`}>
+                      <div className="inline-block w-full rounded-2xl border border-border bg-surface p-5 text-left @3xl:w-auto @3xl:max-w-sm">
                         <div
-                          className={`mb-1 text-sm font-bold text-primary-text ${isEven ? 'md:text-right' : ''}`}
+                          className={`mb-1 text-sm font-bold text-primary-text ${isEven ? '@3xl:text-right' : ''}`}
                         >
                           {item.yearLabel}
                         </div>
                         <h4
-                          className={`mb-1 font-display font-semibold text-text ${isEven ? 'md:text-right' : ''}`}
+                          className={`mb-1 font-display font-semibold text-text ${isEven ? '@3xl:text-right' : ''}`}
                         >
                           {item.title}
                         </h4>
-                        <p className={`text-sm text-text-muted ${isEven ? 'md:text-right' : ''}`}>
+                        <p className={`text-sm text-text-muted ${isEven ? '@3xl:text-right' : ''}`}>
                           {item.description}
                         </p>
                         {hasImg && (
@@ -277,8 +277,8 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
                       </div>
                     </div>
 
-                    <div className="z-10 hidden h-4 w-4 shrink-0 rounded-full border-4 border-primary bg-surface md:block" />
-                    <div className="hidden flex-1 md:block" />
+                    <div className="z-10 hidden h-4 w-4 shrink-0 rounded-full border-4 border-primary bg-surface @3xl:block" />
+                    <div className="hidden flex-1 @3xl:block" />
                   </div>
                 );
               })}
@@ -443,11 +443,11 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
 
   if (renderedSections.length === 0 && isPreview) {
     return (
-      <div className="bg-background p-16 text-center text-sm text-text-muted">
+      <div className="@container bg-background p-16 text-center text-sm text-text-muted">
         Tất cả các khu vực đang bị ẩn.
       </div>
     );
   }
 
-  return <div>{renderedSections}</div>;
+  return <div className="@container">{renderedSections}</div>;
 }
