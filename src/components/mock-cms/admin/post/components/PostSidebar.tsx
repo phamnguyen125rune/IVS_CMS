@@ -17,12 +17,14 @@ interface PostSidebarProps {
   showTagDropdown: boolean;
   featuredImageUrl: string | null;
   uploadingImage: boolean;
+  disabled?: boolean;
   onChange: (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => void;
   onTagSearchChange: (value: string) => void;
   onTagDropdownChange: (value: boolean) => void;
   onToggleTag: (tagId: number) => void;
+  onCheckbox?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onImageUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenMedia: (target: PostMediaTarget) => void;
   onRemoveFeatured: () => void;
@@ -39,10 +41,12 @@ export default function PostSidebar({
   showTagDropdown,
   featuredImageUrl,
   uploadingImage,
+  disabled = false,
   onChange,
   onTagSearchChange,
   onTagDropdownChange,
   onToggleTag,
+  onCheckbox,
   onImageUpload,
   onOpenMedia,
   onRemoveFeatured,
@@ -83,6 +87,7 @@ export default function PostSidebar({
               name="categoryId"
               value={formData.categoryId}
               onChange={onChange}
+              disabled={disabled}
               className="w-full cursor-pointer rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors focus:border-[var(--primary)]"
               style={{
                 background: 'var(--surface)',
@@ -129,6 +134,7 @@ export default function PostSidebar({
                     <button
                       type="button"
                       onClick={() => onToggleTag(tag.tagId)}
+                      disabled={disabled}
                       className="transition-colors hover:text-[var(--error)]"
                       style={{ color: 'var(--primary-text)' }}
                       title="Gỡ thẻ"
@@ -145,6 +151,7 @@ export default function PostSidebar({
                 type="text"
                 value={tagSearch}
                 onChange={(event) => onTagSearchChange(event.target.value)}
+                disabled={disabled}
                 onFocus={() => onTagDropdownChange(true)}
                 onBlur={() => window.setTimeout(() => onTagDropdownChange(false), 200)}
                 placeholder="Tìm và chọn thẻ..."
@@ -174,6 +181,7 @@ export default function PostSidebar({
                           onToggleTag(tag.tagId);
                           onTagSearchChange('');
                         }}
+                        disabled={disabled}
                         className="flex w-full items-center justify-between px-4 py-2 text-left text-sm transition-colors hover:bg-[var(--hover)]"
                         style={{ color: 'var(--text-secondary)' }}
                       >
@@ -201,6 +209,23 @@ export default function PostSidebar({
               )}
             </div>
           </div>
+
+          {/* ================= ALLOW COMMENTS ================= */}
+          <label
+            className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-semibold"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <input
+              type="checkbox"
+              name="allowComments"
+              checked={formData.allowComments ?? true}
+              onChange={onCheckbox}
+              disabled={disabled}
+              className="h-4 w-4 rounded"
+              style={{ accentColor: 'var(--primary)' }}
+            />
+            Cho phép bình luận
+          </label>
         </div>
       </section>
 
@@ -228,6 +253,7 @@ export default function PostSidebar({
             <button
               type="button"
               onClick={onRemoveFeatured}
+              disabled={disabled}
               className="text-xs transition-colors hover:underline"
               style={{ color: 'var(--error)' }}
             >
@@ -259,7 +285,7 @@ export default function PostSidebar({
 
             <div className="mt-1 flex gap-2">
               <label
-                className="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 ${disabled ? 'pointer-events-none opacity-50' : ''}`}
                 style={{
                   background: 'var(--primary)',
                   color: 'var(--primary-foreground)',
@@ -271,13 +297,14 @@ export default function PostSidebar({
                   accept="image/*"
                   className="hidden"
                   onChange={onImageUpload}
-                  disabled={uploadingImage}
+                  disabled={disabled || uploadingImage}
                 />
               </label>
 
               <button
                 type="button"
                 onClick={() => onOpenMedia('featured')}
+                disabled={disabled}
                 className="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--hover)]"
                 style={{
                   background: 'var(--surface)',
@@ -335,6 +362,7 @@ export default function PostSidebar({
               name="ogTitle"
               value={formData.ogTitle || ''}
               onChange={onChange}
+              disabled={disabled}
               placeholder="Tiêu đề khi share FB/Zalo..."
               className="w-full rounded-lg border px-3 py-1.5 text-xs outline-none transition-colors focus:border-violet-500"
               style={{
@@ -358,6 +386,7 @@ export default function PostSidebar({
               name="ogDescription"
               value={formData.ogDescription || ''}
               onChange={onChange}
+              disabled={disabled}
               rows={2}
               placeholder="Mô tả ngắn..."
               className="w-full resize-none rounded-lg border px-3 py-1.5 text-xs outline-none transition-colors focus:border-violet-500"
@@ -393,6 +422,7 @@ export default function PostSidebar({
                     className="text-xs font-semibold transition-colors hover:opacity-80"
                     style={{ color: 'var(--primary)' }}
                     onClick={() => onOpenMedia('og')}
+                    disabled={disabled}
                   >
                     Đổi ảnh
                   </button>
@@ -402,6 +432,7 @@ export default function PostSidebar({
                     className="text-xs font-semibold transition-colors hover:opacity-80"
                     style={{ color: 'var(--error)' }}
                     onClick={onRemoveOg}
+                    disabled={disabled}
                   >
                     Dùng ảnh đại diện
                   </button>
@@ -411,6 +442,7 @@ export default function PostSidebar({
               <button
                 type="button"
                 onClick={() => onOpenMedia('og')}
+                disabled={disabled}
                 className="w-full rounded-xl border border-dashed px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--hover)]"
                 style={{
                   borderColor: 'var(--border)',

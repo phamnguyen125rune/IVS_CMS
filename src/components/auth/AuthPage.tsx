@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { permissionService } from '@/services/permission.service';
-import { clearUserSessionToken, setUserSessionToken } from '@/utils/session-auth';
+import { clearUserSessionToken } from '@/utils/session-auth';
 
 type ModalStep = 'forgot-email' | 'forgot-otp' | 'reset-password' | 'reset-success' | null;
 
@@ -131,7 +131,7 @@ export default function AuthPage() {
         body: JSON.stringify({ loginId, password: loginPassword }),
       });
       permissionService.clearPermissionCache();
-      setUserSessionToken(data.accessToken);
+      clearUserSessionToken();
       const isAdmin = isAdminRoleName(data.user?.role?.name);
       const profilePath = `/${language}/admin/ho-so`;
       const defaultPath = isAdmin ? callbackUrl || `/${language}/admin/nhan-su` : profilePath;
@@ -308,7 +308,7 @@ export default function AuthPage() {
         </section>
 
         <Link
-          href={`/${language}/gioi-thieu`}
+          href={`/${language}/about`}
           className="flex items-center gap-2 text-sm font-medium text-sky-200 hover:text-white"
         >
           <Globe2 size={16} />

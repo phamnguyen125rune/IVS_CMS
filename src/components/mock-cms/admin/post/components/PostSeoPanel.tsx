@@ -5,6 +5,7 @@ import type { ReqPostCreateDTO } from '@/types/post.type';
 interface PostSeoPanelProps {
   formData: ReqPostCreateDTO;
   open: boolean;
+  disabled?: boolean;
   onToggle: () => void;
   onChange: (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -15,6 +16,7 @@ interface PostSeoPanelProps {
 export default function PostSeoPanel({
   formData,
   open,
+  disabled = false,
   onToggle,
   onChange,
   onCheckbox,
@@ -74,6 +76,7 @@ export default function PostSeoPanel({
               name="metaTitle"
               value={formData.metaTitle || ''}
               onChange={onChange}
+              disabled={disabled}
               placeholder="Ghi đè tiêu đề trên Google..."
               className="w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors focus:border-[var(--primary)]"
               style={{
@@ -109,6 +112,7 @@ export default function PostSeoPanel({
               name="metaDescription"
               value={formData.metaDescription || ''}
               onChange={onChange}
+              disabled={disabled}
               rows={2}
               placeholder="Mô tả tóm tắt trên kết quả tìm kiếm..."
               className="w-full resize-none rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors focus:border-[var(--primary)]"
@@ -134,6 +138,7 @@ export default function PostSeoPanel({
               name="canonicalUrl"
               value={formData.canonicalUrl || ''}
               onChange={onChange}
+              disabled={disabled}
               placeholder="https://..."
               className="w-full rounded-xl border px-3.5 py-2 font-mono text-sm outline-none transition-colors focus:border-[var(--primary)]"
               style={{
@@ -155,6 +160,7 @@ export default function PostSeoPanel({
                 name="isIndexable"
                 checked={formData.isIndexable ?? true}
                 onChange={onCheckbox}
+                disabled={disabled}
                 className="h-4 w-4 rounded"
                 style={{
                   accentColor: 'var(--primary)',
@@ -172,6 +178,7 @@ export default function PostSeoPanel({
                 name="isFollowable"
                 checked={formData.isFollowable ?? true}
                 onChange={onCheckbox}
+                disabled={disabled}
                 className="h-4 w-4 rounded"
                 style={{
                   accentColor: 'var(--primary)',

@@ -2,8 +2,19 @@ import { apiFetch } from '@/utils/api-client';
 import { ReqCommentCreateDTO, ReqCommentUpdateDTO, ResCommentDTO } from '@/types/comment.type';
 
 export class CommentService {
-  async getPostComments(postId: number, status: string = 'approved'): Promise<ResCommentDTO[]> {
-    return apiFetch<ResCommentDTO[]>(`/api/v1/posts/${postId}/comments?status=${status}`);
+  async getAllComments(status?: string): Promise<ResCommentDTO[]> {
+    const query = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return apiFetch<ResCommentDTO[]>(`/api/v1/comments${query}`);
+  }
+
+  async getPostComments(
+    postId: number,
+    status: string = 'approved',
+    page: number = 0,
+    size: number = 0
+  ): Promise<ResCommentDTO[]> {
+    const paging = size > 0 ? `&page=${page}&size=${size}` : '';
+    return apiFetch<ResCommentDTO[]>(`/api/v1/posts/${postId}/comments?status=${status}${paging}`);
   }
 
   async createComment(payload: ReqCommentCreateDTO): Promise<ResCommentDTO> {

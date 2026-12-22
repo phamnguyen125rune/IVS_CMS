@@ -50,7 +50,7 @@ export default function AppearanceSettings({ info, onChange }: AppearanceSetting
         title: 'Điều hướng',
         links: [
           { label: 'Trang chủ', url: '/' },
-          { label: 'Giới thiệu', url: '/gioi-thieu' },
+          { label: 'Giới thiệu', url: '/about' },
           { label: 'Tuyển dụng', url: '/tuyen-dung' },
           { label: 'Dự án', url: '/du-an' },
           { label: 'Bài viết', url: '/bai-viet' },

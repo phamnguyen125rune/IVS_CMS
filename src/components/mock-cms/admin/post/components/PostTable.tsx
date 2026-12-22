@@ -1,10 +1,20 @@
 /* eslint-disable @next/next/no-img-element */
 
-import { Edit, EyeOff, Globe, Image as ImageIcon, Send, Trash2 } from 'lucide-react';
+import {
+  Edit,
+  Eye,
+  EyeOff,
+  Globe,
+  Image as ImageIcon,
+  RotateCcw,
+  Send,
+  Trash2,
+} from 'lucide-react';
 
 import type { ResPostListDTO } from '@/types/post.type';
-import { formatPostDate } from '@/utils/post-view';
+import { formatPostDate, formatPostTime } from '@/utils/post-view';
 
+import type { PostPermissions } from '../hooks/usePostPermissions';
 import { POST_STATUS_CONFIG } from '../post.constants';
 import PostPagination from './PostPagination';
 
@@ -16,10 +26,15 @@ interface PostTableProps {
   pageSize: number;
   total: number;
   totalPages: number;
+  permissions: PostPermissions;
   onPageChange: (page: number) => void;
+  onView: (post: ResPostListDTO) => void;
   onEdit: (post: ResPostListDTO) => void;
   onDelete: (post: ResPostListDTO) => void;
-  onAction: (post: ResPostListDTO, action: 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED') => void;
+  onAction: (
+    post: ResPostListDTO,
+    action: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'UNPUBLISHED'
+  ) => void;
 }
 
 export default function PostTable({
@@ -30,7 +45,9 @@ export default function PostTable({
   pageSize,
   total,
   totalPages,
+  permissions,
   onPageChange,
+  onView,
   onEdit,
   onDelete,
   onAction,
@@ -47,7 +64,7 @@ export default function PostTable({
       }}
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[980px] table-fixed text-sm">
+        <table className="w-full min-w-[1480px] table-fixed text-sm">
           <thead>
             <tr
               className="border-b"
@@ -57,42 +74,63 @@ export default function PostTable({
               }}
             >
               <th
-                className="w-[35%] px-5 py-3 text-left text-xs font-semibold uppercase"
+                className="w-[23%] px-3 py-3 text-left text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Bài viết
               </th>
 
               <th
-                className="w-[15%] px-5 py-3 text-left text-xs font-semibold uppercase"
+                className="w-[9%] px-3 py-3 text-left text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Danh mục
               </th>
 
               <th
-                className="w-[15%] px-5 py-3 text-left text-xs font-semibold uppercase"
+                className="w-[9%] px-3 py-3 text-left text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Tác giả
               </th>
 
               <th
-                className="w-[15%] px-5 py-3 text-left text-xs font-semibold uppercase"
+                className="w-[11%] px-3 py-3 text-left text-xs font-semibold uppercase"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Ghi chú người kiểm duyệt
+              </th>
+
+              <th
+                className="w-[11%] px-3 py-3 text-left text-xs font-semibold uppercase"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Lý do rút bài viết
+              </th>
+
+              <th
+                className="w-[9%] px-3 py-3 text-left text-xs font-semibold uppercase"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Người phê duyệt
+              </th>
+
+              <th
+                className="w-[12%] px-3 py-3 text-left text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Thời gian
               </th>
 
               <th
-                className="w-[10%] px-5 py-3 text-left text-xs font-semibold uppercase"
+                className="w-[7%] px-3 py-3 text-left text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Trạng thái
               </th>
 
               <th
-                className="w-[10%] px-5 py-3 text-right text-xs font-semibold uppercase"
+                className="w-[9%] px-3 py-3 text-right text-xs font-semibold uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Thao tác
@@ -104,7 +142,7 @@ export default function PostTable({
             {loading ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={9}
                   className="px-5 py-16 text-center"
                   style={{ color: 'var(--text-muted)' }}
                 >
@@ -161,7 +199,7 @@ export default function PostTable({
                             className="mt-0.5 truncate text-xs"
                             style={{ color: 'var(--text-muted)' }}
                           >
-                            {post.summary || 'Chưa có tóm tắt'}
+                            {post.slug}
                           </div>
                         </div>
                       </div>
@@ -189,6 +227,41 @@ export default function PostTable({
                       {post.author?.name || 'System'}
                     </td>
 
+                    {/* ================= GHI CHÚ KIỂM DUYỆT ================= */}
+                    <td className="px-5 py-4 text-xs">
+                      <span
+                        className="block max-w-[180px] truncate"
+                        title={post.latestReview?.comment || undefined}
+                        style={{
+                          color: post.status === 'REJECTED' ? 'var(--error)' : 'var(--text-muted)',
+                        }}
+                      >
+                        {post.latestReview?.comment || '—'}
+                      </span>
+                    </td>
+
+                    {/* ================= LÝ DO RÚT BÀI ================= */}
+                    <td className="px-5 py-4 text-xs">
+                      <span
+                        className="block max-w-[180px] truncate"
+                        title={post.withdrawReason || undefined}
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {post.withdrawReason || '—'}
+                      </span>
+                    </td>
+
+                    {/* ================= NGƯỜI PHÊ DUYỆT ================= */}
+                    <td className="px-5 py-4 text-xs">
+                      <span
+                        className="block truncate"
+                        title={post.approvedBy?.name || undefined}
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {post.approvedBy?.name || '—'}
+                      </span>
+                    </td>
+
                     {/* ================= THỜI GIAN ================= */}
                     <td className="whitespace-nowrap px-5 py-4 text-xs">
                       <div>
@@ -209,6 +282,15 @@ export default function PostTable({
                         >
                           Tạo: {post.createdAt ? formatPostDate(post.createdAt) : '---'}
                         </span>
+                        <span
+                          className="mt-0.5 block text-[11px]"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Cập nhật:{' '}
+                          {post.updatedAt
+                            ? `${formatPostDate(post.updatedAt)} ${formatPostTime(post.updatedAt)}`
+                            : '---'}
+                        </span>
                       </div>
                     </td>
 
@@ -222,9 +304,12 @@ export default function PostTable({
                     </td>
 
                     {/* ================= THAO TÁC ================= */}
-                    <td className="whitespace-nowrap px-5 py-4">
+                    <td className="whitespace-nowrap px-3 py-4">
                       <div className="flex items-center justify-end gap-1.5">
-                        {(post.status === 'DRAFT' || post.status === 'REJECTED') && (
+                        {(post.status === 'DRAFT' ||
+                          post.status === 'REJECTED' ||
+                          post.status === 'UNPUBLISHED') &&
+                          permissions.update && (
                           <button
                             disabled={busy}
                             title="Gửi duyệt"
@@ -242,7 +327,19 @@ export default function PostTable({
                           </button>
                         )}
 
-                        {post.status === 'APPROVED' && (
+                        {post.status === 'PENDING' && permissions.update && (
+                          <button
+                            disabled={busy}
+                            title="Rút bài về Nháp"
+                            onClick={() => onAction(post, 'DRAFT')}
+                            className="rounded-lg p-1.5 transition-colors disabled:opacity-50"
+                            style={{ color: 'var(--warning)' }}
+                          >
+                            <RotateCcw size={16} />
+                          </button>
+                        )}
+
+                        {post.status === 'APPROVED' && permissions.update && (
                           <button
                             disabled={busy}
                             title="Xuất bản"
@@ -260,7 +357,7 @@ export default function PostTable({
                           </button>
                         )}
 
-                        {post.status === 'PUBLISHED' && (
+                        {post.status === 'PUBLISHED' && permissions.update && (
                           <button
                             disabled={busy}
                             title="Ngừng xuất bản"
@@ -279,38 +376,50 @@ export default function PostTable({
                         )}
 
                         <button
-                          onClick={() => onEdit(post)}
+                          onClick={() => {
+                            if (
+                              permissions.update &&
+                              (post.status === 'DRAFT' ||
+                                post.status === 'REJECTED' ||
+                                post.status === 'UNPUBLISHED')
+                            ) {
+                              onEdit(post);
+                            } else {
+                              onView(post);
+                            }
+                          }}
                           className="rounded-lg p-1.5 transition-colors"
                           style={{ color: 'var(--text-muted)' }}
-                          title="Chỉnh sửa"
-                          onMouseEnter={(event) => {
-                            event.currentTarget.style.color = 'var(--primary)';
-                            event.currentTarget.style.background = 'var(--primary-light)';
-                          }}
-                          onMouseLeave={(event) => {
-                            event.currentTarget.style.color = 'var(--text-muted)';
-                            event.currentTarget.style.background = 'transparent';
-                          }}
+                          title={
+                            permissions.update &&
+                            (post.status === 'DRAFT' ||
+                              post.status === 'REJECTED' ||
+                              post.status === 'UNPUBLISHED')
+                              ? 'Chỉnh sửa'
+                              : 'Xem chi tiết'
+                          }
                         >
-                          <Edit size={16} />
+                          {permissions.update &&
+                          (post.status === 'DRAFT' ||
+                            post.status === 'REJECTED' ||
+                            post.status === 'UNPUBLISHED') ? (
+                            <Edit size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
                         </button>
 
-                        <button
-                          onClick={() => onDelete(post)}
-                          className="rounded-lg p-1.5 transition-colors"
-                          style={{ color: 'var(--text-muted)' }}
-                          title="Xóa bài viết"
-                          onMouseEnter={(event) => {
-                            event.currentTarget.style.color = 'var(--error)';
-                            event.currentTarget.style.background = 'var(--error-light)';
-                          }}
-                          onMouseLeave={(event) => {
-                            event.currentTarget.style.color = 'var(--text-muted)';
-                            event.currentTarget.style.background = 'transparent';
-                          }}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {permissions.delete &&
+                          ['DRAFT', 'REJECTED', 'UNPUBLISHED'].includes(post.status) && (
+                            <button
+                              onClick={() => onDelete(post)}
+                              className="rounded-lg p-1.5 transition-colors"
+                              style={{ color: 'var(--text-muted)' }}
+                              title="Xóa bài viết"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                       </div>
                     </td>
                   </tr>
@@ -319,7 +428,7 @@ export default function PostTable({
             ) : (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={9}
                   className="px-5 py-12 text-center"
                   style={{ color: 'var(--text-muted)' }}
                 >
