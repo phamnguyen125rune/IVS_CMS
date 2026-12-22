@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import { useToast } from '@/components/ui';
 
-interface UseLocalCollectionOptions<TItem extends { isActive: boolean; displayOrder: number }, TReq> {
+interface UseLocalCollectionOptions<
+  TItem extends { isActive: boolean; displayOrder: number },
+  TReq,
+> {
   items: TItem[];
   onChangeItems: (items: TItem[]) => void;
   getId: (item: TItem) => number;

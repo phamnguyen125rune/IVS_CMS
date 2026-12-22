@@ -15,8 +15,11 @@ import { usePostPermissions } from './hooks/usePostPermissions';
 
 export default function PostEditor() {
   const editor = usePostEditor();
-  const { permissions, loading: permissionsLoading, error: permissionsError } =
-    usePostPermissions();
+  const {
+    permissions,
+    loading: permissionsLoading,
+    error: permissionsError,
+  } = usePostPermissions();
   const [confirmSubmit, setConfirmSubmit] = useState(false);
 
   const canEdit =
@@ -49,7 +52,11 @@ export default function PostEditor() {
         </div>
       )}
       {permissionsError && (
-        <div role="alert" className="mb-4 rounded-xl border p-4 text-sm" style={{ color: 'var(--error)', borderColor: 'var(--error)' }}>
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border p-4 text-sm"
+          style={{ color: 'var(--error)', borderColor: 'var(--error)' }}
+        >
           Không thể xác minh quyền truy cập: {permissionsError}
         </div>
       )}
@@ -57,7 +64,11 @@ export default function PostEditor() {
         <div
           role="status"
           className="mb-4 rounded-xl border p-4 text-sm"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+          style={{
+            background: 'var(--surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--text-secondary)',
+          }}
         >
           {editor.readOnly
             ? `Bài viết hiện ở trạng thái ${editor.postStatus}; chỉ có thể xem chi tiết.`
@@ -68,12 +79,17 @@ export default function PostEditor() {
         <div
           role="status"
           className="mb-4 rounded-xl border p-4 text-sm"
-          style={{ background: 'var(--error-light)', borderColor: 'var(--error)', color: 'var(--error)' }}
+          style={{
+            background: 'var(--error-light)',
+            borderColor: 'var(--error)',
+            color: 'var(--error)',
+          }}
         >
           <strong>Bài viết bị từ chối.</strong>
           {editor.latestReview?.comment && <p className="mt-1">{editor.latestReview.comment}</p>}
           <p className="mt-1">
-            Khi lưu thay đổi, bài viết sẽ tự động chuyển về trạng thái Nháp (DRAFT) để bạn gửi duyệt lại.
+            Khi lưu thay đổi, bài viết sẽ tự động chuyển về trạng thái Nháp (DRAFT) để bạn gửi duyệt
+            lại.
           </p>
         </div>
       )}
@@ -87,8 +103,8 @@ export default function PostEditor() {
             color: 'var(--warning)',
           }}
         >
-          Bài viết đã ngừng xuất bản. Bạn có thể chỉnh sửa hoặc gửi duyệt lại; khi lưu thay đổi,
-          bài viết sẽ tự động chuyển về trạng thái Nháp (DRAFT).
+          Bài viết đã ngừng xuất bản. Bạn có thể chỉnh sửa hoặc gửi duyệt lại; khi lưu thay đổi, bài
+          viết sẽ tự động chuyển về trạng thái Nháp (DRAFT).
         </div>
       )}
 

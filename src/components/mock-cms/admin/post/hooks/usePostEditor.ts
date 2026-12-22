@@ -378,9 +378,7 @@ export function usePostEditor() {
     readOnly:
       isEditMode &&
       (postStatus === null ||
-        (postStatus !== 'DRAFT' &&
-          postStatus !== 'REJECTED' &&
-          postStatus !== 'UNPUBLISHED')),
+        (postStatus !== 'DRAFT' && postStatus !== 'REJECTED' && postStatus !== 'UNPUBLISHED')),
     categories,
     availableTags,
     formData,

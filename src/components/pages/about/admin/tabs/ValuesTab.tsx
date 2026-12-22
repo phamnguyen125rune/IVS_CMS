@@ -52,7 +52,8 @@ export default function ValuesTab({
     }),
     createItem: (f, valueId, displayOrder) => ({ ...f, valueId, displayOrder }),
     updateItem: (existing, f) => ({ ...existing, ...f }),
-    validate: (f) => (!f.title.trim() || !f.description.trim() ? 'Vui lòng nhập đầy đủ tiêu đề và mô tả.' : null),
+    validate: (f) =>
+      !f.title.trim() || !f.description.trim() ? 'Vui lòng nhập đầy đủ tiêu đề và mô tả.' : null,
   });
 
   return (
@@ -117,7 +118,9 @@ export default function ValuesTab({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-text-muted">{item.description}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-text-muted">
+                        {item.description}
+                      </p>
                     </div>
                   </div>
 

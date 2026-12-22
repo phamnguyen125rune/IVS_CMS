@@ -1,5 +1,8 @@
 import { apiFetch } from '@/utils/api-client';
-import { DEFAULT_ABOUT_DATA, normalizeSectionOrder } from '@/components/pages/about/about.constants';
+import {
+  DEFAULT_ABOUT_DATA,
+  normalizeSectionOrder,
+} from '@/components/pages/about/about.constants';
 import type { AboutApiResponse, AboutPageData } from '@/types/about.type';
 
 interface AboutPageRecord {

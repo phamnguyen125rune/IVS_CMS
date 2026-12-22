@@ -23,14 +23,7 @@ export type AboutIconKey =
   | 'Code2';
 
 export type AboutColorTheme =
-  | 'blue'
-  | 'violet'
-  | 'rose'
-  | 'emerald'
-  | 'amber'
-  | 'cyan'
-  | 'indigo'
-  | 'slate';
+  'blue' | 'violet' | 'rose' | 'emerald' | 'amber' | 'cyan' | 'indigo' | 'slate';
 
 export interface AboutSettings {
   settingId?: number;

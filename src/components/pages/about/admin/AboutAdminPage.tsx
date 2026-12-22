@@ -52,7 +52,9 @@ export default function AboutAdminPage() {
       setLoading(true);
       const [pageData, allowed] = await Promise.all([
         aboutService.getAdminAbout(),
-        permissionService.checkPermission({ apiLink: 'about', actionName: 'UPDATE' }).catch(() => false),
+        permissionService
+          .checkPermission({ apiLink: 'about', actionName: 'UPDATE' })
+          .catch(() => false),
       ]);
       setCanUpdate(allowed === true);
       setSavedData(pageData);
@@ -176,7 +178,9 @@ export default function AboutAdminPage() {
               {typeof badge === 'number' && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[11px] ${
-                    active ? 'bg-surface text-text-secondary' : 'bg-surface-tertiary text-text-secondary'
+                    active
+                      ? 'bg-surface text-text-secondary'
+                      : 'bg-surface-tertiary text-text-secondary'
                   }`}
                 >
                   {badge}

@@ -176,9 +176,7 @@ export function isExternalUrl(url?: string | null): boolean {
 }
 
 export function getAboutIconComponent(iconKey?: string | null): LucideIcon {
-  return iconKey && iconKey in ABOUT_ICON_MAP
-    ? ABOUT_ICON_MAP[iconKey as AboutIconKey]
-    : Target;
+  return iconKey && iconKey in ABOUT_ICON_MAP ? ABOUT_ICON_MAP[iconKey as AboutIconKey] : Target;
 }
 
 export function getAboutColorThemeClass(colorTheme?: string | null): string {
@@ -191,7 +189,10 @@ export function normalizeSectionOrder(order?: string[] | null): AboutSectionKey[
   const result: AboutSectionKey[] = [];
   if (Array.isArray(order)) {
     for (const k of order) {
-      if (ABOUT_SECTION_KEYS.includes(k as AboutSectionKey) && !result.includes(k as AboutSectionKey)) {
+      if (
+        ABOUT_SECTION_KEYS.includes(k as AboutSectionKey) &&
+        !result.includes(k as AboutSectionKey)
+      ) {
         result.push(k as AboutSectionKey);
       }
     }

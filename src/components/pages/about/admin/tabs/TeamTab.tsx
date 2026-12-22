@@ -199,9 +199,7 @@ export default function TeamTab({
           />
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-text">
-              Tiểu sử ngắn
-            </label>
+            <label className="mb-1.5 block text-sm font-medium text-text">Tiểu sử ngắn</label>
             <textarea
               rows={2}
               maxLength={500}

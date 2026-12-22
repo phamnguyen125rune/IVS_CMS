@@ -187,7 +187,9 @@ export default function ImagePicker({
           </div>
 
           {libraryLoading ? (
-            <div className="py-12 text-center text-sm text-text-muted">Đang tải thư viện ảnh...</div>
+            <div className="py-12 text-center text-sm text-text-muted">
+              Đang tải thư viện ảnh...
+            </div>
           ) : libraryItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-text-muted">
               <ImageIcon size={28} />

@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ABOUT_ICON_MAP,
-  ABOUT_ICON_OPTIONS,
-  getAboutColorThemeClass,
-} from '../about.constants';
+import { ABOUT_ICON_MAP, ABOUT_ICON_OPTIONS, getAboutColorThemeClass } from '../about.constants';
 
 interface AboutIconPickerProps {
   value: string;

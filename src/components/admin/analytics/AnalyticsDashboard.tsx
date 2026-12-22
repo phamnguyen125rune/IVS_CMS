@@ -57,9 +57,11 @@ export default function AnalyticsDashboard() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const initialRange = (['7d', '30d', '90d'].includes(searchParams.get('range') || '')
-    ? searchParams.get('range')
-    : '7d') as AnalyticsRange;
+  const initialRange = (
+    ['7d', '30d', '90d'].includes(searchParams.get('range') || '')
+      ? searchParams.get('range')
+      : '7d'
+  ) as AnalyticsRange;
 
   const [range, setRange] = useState<AnalyticsRange>(initialRange);
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -75,7 +77,11 @@ export default function AnalyticsDashboard() {
   const [realtimePageSize, setRealtimePageSize] = useState(10);
 
   const [loading, setLoading] = useState(true);
-  const [errors, setErrors] = useState<{ overview?: string; breakdowns?: string; topPosts?: string }>({});
+  const [errors, setErrors] = useState<{
+    overview?: string;
+    breakdowns?: string;
+    topPosts?: string;
+  }>({});
   const [cooldown, setCooldown] = useState(0);
   const [toast, setToast] = useState('');
   const [visibleLines, setVisibleLines] = useState({
@@ -99,7 +105,9 @@ export default function AnalyticsDashboard() {
     const [ovRes, bdRes, tpRes, rtRes] = await Promise.allSettled([
       fetch(`/api/v1/admin/analytics/overview?range=${targetRange}`, { cache: 'no-store' }),
       fetch(`/api/v1/admin/analytics/breakdowns?range=${targetRange}`, { cache: 'no-store' }),
-      fetch(`/api/v1/admin/analytics/top-posts?range=${targetRange}&limit=10`, { cache: 'no-store' }),
+      fetch(`/api/v1/admin/analytics/top-posts?range=${targetRange}&limit=10`, {
+        cache: 'no-store',
+      }),
       fetch('/api/v1/admin/analytics/realtime', { cache: 'no-store' }),
     ]);
 
@@ -198,9 +206,7 @@ export default function AnalyticsDashboard() {
       series
         .map((p, idx) => {
           const x =
-            series.length === 1
-              ? width / 2
-              : pad + (idx / (series.length - 1)) * (width - pad * 2);
+            series.length === 1 ? width / 2 : pad + (idx / (series.length - 1)) * (width - pad * 2);
           const y = height - pad - (p[key] / maxVal) * (height - pad * 2);
           return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
         })
@@ -250,7 +256,8 @@ export default function AnalyticsDashboard() {
             <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               <span className="tabular-nums">
-                Online (30p): <strong>{realtime.activeUsers}</strong> · {realtime.pageViews} lượt xem
+                Online (30p): <strong>{realtime.activeUsers}</strong> · {realtime.pageViews} lượt
+                xem
               </span>
             </div>
           )}
@@ -335,73 +342,78 @@ export default function AnalyticsDashboard() {
             </div>
           </div>
 
-          {realtime.pages && realtime.pages.length > 0 && (() => {
-            const filteredPages = realtime.pages.filter((p) =>
-              p.pagePath.toLowerCase().includes(realtimeSearch.trim().toLowerCase())
-            );
-            const visiblePages = filteredPages.slice(0, realtimePageSize);
-            return (
-              <div className="rounded-xl border border-border bg-surface p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-text">
-                    Đường dẫn trang và loại màn hình trong 30 phút qua
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input
-                      type="text"
-                      value={realtimeSearch}
-                      onChange={(e) => setRealtimeSearch(e.target.value)}
-                      placeholder="Tìm kiếm..."
-                      className="rounded-lg border border-border bg-surface-secondary px-3 py-1.5 text-xs text-text outline-none focus:border-blue-500"
-                    />
-                    <div className="flex items-center gap-1.5 text-xs text-text-muted">
-                      <span>Số hàng mỗi trang:</span>
-                      <select
-                        value={realtimePageSize}
-                        onChange={(e) => setRealtimePageSize(Number(e.target.value))}
-                        className="rounded-lg border border-border bg-surface-secondary px-2 py-1 text-xs text-text outline-none"
-                      >
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={25}>25</option>
-                      </select>
-                      <span className="tabular-nums">
-                        {filteredPages.length === 0
-                          ? '0 trên 0'
-                          : `1 – ${visiblePages.length} trên ${filteredPages.length}`}
-                      </span>
+          {realtime.pages &&
+            realtime.pages.length > 0 &&
+            (() => {
+              const filteredPages = realtime.pages.filter((p) =>
+                p.pagePath.toLowerCase().includes(realtimeSearch.trim().toLowerCase())
+              );
+              const visiblePages = filteredPages.slice(0, realtimePageSize);
+              return (
+                <div className="rounded-xl border border-border bg-surface p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-text">
+                      Đường dẫn trang và loại màn hình trong 30 phút qua
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <input
+                        type="text"
+                        value={realtimeSearch}
+                        onChange={(e) => setRealtimeSearch(e.target.value)}
+                        placeholder="Tìm kiếm..."
+                        className="rounded-lg border border-border bg-surface-secondary px-3 py-1.5 text-xs text-text outline-none focus:border-blue-500"
+                      />
+                      <div className="flex items-center gap-1.5 text-xs text-text-muted">
+                        <span>Số hàng mỗi trang:</span>
+                        <select
+                          value={realtimePageSize}
+                          onChange={(e) => setRealtimePageSize(Number(e.target.value))}
+                          className="rounded-lg border border-border bg-surface-secondary px-2 py-1 text-xs text-text outline-none"
+                        >
+                          <option value={5}>5</option>
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                        </select>
+                        <span className="tabular-nums">
+                          {filteredPages.length === 0
+                            ? '0 trên 0'
+                            : `1 – ${visiblePages.length} trên ${filteredPages.length}`}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border text-text-muted">
-                      <tr>
-                        <th className="py-2 pr-3">#</th>
-                        <th className="py-2 pr-4">Đường dẫn trang và loại màn hình</th>
-                        <th className="px-3 py-2 text-right">Số người dùng đang hoạt động</th>
-                        <th className="py-2 pl-3 text-right">Số lượt xem</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {visiblePages.map((p, idx) => (
-                        <tr key={`${p.pagePath}-${idx}`} className="hover:bg-surface-secondary/50">
-                          <td className="py-2 pr-3 tabular-nums text-text-muted">{idx + 1}</td>
-                          <td className="py-2 pr-4 font-medium text-text">{p.pagePath}</td>
-                          <td className="px-3 py-2 text-right tabular-nums text-blue-600">
-                            {p.activeUsers}
-                          </td>
-                          <td className="py-2 pl-3 text-right font-semibold tabular-nums text-teal-600">
-                            {p.pageViews}
-                          </td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border text-text-muted">
+                        <tr>
+                          <th className="py-2 pr-3">#</th>
+                          <th className="py-2 pr-4">Đường dẫn trang và loại màn hình</th>
+                          <th className="px-3 py-2 text-right">Số người dùng đang hoạt động</th>
+                          <th className="py-2 pl-3 text-right">Số lượt xem</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {visiblePages.map((p, idx) => (
+                          <tr
+                            key={`${p.pagePath}-${idx}`}
+                            className="hover:bg-surface-secondary/50"
+                          >
+                            <td className="py-2 pr-3 tabular-nums text-text-muted">{idx + 1}</td>
+                            <td className="py-2 pr-4 font-medium text-text">{p.pagePath}</td>
+                            <td className="px-3 py-2 text-right tabular-nums text-blue-600">
+                              {p.activeUsers}
+                            </td>
+                            <td className="py-2 pl-3 text-right font-semibold tabular-nums text-teal-600">
+                              {p.pageViews}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            );
-          })()}
+              );
+            })()}
         </section>
       )}
 

@@ -20,7 +20,12 @@ const SHOW_FIELD_MAP: Record<AboutSectionKey, keyof AboutSettings> = {
   cta: 'showCta',
 };
 
-export default function LayoutTab({ settings, counts, disabled = false, onChange }: LayoutTabProps) {
+export default function LayoutTab({
+  settings,
+  counts,
+  disabled = false,
+  onChange,
+}: LayoutTabProps) {
   const order = normalizeSectionOrder(settings.sectionOrder);
 
   const handleMove = (from: number, to: number) => {

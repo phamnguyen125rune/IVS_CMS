@@ -97,12 +97,15 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
         : bgMode === 'image'
           ? { background: 'var(--dark-background)' }
           : {
-              background:
-                'linear-gradient(135deg, var(--hero-start) 0%, var(--hero-middle) 100%)',
+              background: 'linear-gradient(135deg, var(--hero-start) 0%, var(--hero-middle) 100%)',
             };
 
     return (
-      <section key="hero" className="relative overflow-hidden py-20 @5xl:py-28" style={backgroundStyle}>
+      <section
+        key="hero"
+        className="relative overflow-hidden py-20 @5xl:py-28"
+        style={backgroundStyle}
+      >
         {hasHeroImage && (
           <>
             <img
@@ -169,7 +172,9 @@ export default function AboutView({ data, isPreview = false }: AboutViewProps) {
                 </div>
               )}
               {settings.valuesTitle && (
-                <h2 className="font-display text-3xl font-bold text-text">{settings.valuesTitle}</h2>
+                <h2 className="font-display text-3xl font-bold text-text">
+                  {settings.valuesTitle}
+                </h2>
               )}
               {settings.valuesDescription && (
                 <p className="mt-3 text-text-muted">{settings.valuesDescription}</p>
