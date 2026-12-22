@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
       path: '/',
-      maxAge: 8640000,
+      maxAge: 86400,
     });
 
     const mustChangePassword = password === DEFAULT_USER_PASSWORD;
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
         path: '/',
-        maxAge: 8640000,
+        maxAge: 86400,
       });
     } else {
       cookieStore.delete('must_change_password');
@@ -45,7 +45,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       user: authData.user,
-      accessToken: authData.access_token,
       mustChangePassword,
     });
   } catch (err: unknown) {
