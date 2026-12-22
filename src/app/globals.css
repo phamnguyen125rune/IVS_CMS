@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 @theme inline {
-  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', Roboto, ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans', 'Segoe UI', Roboto, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
+  --font-display: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -237,4 +237,20 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+.appearance-scope {
+  min-height: 100%;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+.client-appearance[data-layout] .max-w-7xl,
+.client-appearance[data-layout] .max-w-6xl {
+  max-width: var(--appearance-content-width);
+}
+
+.admin-appearance[data-layout] .max-w-5xl {
+  max-width: var(--appearance-admin-content-width);
 }

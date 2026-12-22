@@ -476,7 +476,7 @@ export default function SystemLogs() {
             type="button"
             onClick={handleExport}
             disabled={exporting || loading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             <Download size={14} />
             {exporting ? 'Đang xuất...' : 'Xuất CSV'}
@@ -880,7 +880,7 @@ export default function SystemLogs() {
                     <button
                       type="button"
                       onClick={() => setSelectedLog(log)}
-                      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-[var(--primary)] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-[var(--primary)] hover:text-primary-foreground"
                       style={{
                         borderColor: 'var(--border)',
                         color: 'var(--text)',
@@ -1055,7 +1055,7 @@ export default function SystemLogs() {
               <button
                 type="button"
                 onClick={() => setSelectedLog(null)}
-                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
               >
                 Đóng
               </button>

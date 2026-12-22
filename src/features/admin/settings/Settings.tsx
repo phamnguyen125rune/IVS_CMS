@@ -1,35 +1,25 @@
 'use client';
 
 import { Loader2, Save } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 import { SETTINGS_TABS, type SettingsTabKey } from './constants/settings.constants';
 
 import GeneralSettings from './GeneralSettings';
 import AppearanceSettings from './AppearanceSettings';
-import SettingsTabs from './SettingsTabs';
 import SystemLogs from './SystemLogs';
+import SiteChromeSettings from './SiteChromeSettings';
 
 import { useGeneralInfo } from './hooks/useGeneralInfo';
 
 const VALID_TABS = new Set<string>(SETTINGS_TABS.map((t) => t.key));
 
 export default function Settings() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const tabParam = searchParams.get('tab');
   const activeTab: SettingsTabKey =
     tabParam && VALID_TABS.has(tabParam) ? (tabParam as SettingsTabKey) : 'general';
-
-  const handleTabChange = useCallback(
-    (tab: SettingsTabKey) => {
-      router.replace(`${pathname}?tab=${tab}`);
-    },
-    [router, pathname]
-  );
 
   const { info, loading, saving, handleChange, handleSave } = useGeneralInfo();
 
@@ -86,7 +76,7 @@ export default function Settings() {
           </p>
         </div>
 
-        {(activeTab === 'general' || activeTab === 'appearance') && (
+        {activeTab === 'general' && (
           <button
             type="button"
             onClick={handleGeneralSave}
@@ -120,56 +110,47 @@ export default function Settings() {
       {/* =====================================================
           MAIN
       ====================================================== */}
-      <div
-        className="
-          flex flex-col
-          gap-5 pb-20
-          md:flex-row
-        "
-      >
-        {/* Content */}
-        <main
-          className="
-            min-w-0
-            max-w-5xl flex-1
-          "
-        >
-          {/* =================================================
+      <main className="min-w-0 max-w-5xl pb-20">
+        {/* =================================================
               GENERAL
           ================================================== */}
-          {activeTab === 'general' && <GeneralSettings info={info} onChange={handleChange} />}
+        {activeTab === 'general' && (
+          <div className="space-y-6">
+            <GeneralSettings info={info} onChange={handleChange} />
+            <SiteChromeSettings info={info} onChange={handleChange} />
+          </div>
+        )}
 
-          {/* =================================================
+        {/* =================================================
               APPEARANCE
           ================================================== */}
-          {activeTab === 'appearance' && <AppearanceSettings info={info} onChange={handleChange} />}
+        {activeTab === 'appearance' && <AppearanceSettings />}
 
-          {/* =================================================
+        {/* =================================================
               NOTIFICATION
           ================================================== */}
-          {activeTab === 'notification' && (
-            <EmptyTab
-              title="Cài đặt thông báo"
-              description="Tính năng cấu hình thông báo đang được phát triển và sẽ sớm được bổ sung."
-            />
-          )}
+        {activeTab === 'notification' && (
+          <EmptyTab
+            title="Cài đặt thông báo"
+            description="Tính năng cấu hình thông báo đang được phát triển và sẽ sớm được bổ sung."
+          />
+        )}
 
-          {/* =================================================
+        {/* =================================================
               SECURITY
           ================================================== */}
-          {activeTab === 'security' && (
-            <EmptyTab
-              title="Cài đặt bảo mật"
-              description="Tính năng cấu hình bảo mật động (chính sách mật khẩu, xác thực 2 lớp theo vai trò, Cloudflare Turnstile) đang được triển khai."
-            />
-          )}
+        {activeTab === 'security' && (
+          <EmptyTab
+            title="Cài đặt bảo mật"
+            description="Tính năng cấu hình bảo mật động (chính sách mật khẩu, xác thực 2 lớp theo vai trò, Cloudflare Turnstile) đang được triển khai."
+          />
+        )}
 
-          {/* =================================================
+        {/* =================================================
               LOGS
           ================================================== */}
-          {activeTab === 'logs' && <SystemLogs />}
-        </main>
-      </div>
+        {activeTab === 'logs' && <SystemLogs />}
+      </main>
     </div>
   );
 }

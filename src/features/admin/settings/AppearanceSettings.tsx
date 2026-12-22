@@ -1,664 +1,348 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, LayoutGrid, Loader2, RotateCcw, Save, Type } from 'lucide-react';
+
+import { useToast } from '@/components/ui';
+import { useAppearance, createAppearanceStyle } from '@/components/theme/ThemeProvider';
+import { appearanceService } from '@/services/appearance.service';
 import {
-  Layout,
-  Sliders,
-  Search,
-  Moon,
-  Globe,
-  Plus,
-  Trash2,
-  Bell,
-  MousePointerClick,
-  Mail,
-  ListTree,
-  ShieldCheck,
-} from 'lucide-react';
-import type { GeneralInfo } from '@/types/setting.type';
+  APPEARANCE_FONTS,
+  DEFAULT_APPEARANCE,
+  type AppearanceFontFamily,
+  type AppearanceConfig,
+  type AppearanceScope,
+  type LayoutPreset,
+} from '@/types/appearance.type';
 
-interface FooterColumnItem {
-  title: string;
-  links: { label: string; url: string }[];
-}
+const SCOPES: { value: AppearanceScope; label: string; description: string }[] = [
+  { value: 'client', label: 'Trang khách hàng', description: 'Giao diện công khai của website' },
+  { value: 'admin', label: 'Trang quản trị', description: 'Giao diện riêng của tài khoản Admin' },
+];
 
-interface AppearanceSettingsProps {
-  info: GeneralInfo;
-  onChange: <K extends keyof GeneralInfo>(key: K, value: GeneralInfo[K]) => void;
-}
+const COLORS = ['#2563eb', '#7c3aed', '#16a34a', '#ea580c', '#dc2626', '#0891b2'];
+const FONT_KEYS: AppearanceFontFamily[] = ['plusJakarta', 'system', 'serif', 'mono'];
 
-export default function AppearanceSettings({ info, onChange }: AppearanceSettingsProps) {
-  // Parse footer columns json or default columns
-  const [columns, setColumns] = useState<FooterColumnItem[]>([]);
+const LAYOUTS: { value: LayoutPreset; label: string; description: string }[] = [
+  { value: 'compact', label: 'Gọn', description: 'Ưu tiên nội dung, vùng hiển thị hẹp hơn' },
+  { value: 'standard', label: 'Tiêu chuẩn', description: 'Cân bằng giữa nội dung và khoảng trắng' },
+  { value: 'wide', label: 'Rộng', description: 'Tận dụng nhiều không gian màn hình' },
+];
+
+type ScopeConfigs = Record<AppearanceScope, AppearanceConfig>;
+type LoadedScopes = Record<AppearanceScope, boolean>;
+
+const INITIAL_CONFIGS: ScopeConfigs = {
+  client: DEFAULT_APPEARANCE,
+  admin: DEFAULT_APPEARANCE,
+};
+
+export default function AppearanceSettings() {
+  const toast = useToast();
+  const { setAppearance: applyAdminAppearance } = useAppearance();
+  const [scope, setScope] = useState<AppearanceScope>('client');
+  const [configs, setConfigs] = useState<ScopeConfigs>(INITIAL_CONFIGS);
+  const [loaded, setLoaded] = useState<LoadedScopes>({ client: false, admin: false });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [colorDraft, setColorDraft] = useState(DEFAULT_APPEARANCE.primaryColor);
 
   useEffect(() => {
-    try {
-      if (info.footerColumnsJson) {
-        const parsed = JSON.parse(info.footerColumnsJson);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setColumns(parsed);
-          return;
-        }
+    let active = true;
+    setLoading(true);
+
+    Promise.allSettled([
+      appearanceService.getClientAppearance({ cache: 'no-store' }),
+      appearanceService.getAdminAppearance({ cache: 'no-store' }),
+    ]).then(([clientResult, adminResult]) => {
+      if (!active) return;
+      const nextConfigs = { ...INITIAL_CONFIGS };
+      const nextLoaded: LoadedScopes = { client: false, admin: false };
+
+      if (clientResult.status === 'fulfilled') {
+        nextConfigs.client = clientResult.value;
+        nextLoaded.client = true;
+      } else {
+        console.error('Không thể tải cấu hình giao diện Client:', clientResult.reason);
+        toast.error('Không thể tải cấu hình giao diện trang khách hàng.');
       }
-    } catch {
-      // fallback
+
+      if (adminResult.status === 'fulfilled') {
+        nextConfigs.admin = adminResult.value;
+        nextLoaded.admin = true;
+      } else {
+        console.error('Không thể tải cấu hình giao diện Admin:', adminResult.reason);
+        toast.error('Không thể tải cấu hình giao diện trang quản trị.');
+      }
+
+      setConfigs(nextConfigs);
+      setLoaded(nextLoaded);
+      setColorDraft(nextConfigs.client.primaryColor);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [toast]);
+
+  const config = configs[scope];
+  const previewStyle = useMemo(() => createAppearanceStyle(config), [config]);
+  const isColorValid = /^#[0-9a-fA-F]{6}$/.test(colorDraft);
+
+  const updateConfig = (patch: Partial<AppearanceConfig>) => {
+    setConfigs((current) => ({
+      ...current,
+      [scope]: { ...current[scope], ...patch },
+    }));
+  };
+
+  const selectScope = (nextScope: AppearanceScope) => {
+    setScope(nextScope);
+    setColorDraft(configs[nextScope].primaryColor);
+  };
+
+  const save = async () => {
+    if (!loaded[scope]) {
+      toast.error('Không thể lưu vì cấu hình hiện tại chưa được tải.');
+      return;
+    }
+    if (!isColorValid) {
+      toast.error('Mã màu không hợp lệ. Hãy nhập mã HEX gồm 6 ký tự, ví dụ #2563eb.');
+      return;
     }
 
-    // Default 2 columns if not configured yet
-    setColumns([
-      {
-        title: 'Điều hướng',
-        links: [
-          { label: 'Trang chủ', url: '/' },
-          { label: 'Giới thiệu', url: '/gioi-thieu' },
-          { label: 'Tuyển dụng', url: '/tuyen-dung' },
-          { label: 'Dự án', url: '/du-an' },
-          { label: 'Bài viết', url: '/bai-viet' },
-          { label: 'Liên hệ', url: '/lien-he' },
-        ],
-      },
-      {
-        title: 'Dịch vụ giải pháp',
-        links: [
-          { label: 'Phát triển phần mềm', url: '/dich-vu' },
-          { label: 'Thiết kế UI/UX', url: '/dich-vu' },
-          { label: 'Tư vấn công nghệ', url: '/dich-vu' },
-          { label: 'Chuyển đổi số', url: '/dich-vu' },
-          { label: 'Bảo trì hệ thống', url: '/dich-vu' },
-        ],
-      },
-    ]);
-  }, [info.footerColumnsJson]);
-
-  const syncColumns = (newCols: FooterColumnItem[]) => {
-    setColumns(newCols);
-    onChange('footerColumnsJson', JSON.stringify(newCols));
+    setSaving(true);
+    try {
+      const saved =
+        scope === 'client'
+          ? await appearanceService.saveClientAppearance(config)
+          : await appearanceService.saveAdminAppearance(config);
+      setConfigs((current) => ({ ...current, [scope]: saved }));
+      if (scope === 'admin') applyAdminAppearance(saved);
+      setColorDraft(saved.primaryColor);
+      toast.success(`Đã lưu giao diện ${scope === 'client' ? 'trang khách hàng' : 'trang quản trị'}.`);
+    } catch (error) {
+      console.error(`Không thể lưu cấu hình giao diện ${scope}:`, error);
+      toast.error(
+        error instanceof Error
+          ? `Lưu giao diện thất bại: ${error.message}`
+          : 'Lưu giao diện thất bại. Vui lòng thử lại.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleAddColumn = () => {
-    syncColumns([...columns, { title: 'Cột mới', links: [{ label: 'Liên kết mới', url: '/' }] }]);
-  };
-
-  const handleRemoveColumn = (colIdx: number) => {
-    syncColumns(columns.filter((_, i) => i !== colIdx));
-  };
-
-  const handleColumnTitleChange = (colIdx: number, title: string) => {
-    const updated = [...columns];
-    updated[colIdx].title = title;
-    syncColumns(updated);
-  };
-
-  const handleAddLink = (colIdx: number) => {
-    const updated = [...columns];
-    updated[colIdx].links.push({ label: 'Tên liên kết', url: '/' });
-    syncColumns(updated);
-  };
-
-  const handleRemoveLink = (colIdx: number, linkIdx: number) => {
-    const updated = [...columns];
-    updated[colIdx].links = updated[colIdx].links.filter((_, i) => i !== linkIdx);
-    syncColumns(updated);
-  };
-
-  const handleLinkChange = (
-    colIdx: number,
-    linkIdx: number,
-    field: 'label' | 'url',
-    value: string
-  ) => {
-    const updated = [...columns];
-    updated[colIdx].links[linkIdx][field] = value;
-    syncColumns(updated);
+  const reset = () => {
+    setConfigs((current) => ({ ...current, [scope]: DEFAULT_APPEARANCE }));
+    setColorDraft(DEFAULT_APPEARANCE.primaryColor);
   };
 
   return (
     <div className="space-y-6">
-      {/* ========================================================
-          1. HEADER CUSTOMIZATION
-          ======================================================== */}
-      <SettingsSection
-        icon={Layout}
-        title="Tùy chỉnh Header (Đầu trang)"
-        description="Cấu hình dải băng thông báo trên cùng, nút kêu gọi hành động (CTA) và các nút tiện ích."
-      >
-        <div className="space-y-6">
-          {/* Topbar Toggle Card */}
-          <div
-            className="flex items-center justify-between rounded-xl border p-4 transition-colors"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-8 w-8 items-center justify-center rounded-lg"
-                style={{
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary-text)',
-                }}
-              >
-                <Bell size={16} />
-              </div>
-              <div>
-                <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                  Thanh thông báo Topbar
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Hiển thị dải băng thông báo & liên hệ nhanh ở mép trên cùng của website
-                </div>
-              </div>
-            </div>
-
-            <ToggleSwitch
-              checked={info.showTopbar ?? true}
-              onChange={(checked) => onChange('showTopbar', checked)}
-            />
-          </div>
-
-          {(info.showTopbar ?? true) && (
-            <div
-              className="grid grid-cols-1 gap-4 rounded-xl border p-4 md:grid-cols-2"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-base font-semibold text-text">Phạm vi giao diện</h2>
+        <p className="mt-1 text-sm text-text-secondary">
+          Cấu hình Client dùng chung cho khách truy cập; cấu hình Admin chỉ áp dụng cho tài khoản
+          đang đăng nhập.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {SCOPES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => selectScope(item.value)}
+              className={`rounded-xl border p-4 text-left transition-colors ${
+                scope === item.value
+                  ? 'border-primary bg-primary-light'
+                  : 'border-border hover:border-primary'
+              }`}
+              aria-pressed={scope === item.value}
             >
-              <Field
-                label="Nội dung thông báo (Announcement Text)"
-                hint="Dòng chữ nổi bật chạy trên thanh thông báo."
-              >
-                <input
-                  type="text"
-                  value={info.topbarAnnouncementText || ''}
-                  onChange={(e) => onChange('topbarAnnouncementText', e.target.value)}
-                  placeholder="VD: 🎉 Ưu đãi 20% cho giải pháp chuyển đổi số tháng này"
-                  className={inputClass}
-                />
-              </Field>
-
-              <Field
-                label="Đường dẫn liên kết (URL)"
-                hint="Link đích khi người dùng click vào thông báo."
-              >
-                <input
-                  type="text"
-                  value={info.topbarAnnouncementUrl || ''}
-                  onChange={(e) => onChange('topbarAnnouncementUrl', e.target.value)}
-                  placeholder="VD: /bai-viet/khuyen-mai"
-                  className={inputClass}
-                />
-              </Field>
-            </div>
-          )}
-
-          {/* Header CTA Button */}
-          <div
-            className="rounded-xl border p-4 space-y-4"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <MousePointerClick size={16} style={{ color: 'var(--primary)' }} />
-              <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                Nút kêu gọi hành động trên Navbar (CTA Button)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Chữ trên nút (Text)">
-                <input
-                  type="text"
-                  value={info.headerCtaText || ''}
-                  onChange={(e) => onChange('headerCtaText', e.target.value)}
-                  placeholder="VD: Tư vấn miễn phí"
-                  className={inputClass}
-                />
-              </Field>
-
-              <Field label="Đường dẫn liên kết (URL)">
-                <input
-                  type="text"
-                  value={info.headerCtaUrl || ''}
-                  onChange={(e) => onChange('headerCtaUrl', e.target.value)}
-                  placeholder="VD: /lien-he"
-                  className={inputClass}
-                />
-              </Field>
-            </div>
-          </div>
-
-          {/* Feature Switches */}
-          <div>
-            <label
-              className="mb-2 block text-xs font-semibold"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Các nút tính năng tiện ích trên Header
-            </label>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <SwitchItem
-                icon={Search}
-                label="Nút Tìm kiếm"
-                checked={info.showHeaderSearch ?? true}
-                onChange={(checked) => onChange('showHeaderSearch', checked)}
-              />
-
-              <SwitchItem
-                icon={Moon}
-                label="Đổi theme Sáng/Tối"
-                checked={info.showThemeToggle ?? true}
-                onChange={(checked) => onChange('showThemeToggle', checked)}
-              />
-
-              <SwitchItem
-                icon={Globe}
-                label="Bộ chọn ngôn ngữ"
-                checked={info.showLanguageSwitch ?? true}
-                onChange={(checked) => onChange('showLanguageSwitch', checked)}
-              />
-            </div>
-          </div>
+              <span className="block font-semibold text-text">{item.label}</span>
+              <span className="mt-1 block text-sm text-text-secondary">{item.description}</span>
+            </button>
+          ))}
         </div>
-      </SettingsSection>
+      </section>
 
-      {/* ========================================================
-          2. FOOTER CUSTOMIZATION
-          ======================================================== */}
-      <SettingsSection
-        icon={Sliders}
-        title="Tùy chỉnh Footer (Chân trang)"
-        description="Quản lý khối đăng ký nhận bản tin, danh sách cột liên kết điều hướng và dòng bản quyền."
-      >
-        <div className="space-y-6">
-          {/* Newsletter Section */}
-          <div
-            className="flex items-center justify-between rounded-xl border p-4 transition-colors"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-8 w-8 items-center justify-center rounded-lg"
-                style={{
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary-text)',
-                }}
-              >
-                <Mail size={16} />
-              </div>
-              <div>
-                <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                  Khối Đăng ký nhận tin (Newsletter)
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Cho phép khách hàng để lại email nhận thông báo, tin tức khuyến mãi mới nhất
-                </div>
-              </div>
-            </div>
-
-            <ToggleSwitch
-              checked={info.showNewsletter ?? true}
-              onChange={(checked) => onChange('showNewsletter', checked)}
-            />
-          </div>
-
-          {(info.showNewsletter ?? true) && (
-            <div
-              className="grid grid-cols-1 gap-4 rounded-xl border p-4 md:grid-cols-2"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <Field label="Tiêu đề khối">
-                <input
-                  type="text"
-                  value={info.newsletterTitle || ''}
-                  onChange={(e) => onChange('newsletterTitle', e.target.value)}
-                  placeholder="VD: Đăng ký nhận bản tin"
-                  className={inputClass}
-                />
-              </Field>
-
-              <Field label="Mô tả ngắn">
-                <input
-                  type="text"
-                  value={info.newsletterDesc || ''}
-                  onChange={(e) => onChange('newsletterDesc', e.target.value)}
-                  placeholder="VD: Nhận thông tin cập nhật công nghệ và thông báo mới nhất."
-                  className={inputClass}
-                />
-              </Field>
-            </div>
-          )}
-
-          {/* Footer Link Columns Builder */}
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ListTree size={16} style={{ color: 'var(--primary)' }} />
-                <div>
-                  <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                    Các cột liên kết chân trang
-                  </div>
-                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Tự do tạo các nhóm danh mục liên kết (Điều hướng, Dịch vụ, Chính sách...)
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddColumn}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-opacity"
-                style={{
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }}
-              >
-                <Plus size={14} /> Thêm cột mới
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {columns.map((col, colIdx) => (
-                <div
-                  key={colIdx}
-                  className="rounded-xl border p-4 space-y-3"
-                  style={{
-                    background: 'var(--surface-secondary)',
-                    borderColor: 'var(--border)',
+      {loading ? (
+        <div className="flex items-center justify-center rounded-2xl border border-border bg-surface p-12 text-text-secondary">
+          <Loader2 className="mr-2 animate-spin" size={18} />
+          Đang tải cấu hình giao diện...
+        </div>
+      ) : (
+        <>
+          <section className="rounded-2xl border border-border bg-surface p-5">
+            <h2 className="text-base font-semibold text-text">Màu chủ đạo</h2>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              {COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={`Chọn màu ${color}`}
+                  aria-pressed={config.primaryColor.toLowerCase() === color}
+                  onClick={() => {
+                    updateConfig({ primaryColor: color });
+                    setColorDraft(color);
                   }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-border"
+                  style={{ backgroundColor: color }}
                 >
-                  <div
-                    className="flex items-center justify-between gap-2 pb-2 border-b"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    <input
-                      type="text"
-                      value={col.title}
-                      onChange={(e) => handleColumnTitleChange(colIdx, e.target.value)}
-                      placeholder="Tiêu đề cột (VD: Dịch vụ)"
-                      className="font-semibold text-sm bg-transparent border-b outline-none px-1 py-0.5 focus:border-[var(--primary)]"
-                      style={{
-                        color: 'var(--text)',
-                        borderColor: 'var(--border-strong)',
-                      }}
-                    />
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleAddLink(colIdx)}
-                        className="p-1 rounded text-xs inline-flex items-center gap-1 transition-opacity hover:opacity-80"
-                        style={{
-                          background: 'var(--primary-light)',
-                          color: 'var(--primary-text)',
-                        }}
-                        title="Thêm link vào cột này"
-                      >
-                        <Plus size={13} /> Link
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveColumn(colIdx)}
-                        className="p-1 rounded transition-opacity hover:opacity-80"
-                        style={{
-                          background: 'var(--error-light)',
-                          color: 'var(--error)',
-                        }}
-                        title="Xóa cả cột"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* List of links */}
-                  <div className="space-y-2">
-                    {col.links.map((link, linkIdx) => (
-                      <div key={linkIdx} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={link.label}
-                          onChange={(e) =>
-                            handleLinkChange(colIdx, linkIdx, 'label', e.target.value)
-                          }
-                          placeholder="Tên link"
-                          className={`${inputClass} !py-1.5 !text-xs flex-1`}
-                        />
-                        <input
-                          type="text"
-                          value={link.url}
-                          onChange={(e) => handleLinkChange(colIdx, linkIdx, 'url', e.target.value)}
-                          placeholder="/duong-dan"
-                          className={`${inputClass} !py-1.5 !text-xs flex-1`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLink(colIdx, linkIdx)}
-                          className="p-1.5 rounded transition-opacity hover:opacity-80 shrink-0"
-                          style={{
-                            background: 'var(--error-light)',
-                            color: 'var(--error)',
-                          }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                  {config.primaryColor.toLowerCase() === color && (
+                    <Check size={18} className="text-white" />
+                  )}
+                </button>
               ))}
-            </div>
-          </div>
-
-          {/* Copyright */}
-          <div
-            className="rounded-xl border p-4 space-y-2"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-              <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                Dòng chữ bản quyền (Copyright text)
+              <input
+                type="color"
+                aria-label="Bộ chọn màu chủ đạo"
+                value={isColorValid ? colorDraft : config.primaryColor}
+                onChange={(event) => {
+                  setColorDraft(event.target.value);
+                  updateConfig({ primaryColor: event.target.value });
+                }}
+                className="h-10 w-12 cursor-pointer rounded border border-border bg-transparent p-1"
+              />
+              <label className="flex items-center gap-2">
+                <span className="text-sm text-text-secondary">HEX</span>
+                <input
+                  type="text"
+                  value={colorDraft}
+                  maxLength={7}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setColorDraft(value);
+                    if (/^#[0-9a-fA-F]{6}$/.test(value)) {
+                      updateConfig({ primaryColor: value });
+                    }
+                  }}
+                  className="w-28 rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text"
+                  aria-invalid={!isColorValid}
+                />
               </label>
             </div>
-            <input
-              type="text"
-              value={info.footerCopyright || ''}
-              onChange={(e) => onChange('footerCopyright', e.target.value)}
-              placeholder="VD: © 2026 CMS Technology. Tất cả quyền được bảo lưu."
-              className={inputClass}
-            />
+            {!isColorValid && (
+              <p className="mt-2 text-sm text-error">Nhập mã màu HEX hợp lệ, ví dụ #2563eb.</p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-surface p-5">
+            <div className="flex items-center gap-2">
+              <Type size={18} />
+              <h2 className="text-base font-semibold text-text">Phông chữ</h2>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {FONT_KEYS.map((value) => {
+                const font = APPEARANCE_FONTS[value];
+                return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => updateConfig({ fontFamily: value })}
+                  className={`rounded-xl border p-4 text-left ${
+                    config.fontFamily === value
+                      ? 'border-primary bg-primary-light'
+                      : 'border-border hover:border-primary'
+                  }`}
+                  aria-pressed={config.fontFamily === value}
+                >
+                  <span className="block font-semibold text-text">{font.label}</span>
+                  <span className="mt-1 block text-sm text-text-secondary" style={{ fontFamily: font.stack }}>
+                    Tiếng Việt có dấu: ă â đ ê ô ơ ư
+                  </span>
+                </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-surface p-5">
+            <div className="flex items-center gap-2">
+              <LayoutGrid size={18} />
+              <h2 className="text-base font-semibold text-text">Bố cục</h2>
+            </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-3">
+              {LAYOUTS.map((layout) => (
+                <button
+                  key={layout.value}
+                  type="button"
+                  onClick={() => updateConfig({ layoutPreset: layout.value })}
+                  className={`rounded-xl border p-4 text-left ${
+                    config.layoutPreset === layout.value
+                      ? 'border-primary bg-primary-light'
+                      : 'border-border hover:border-primary'
+                  }`}
+                  aria-pressed={config.layoutPreset === layout.value}
+                >
+                  <span className="block font-semibold text-text">{layout.label}</span>
+                  <span className="mt-1 block text-sm text-text-secondary">{layout.description}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-border">
+            <div className="border-b border-border bg-surface px-5 py-4">
+              <h2 className="font-semibold text-text">Xem trước</h2>
+            </div>
+            <div
+              className={`appearance-scope p-5 ${
+                scope === 'client' ? 'client-appearance' : 'admin-appearance'
+              } ${config.themeMode === 'dark' ? 'dark' : ''}`}
+              data-appearance-scope={scope}
+              data-layout={config.layoutPreset}
+              style={previewStyle}
+            >
+              <div
+                className={`mx-auto rounded-xl border border-border bg-surface p-5 shadow-sm ${
+                  scope === 'client' ? 'max-w-7xl' : 'max-w-5xl'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-border pb-4">
+                  <div>
+                    <p className="font-semibold text-text">IVS CMS</p>
+                    <p className="text-xs text-text-muted">{SCOPES.find((item) => item.value === scope)?.label}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="rounded-lg px-3 py-2 text-sm font-semibold text-primary-foreground"
+                    style={{ backgroundColor: config.primaryColor }}
+                  >
+                    Nút chính
+                  </button>
+                </div>
+                <p className="mt-4 text-sm text-text-secondary">
+                  {APPEARANCE_FONTS[config.fontFamily].label} · Bố cục{' '}
+                  {LAYOUTS.find((item) => item.value === config.layoutPreset)?.label}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              onClick={reset}
+              disabled={!loaded[scope] || saving}
+              className="flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-secondary disabled:opacity-50"
+            >
+              <RotateCcw size={16} />
+              Khôi phục mặc định
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={!loaded[scope] || saving || !isColorValid}
+              className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              {saving ? 'Đang lưu...' : 'Lưu giao diện'}
+            </button>
           </div>
-        </div>
-      </SettingsSection>
-    </div>
-  );
-}
-
-/* =========================================================
-   SETTINGS SECTION HELPER
-========================================================= */
-
-function SettingsSection({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: React.ComponentType<{ size?: number }>;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      className="overflow-hidden rounded-2xl border"
-      style={{
-        background: 'var(--surface)',
-        borderColor: 'var(--border)',
-      }}
-    >
-      {/* Section header */}
-      <div
-        className="flex items-start gap-3 border-b px-6 py-5"
-        style={{
-          borderColor: 'var(--border)',
-          background: 'var(--surface-secondary)',
-        }}
-      >
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            background: 'var(--primary-light)',
-            color: 'var(--primary-text)',
-          }}
-        >
-          <Icon size={18} />
-        </div>
-
-        <div>
-          <h2 className="font-display font-semibold" style={{ color: 'var(--text)' }}>
-            {title}
-          </h2>
-
-          <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {description}
-          </p>
-        </div>
-      </div>
-
-      {/* Section body */}
-      <div className="p-6">{children}</div>
-    </section>
-  );
-}
-
-/* =========================================================
-   FIELD HELPER
-========================================================= */
-
-function Field({
-  label,
-  hint,
-  children,
-  className = '',
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={className}>
-      <label
-        className="mb-1.5 block text-xs font-semibold"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        {label}
-      </label>
-
-      {children}
-
-      {hint && (
-        <p className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-          {hint}
-        </p>
+        </>
       )}
     </div>
   );
 }
-
-/* =========================================================
-   SWITCH ITEM HELPER
-========================================================= */
-
-function SwitchItem({
-  icon: Icon,
-  label,
-  checked,
-  onChange,
-}: {
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div
-      className="flex items-center justify-between rounded-xl border p-3.5 transition-colors"
-      style={{
-        background: 'var(--surface)',
-        borderColor: 'var(--border)',
-      }}
-    >
-      <span
-        className="flex items-center gap-2 text-xs font-medium"
-        style={{ color: 'var(--text)' }}
-      >
-        <span style={{ color: 'var(--text-secondary)' }}>
-          <Icon size={14} />
-        </span>
-        {label}
-      </span>
-      <ToggleSwitch checked={checked} onChange={onChange} />
-    </div>
-  );
-}
-
-/* =========================================================
-   TOGGLE SWITCH COMPONENT
-========================================================= */
-
-function ToggleSwitch({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="relative inline-flex items-center cursor-pointer">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="sr-only peer"
-      />
-      <div
-        className={`w-11 h-6 rounded-full peer transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all ${
-          checked ? 'after:translate-x-full' : ''
-        }`}
-        style={{
-          background: checked ? 'var(--primary)' : 'var(--border-strong)',
-        }}
-      />
-    </label>
-  );
-}
-
-/* =========================================================
-   INPUT STYLE
-========================================================= */
-
-const inputClass = `
-  w-full rounded-xl border
-  px-3.5 py-2.5
-  text-sm outline-none
-  transition-colors
-  bg-[var(--surface)]
-  text-[var(--text)]
-  border-[var(--border)]
-  placeholder:text-[var(--text-placeholder)]
-  focus:border-[var(--primary)]
-`;
