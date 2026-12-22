@@ -4,10 +4,9 @@ import { cookies } from 'next/headers';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
+export async function GET() {
   const cookieStore = await cookies();
-  const token = searchParams.get('token') || cookieStore.get('session_token')?.value;
+  const token = cookieStore.get('session_token')?.value;
 
   if (!token) {
     return NextResponse.json({ message: 'Bạn chưa đăng nhập' }, { status: 401 });

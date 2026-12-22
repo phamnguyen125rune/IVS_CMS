@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 8640000,
+      maxAge: 86400,
     });
     cookieStore.delete('must_change_password');
 

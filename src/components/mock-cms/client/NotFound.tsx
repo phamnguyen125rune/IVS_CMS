@@ -135,7 +135,7 @@ export default function NotFound() {
           <div className="grid grid-cols-2 gap-2">
             {[
               { label: 'Trang chủ', path: '/' },
-              { label: 'Giới thiệu', path: '/gioi-thieu' },
+              { label: 'Giới thiệu', path: '/about' },
               { label: 'Dự án', path: '/du-an' },
               { label: 'Bài viết', path: '/bai-viet' },
               { label: 'Liên hệ', path: '/lien-he' },
