@@ -4,7 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Phone, Mail, MapPin } from 'lucide-react';
 
-import { FaFacebook, FaYoutube, FaLinkedin } from 'react-icons/fa';
+import {
+  FaFacebook,
+  FaInstagram,
+  FaLinkedin,
+  FaTwitter,
+  FaYoutube,
+} from 'react-icons/fa';
 import { SiZalo } from 'react-icons/si';
 
 import { localizePath } from '@/components/navigation/LocalizedLink';
@@ -49,12 +55,16 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
    */
   useEffect(() => {
     if (initialGeneralInfo !== undefined) {
+      setGeneralInfo({
+        ...defaultGeneralInfo,
+        ...(initialGeneralInfo ?? {}),
+      });
       return;
     }
 
     const fetchGeneralInfo = async () => {
       try {
-        const response = await settingService.getGeneralInfo();
+        const response = await settingService.getGeneralInfo({ cache: 'no-store' });
 
         if (response?.data) {
           setGeneralInfo({
@@ -120,16 +130,28 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
       icon: FaYoutube,
     },
     {
+      href: generalInfo.instagramLink,
+      label: 'Instagram',
+      icon: FaInstagram,
+    },
+    {
       href: generalInfo.linkedinLink,
       label: 'LinkedIn',
       icon: FaLinkedin,
+    },
+    {
+      href: generalInfo.twitterLink,
+      label: 'X / Twitter',
+      icon: FaTwitter,
     },
     {
       href: generalInfo.zaloLink,
       label: 'Zalo',
       icon: SiZalo,
     },
-  ].filter((item) => item.href?.trim());
+  ]
+    .map((item) => ({ ...item, href: item.href?.trim() ?? '' }))
+    .filter((item) => item.href.length > 0);
 
   /*
    * =========================================================
@@ -233,7 +255,7 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
             {/* Social links */}
 
             {socialLinks.length > 0 && (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {socialLinks.map(({ href, label, icon: Icon }) => (
                   <a
                     key={label}
@@ -242,14 +264,15 @@ export default function ClientFooter({ language, initialGeneralInfo }: ClientFoo
                     rel="noopener noreferrer"
                     aria-label={label}
                     className="
-                      flex
-                      h-9
-                      w-9
-                      items-center
-                      justify-center
-                      rounded-lg
+                      inline-flex
+                      h-9 w-9 shrink-0
+                      items-center justify-center
+                      rounded-full
                       transition-colors
                       hover:text-white
+                      focus-visible:outline
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
                     "
                     style={{
                       background: 'var(--dark-surface)',

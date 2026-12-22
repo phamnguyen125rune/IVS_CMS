@@ -11,7 +11,6 @@ import {
   Plus,
   Reply,
   Search,
-  Tags,
   Trash2,
   X,
 } from 'lucide-react';
@@ -86,7 +85,7 @@ function formatDate(value?: string) {
    COMPONENT
 ========================================================= */
 
-export default function Contacts() {
+export default function Contacts({ mode = 'forms' }: { mode?: 'forms' | 'categories' }) {
   const toast = useToast();
 
   /* =======================================================
@@ -139,7 +138,7 @@ export default function Contacts() {
 
   const [unreplyContact, setUnreplyContact] = useState<FormDetail | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'forms' | 'categories'>('forms');
+  const [activeTab, setActiveTab] = useState<'forms' | 'categories'>(mode);
 
   const [categories, setCategories] = useState<FormCategory[]>([]);
 
@@ -640,7 +639,7 @@ export default function Contacts() {
               color: 'var(--text)',
             }}
           >
-            Quản lý Biểu mẫu
+            {mode === 'categories' ? 'Danh mục đơn tư vấn' : 'Danh sách đơn tư vấn'}
           </h1>
 
           <p
@@ -649,44 +648,9 @@ export default function Contacts() {
               color: 'var(--text-secondary)',
             }}
           >
-            {newCount} biểu mẫu mới chờ xử lý
+            {mode === 'categories' ? 'Quản lý các lựa chọn danh mục tư vấn.' : `${newCount} đơn tư vấn mới chờ xử lý`}
           </p>
         </div>
-      </div>
-
-      <div
-        className="mb-5 flex gap-2 border-b"
-        style={{ borderColor: 'var(--border)' }}
-        role="tablist"
-        aria-label="Quản lý biểu mẫu"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'forms'}
-          onClick={() => setActiveTab('forms')}
-          className="border-b-2 px-4 py-2.5 text-sm font-semibold"
-          style={{
-            borderColor: activeTab === 'forms' ? 'var(--primary)' : 'transparent',
-            color: activeTab === 'forms' ? 'var(--primary)' : 'var(--text-secondary)',
-          }}
-        >
-          Danh sách biểu mẫu
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'categories'}
-          onClick={() => setActiveTab('categories')}
-          className="flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold"
-          style={{
-            borderColor: activeTab === 'categories' ? 'var(--primary)' : 'transparent',
-            color: activeTab === 'categories' ? 'var(--primary)' : 'var(--text-secondary)',
-          }}
-        >
-          <Tags size={15} />
-          Danh mục biểu mẫu
-        </button>
       </div>
 
       {activeTab === 'forms' ? (
@@ -1391,7 +1355,7 @@ export default function Contacts() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold" style={{ color: 'var(--text)' }}>
-                Danh mục biểu mẫu
+                Danh mục đơn tư vấn
               </h2>
               <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
                 Quản lý các lựa chọn dịch vụ trên form liên hệ.
@@ -1441,7 +1405,7 @@ export default function Contacts() {
                     className="border-b"
                     style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}
                   >
-                    {['ID', 'Tên danh mục', 'Ngày tạo', 'Ngày cập nhật', 'Hành động'].map(
+                    {['STT', 'Tên danh mục', 'Ngày tạo', 'Ngày cập nhật', 'Hành động'].map(
                       (heading) => (
                         <th
                           key={heading}
@@ -1467,14 +1431,14 @@ export default function Contacts() {
                       </td>
                     </tr>
                   ) : categories.length ? (
-                    categories.map((category) => (
+                    categories.map((category, index) => (
                       <tr
                         key={category.formCategoryId}
                         className="border-t"
                         style={{ borderColor: 'var(--border)' }}
                       >
                         <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
-                          {category.formCategoryId}
+                          {index + 1}
                         </td>
                         <td className="px-5 py-3.5 font-medium" style={{ color: 'var(--text)' }}>
                           {category.categoryName}
@@ -1553,7 +1517,7 @@ export default function Contacts() {
         >
           <div
             className="
-              w-full max-w-xl
+              w-full max-w-2xl
               overflow-hidden
               rounded-2xl
               shadow-2xl
@@ -1585,7 +1549,7 @@ export default function Contacts() {
                     color: 'var(--text)',
                   }}
                 >
-                  Chi tiết biểu mẫu
+                  Chi tiết đơn tư vấn
                 </h3>
 
                 <p
@@ -1612,7 +1576,7 @@ export default function Contacts() {
 
             {/* BODY */}
 
-            <div className="space-y-5 p-6">
+            <div className="max-h-[85vh] space-y-5 overflow-y-auto p-6">
               {detailLoading ? (
                 <div
                   className="
@@ -1643,7 +1607,7 @@ export default function Contacts() {
                       borderColor: 'var(--border)',
                     }}
                   >
-                    <DetailField label="Họ tên" value={viewContact.fullName || '—'} />
+                    <DetailField label="Họ và tên" value={viewContact.fullName || '—'} />
 
                     <DetailField label="Email" value={viewContact.email || '—'} />
 
@@ -1651,9 +1615,20 @@ export default function Contacts() {
 
                     <DetailField label="Công ty" value={viewContact.company || '—'} />
 
-                    <DetailField label="Mã biểu mẫu" value={viewContact.formCode || '—'} />
+                    <DetailField
+                      label="Danh mục yêu cầu"
+                      value={
+                        categories.find((category) => category.formCategoryId === viewContact.formCategoryId)?.categoryName ||
+                        '—'
+                      }
+                    />
 
                     <DetailField label="Thời gian gửi" value={formatDate(viewContact.createdAt)} />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <DetailField label="Mã biểu mẫu" value={viewContact.formCode || '—'} />
+                    <DetailField label="Trạng thái" value={statusConfig[getStatus(viewContact)]?.label || getStatus(viewContact)} />
                   </div>
 
                   <div>
