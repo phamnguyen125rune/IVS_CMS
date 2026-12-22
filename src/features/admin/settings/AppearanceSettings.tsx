@@ -121,7 +121,9 @@ export default function AppearanceSettings() {
       setConfigs((current) => ({ ...current, [scope]: saved }));
       if (scope === 'admin') applyAdminAppearance(saved);
       setColorDraft(saved.primaryColor);
-      toast.success(`Đã lưu giao diện ${scope === 'client' ? 'trang khách hàng' : 'trang quản trị'}.`);
+      toast.success(
+        `Đã lưu giao diện ${scope === 'client' ? 'trang khách hàng' : 'trang quản trị'}.`
+      );
     } catch (error) {
       console.error(`Không thể lưu cấu hình giao diện ${scope}:`, error);
       toast.error(
@@ -237,22 +239,25 @@ export default function AppearanceSettings() {
               {FONT_KEYS.map((value) => {
                 const font = APPEARANCE_FONTS[value];
                 return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => updateConfig({ fontFamily: value })}
-                  className={`rounded-xl border p-4 text-left ${
-                    config.fontFamily === value
-                      ? 'border-primary bg-primary-light'
-                      : 'border-border hover:border-primary'
-                  }`}
-                  aria-pressed={config.fontFamily === value}
-                >
-                  <span className="block font-semibold text-text">{font.label}</span>
-                  <span className="mt-1 block text-sm text-text-secondary" style={{ fontFamily: font.stack }}>
-                    Tiếng Việt có dấu: ă â đ ê ô ơ ư
-                  </span>
-                </button>
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => updateConfig({ fontFamily: value })}
+                    className={`rounded-xl border p-4 text-left ${
+                      config.fontFamily === value
+                        ? 'border-primary bg-primary-light'
+                        : 'border-border hover:border-primary'
+                    }`}
+                    aria-pressed={config.fontFamily === value}
+                  >
+                    <span className="block font-semibold text-text">{font.label}</span>
+                    <span
+                      className="mt-1 block text-sm text-text-secondary"
+                      style={{ fontFamily: font.stack }}
+                    >
+                      Tiếng Việt có dấu: ă â đ ê ô ơ ư
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -277,7 +282,9 @@ export default function AppearanceSettings() {
                   aria-pressed={config.layoutPreset === layout.value}
                 >
                   <span className="block font-semibold text-text">{layout.label}</span>
-                  <span className="mt-1 block text-sm text-text-secondary">{layout.description}</span>
+                  <span className="mt-1 block text-sm text-text-secondary">
+                    {layout.description}
+                  </span>
                 </button>
               ))}
             </div>
@@ -303,7 +310,9 @@ export default function AppearanceSettings() {
                 <div className="flex items-center justify-between border-b border-border pb-4">
                   <div>
                     <p className="font-semibold text-text">IVS CMS</p>
-                    <p className="text-xs text-text-muted">{SCOPES.find((item) => item.value === scope)?.label}</p>
+                    <p className="text-xs text-text-muted">
+                      {SCOPES.find((item) => item.value === scope)?.label}
+                    </p>
                   </div>
                   <button
                     type="button"

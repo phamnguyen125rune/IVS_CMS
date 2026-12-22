@@ -33,7 +33,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onToggleSidebar={toggleSidebar}
             />
 
-            <main className="flex-1 overflow-y-auto bg-surface-secondary p-4 lg:p-8">{children}</main>
+            <main className="flex-1 overflow-y-auto bg-surface-secondary p-4 lg:p-8">
+              {children}
+            </main>
 
             <AdminFooter />
 
