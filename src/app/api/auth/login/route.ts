@@ -21,13 +21,20 @@ export async function POST(request: Request) {
 
     const authData = await authService.login(loginId, password);
 
+    const sessionMaxAge =
+      typeof authData.expires_in === 'number' &&
+      Number.isFinite(authData.expires_in) &&
+      authData.expires_in > 0
+        ? Math.floor(authData.expires_in)
+        : 86400;
+
     const cookieStore = await cookies();
     cookieStore.set('session_token', authData.access_token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
       path: '/',
-      maxAge: 86400,
+      maxAge: sessionMaxAge,
     });
 
     const mustChangePassword = password === DEFAULT_USER_PASSWORD;
@@ -37,7 +44,7 @@ export async function POST(request: Request) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
         path: '/',
-        maxAge: 86400,
+        maxAge: sessionMaxAge,
       });
     } else {
       cookieStore.delete('must_change_password');

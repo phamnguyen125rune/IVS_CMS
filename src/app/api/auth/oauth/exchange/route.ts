@@ -17,13 +17,20 @@ export async function POST(request: Request) {
       body: JSON.stringify({ code }),
     });
 
+    const sessionMaxAge =
+      typeof authData.expires_in === 'number' &&
+      Number.isFinite(authData.expires_in) &&
+      authData.expires_in > 0
+        ? Math.floor(authData.expires_in)
+        : 86400;
+
     const cookieStore = await cookies();
     cookieStore.set('session_token', authData.access_token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 86400,
+      maxAge: sessionMaxAge,
     });
     cookieStore.delete('must_change_password');
 

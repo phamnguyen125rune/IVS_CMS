@@ -320,7 +320,7 @@ export default function SecuritySettings() {
       <Section
         icon={Clock}
         title="Phiên đăng nhập & Token"
-        description="Thời hạn token phía máy chủ. Lưu ý: cookie trình duyệt phía Next.js hiện giữ tối đa 1 ngày khi đăng nhập."
+        description="Thời hạn phiên trên cookie trình duyệt được đồng bộ theo Access Token khi đăng nhập. (Tự động làm mới phiên sẽ bổ sung ở đợt quản lý phiên.)"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Access Token (phút, 5 - 1440)">
