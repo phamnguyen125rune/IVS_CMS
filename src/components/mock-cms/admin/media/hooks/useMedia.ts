@@ -120,12 +120,9 @@ export function useMedia() {
     if (!pendingDeleteIds?.length || deleting) return;
 
     const idsToDelete = [...pendingDeleteIds];
+    const deletedIds: number[] = [];
 
     setDeleting(true);
-    if (idsToDelete.length > 1) setLoading(true);
-
-    console.log('========== START DELETE MEDIA ==========');
-    console.log('Media IDs:', idsToDelete);
 
     try {
       for (const id of idsToDelete) {
@@ -135,14 +132,11 @@ export function useMedia() {
           method: 'DELETE',
         });
 
-        console.log(`STEP 2 - DELETE request successful: ${id}`);
+        deletedIds.push(id);
+
+        // Cập nhật danh sách ngay sau khi xóa thành công
+        setMediaList((prev) => prev.filter((item) => item.mediaId !== id));
       }
-
-      console.log('STEP 3 - Reloading media list');
-
-      await loadMedia(search, fileFilter);
-
-      console.log('STEP 4 - DELETE ALL SUCCESS');
 
       toast.success(
         idsToDelete.length === 1
@@ -150,9 +144,7 @@ export function useMedia() {
           : `Đã xóa ${idsToDelete.length} file thành công!`
       );
     } catch (error) {
-      console.error('========== DELETE MEDIA FAILED ==========');
-      console.error('Media IDs:', idsToDelete);
-      console.error('Error:', error);
+      console.error('DELETE MEDIA FAILED:', error);
 
       toast.error(
         error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại'
