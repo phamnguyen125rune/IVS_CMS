@@ -46,7 +46,10 @@ export async function POST(request: Request) {
     setSessionCookies(cookieStore, authData.access_token, authData.expires_in, 'lax', false);
     forwardBackendAuthCookies(backendRes, cookieStore);
 
-    return NextResponse.json({ user: authData.user });
+    return NextResponse.json({
+      user: authData.user,
+      mfaRecoveryCodes: authData.mfaRecoveryCodes ?? [],
+    });
   } catch {
     return NextResponse.json({ message: 'Không thể hoàn tất thiết lập 2FA' }, { status: 500 });
   }

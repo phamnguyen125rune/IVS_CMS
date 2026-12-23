@@ -37,6 +37,7 @@ export interface AuthResponse {
   mfaTicket?: string;
   mfaSetupRecommended?: boolean;
   mfaGraceDeadline?: string | null;
+  mfaRecoveryCodes?: string[];
 }
 
 // ----------------------------

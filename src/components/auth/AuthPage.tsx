@@ -27,6 +27,7 @@ type ModalStep =
   | 'reset-success'
   | 'mfa-verify'
   | 'mfa-setup'
+  | 'mfa-recovery-codes'
   | null;
 
 interface ResetVerifyResponse {
@@ -47,6 +48,7 @@ interface UserLoginResponse {
   mfaTicket?: string;
   mfaSetupRecommended?: boolean;
   mfaGraceDeadline?: string | null;
+  mfaRecoveryCodes?: string[];
   accessToken?: string;
   user?: {
     role?: {
@@ -91,6 +93,8 @@ export default function AuthPage() {
   const [mfaTicket, setMfaTicket] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaSetupData, setMfaSetupData] = useState<MfaSetupTicketResponse | null>(null);
+  const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState<string[]>([]);
+  const [pendingLoginResponse, setPendingLoginResponse] = useState<UserLoginResponse | null>(null);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const otpValue = useMemo(() => otp.join(''), [otp]);
@@ -285,6 +289,12 @@ export default function AuthPage() {
         method: 'POST',
         body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
       });
+      if (Array.isArray(data.mfaRecoveryCodes) && data.mfaRecoveryCodes.length > 0) {
+        setMfaRecoveryCodes(data.mfaRecoveryCodes);
+        setPendingLoginResponse(data);
+        openModal('mfa-recovery-codes');
+        return;
+      }
       finishAuthenticatedLogin(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xác nhận thiết lập 2FA');
@@ -594,6 +604,36 @@ export default function AuthPage() {
                 </Field>
                 <PrimaryButton loading={isLoading}>Kích hoạt và đăng nhập</PrimaryButton>
               </form>
+            )}
+
+            {modalStep === 'mfa-recovery-codes' && (
+              <div className="space-y-4 pt-2">
+                <ModalHeader
+                  icon={<ShieldCheck size={24} />}
+                  title="Lưu mã khôi phục 2FA"
+                  subtitle="Các mã này chỉ hiển thị một lần. Hãy sao chép và lưu ở nơi an toàn trước khi tiếp tục."
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  {mfaRecoveryCodes.map((code) => (
+                    <code
+                      key={code}
+                      className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-center font-mono text-xs font-semibold text-slate-900"
+                    >
+                      {code}
+                    </code>
+                  ))}
+                </div>
+                <PrimaryButton
+                  loading={false}
+                  onClick={() => {
+                    if (pendingLoginResponse) {
+                      finishAuthenticatedLogin(pendingLoginResponse);
+                    }
+                  }}
+                >
+                  Tôi đã lưu, vào hệ thống
+                </PrimaryButton>
+              </div>
             )}
 
             {modalStep === 'forgot-otp' && (

@@ -17,6 +17,10 @@ export interface LockoutSecuritySettings {
 export interface SessionSecuritySettings {
   accessTokenMinutes: number;
   refreshTokenDays: number;
+  multiDeviceEnabled: boolean;
+  refreshRotationEnabled: boolean;
+  reuseDetectionEnabled: boolean;
+  refreshGraceSeconds: number;
 }
 
 export interface OAuthSecuritySettings {
@@ -50,6 +54,7 @@ export interface MfaSecuritySettings {
   enabled: boolean;
   gracePeriodDays: number;
   recoveryCodesEnabled: boolean;
+  maxChallengeAttempts: number;
 }
 
 export interface RoleSecurityPolicy {

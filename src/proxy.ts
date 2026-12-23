@@ -7,8 +7,46 @@ type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 const PROTECTED_PATHS = ['/admin', '/users', '/profile'];
 const PUBLIC_FILE_REGEX = /\.(.*)$/;
+const DEVICE_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
 
-export function proxy(request: NextRequest) {
+interface RefreshPayload {
+  access_token?: string;
+  expires_in?: number;
+}
+
+function getSetCookieHeaders(response: Response): string[] {
+  const headersWithGetSetCookie = response.headers as Headers & {
+    getSetCookie?: () => string[];
+  };
+  if (typeof headersWithGetSetCookie.getSetCookie === 'function') {
+    return headersWithGetSetCookie.getSetCookie();
+  }
+  const raw = response.headers.get('set-cookie');
+  return raw ? [raw] : [];
+}
+
+function parseRefreshCookie(rawCookies: string[]): { value: string; maxAge: number } | null {
+  for (const raw of rawCookies) {
+    const parts = raw.split(';').map((part) => part.trim());
+    const first = parts[0];
+    if (!first || !first.startsWith('refresh_token=')) continue;
+    const value = first.slice('refresh_token='.length);
+    if (!value) continue;
+    let maxAge = 7 * 86400;
+    for (let i = 1; i < parts.length; i++) {
+      if (parts[i].toLowerCase().startsWith('max-age=')) {
+        const parsed = Number(parts[i].slice(8).trim());
+        if (Number.isFinite(parsed) && parsed > 0) {
+          maxAge = Math.floor(parsed);
+        }
+      }
+    }
+    return { value, maxAge };
+  }
+  return null;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 1. PROXY API SANG JAVA: Đính kèm HttpOnly Cookie vào Header Authorization & Device ID
@@ -34,7 +72,7 @@ export function proxy(request: NextRequest) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: 365 * 24 * 60 * 60,
+        maxAge: DEVICE_COOKIE_MAX_AGE,
       });
     }
     return response;
@@ -64,14 +102,82 @@ export function proxy(request: NextRequest) {
 
   const locale = pathname.split('/')[1] as Locale;
   const token = request.cookies.get('session_token')?.value;
+  const refreshToken = request.cookies.get('refresh_token')?.value;
   const pathWithoutLocale = `/${pathname.split('/').slice(2).join('/')}`;
   const isProtected = PROTECTED_PATHS.some((p) => pathWithoutLocale.startsWith(p));
 
-  // Yêu cầu đăng nhập
+  // Yêu cầu đăng nhập — nếu access token đã hết hạn nhưng còn refresh_token thì tự làm mới trước
   if (isProtected && !token) {
+    if (refreshToken) {
+      const existingDeviceId = request.cookies.get('device_id')?.value;
+      const deviceId = existingDeviceId || crypto.randomUUID();
+      try {
+        const backendUrl = getBackendApiBaseUrl();
+        const refreshHeaders: Record<string, string> = {
+          Cookie: `refresh_token=${refreshToken}; device_id=${deviceId}`,
+          'X-Device-Id': deviceId,
+        };
+        const userAgent = request.headers.get('user-agent');
+        if (userAgent) refreshHeaders['User-Agent'] = userAgent;
+
+        const refreshRes = await fetch(`${backendUrl}/api/v1/auth/refresh`, {
+          method: 'GET',
+          headers: refreshHeaders,
+          cache: 'no-store',
+        });
+
+        if (refreshRes.ok) {
+          const data = (await refreshRes.json().catch(() => ({}))) as RefreshPayload;
+          if (data.access_token) {
+            const accessMaxAge =
+              typeof data.expires_in === 'number' &&
+              Number.isFinite(data.expires_in) &&
+              data.expires_in > 0
+                ? Math.floor(data.expires_in)
+                : 86400;
+
+            const response = NextResponse.next();
+            response.cookies.set('session_token', data.access_token, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === 'production',
+              sameSite: 'lax',
+              path: '/',
+              maxAge: accessMaxAge,
+            });
+            const rotatedRefresh = parseRefreshCookie(getSetCookieHeaders(refreshRes));
+            if (rotatedRefresh) {
+              response.cookies.set('refresh_token', rotatedRefresh.value, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/',
+                maxAge: rotatedRefresh.maxAge,
+              });
+            }
+            if (!existingDeviceId) {
+              response.cookies.set('device_id', deviceId, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/',
+                maxAge: DEVICE_COOKIE_MAX_AGE,
+              });
+            }
+            return response;
+          }
+        }
+      } catch {
+        // Fallback to login redirect if backend is unreachable.
+      }
+    }
+
     const loginUrl = new URL(`/${locale}/login`, request.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    if (refreshToken) {
+      redirectResponse.cookies.delete('refresh_token');
+    }
+    return redirectResponse;
   }
 
   // Chuyển thẳng về trang cấu hình nếu đã login

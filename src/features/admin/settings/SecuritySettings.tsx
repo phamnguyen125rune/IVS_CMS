@@ -378,9 +378,9 @@ export default function SecuritySettings() {
       <Section
         icon={Clock}
         title="Phiên đăng nhập & Token"
-        description="Thời hạn phiên trên cookie trình duyệt được đồng bộ theo Access Token khi đăng nhập. (Tự động làm mới phiên sẽ bổ sung ở đợt quản lý phiên.)"
+        description="Mọi cơ chế rotation, phát hiện dùng lại token và đa thiết bị đều có thể bật/tắt tùy nhu cầu vận hành."
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Access Token (phút, 5 - 1440)">
             <input
               type="number"
@@ -405,6 +405,37 @@ export default function SecuritySettings() {
               className={inputClass}
             />
           </Field>
+          <Field label="Khoảng đệm đồng bộ đa tab (giây, 0 - 60)">
+            <input
+              type="number"
+              min={0}
+              max={60}
+              disabled={!settings.session.refreshRotationEnabled}
+              value={settings.session.refreshGraceSeconds}
+              onChange={(e) =>
+                updateSection('session', { refreshGraceSeconds: Number(e.target.value) })
+              }
+              className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`}
+            />
+          </Field>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <ToggleRow
+            label="Cho phép đăng nhập đa thiết bị"
+            checked={settings.session.multiDeviceEnabled}
+            onChange={(checked) => updateSection('session', { multiDeviceEnabled: checked })}
+          />
+          <ToggleRow
+            label="Xoay vòng Refresh Token (rotation)"
+            checked={settings.session.refreshRotationEnabled}
+            onChange={(checked) => updateSection('session', { refreshRotationEnabled: checked })}
+          />
+          <ToggleRow
+            label="Phát hiện dùng lại token (reuse)"
+            checked={settings.session.reuseDetectionEnabled}
+            onChange={(checked) => updateSection('session', { reuseDetectionEnabled: checked })}
+          />
         </div>
       </Section>
 
@@ -600,7 +631,7 @@ export default function SecuritySettings() {
             </span>
           </div>
         )}
-        <div className="mt-4 max-w-xs">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-xl">
           <Field label="Thời gian ân hạn khi vai trò bắt buộc 2FA (0 - 30 ngày)">
             <input
               type="number"
@@ -608,6 +639,18 @@ export default function SecuritySettings() {
               max={30}
               value={settings.mfa.gracePeriodDays}
               onChange={(e) => updateSection('mfa', { gracePeriodDays: Number(e.target.value) })}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Số lần nhập sai mã 2FA tối đa mỗi phiên (3 - 10)">
+            <input
+              type="number"
+              min={3}
+              max={10}
+              value={settings.mfa.maxChallengeAttempts}
+              onChange={(e) =>
+                updateSection('mfa', { maxChallengeAttempts: Number(e.target.value) })
+              }
               className={inputClass}
             />
           </Field>
