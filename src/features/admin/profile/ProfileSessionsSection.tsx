@@ -6,6 +6,17 @@ import { useToast } from '@/components/ui';
 import { securityService } from '@/services/security.service';
 import type { ActiveSession } from '@/types/security.type';
 
+function formatRelativeTime(value: string | null): string {
+  if (!value) return 'Không rõ';
+  const date = new Date(value);
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (!Number.isFinite(diffSeconds) || diffSeconds < 0) return date.toLocaleString('vi-VN');
+  if (diffSeconds < 60) return 'Vừa xong';
+  if (diffSeconds < 3600) return `${Math.floor(diffSeconds / 60)} phút trước`;
+  if (diffSeconds < 86400) return `${Math.floor(diffSeconds / 3600)} giờ trước`;
+  return date.toLocaleString('vi-VN');
+}
+
 export default function ProfileSessionsSection() {
   const toast = useToast();
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
@@ -137,7 +148,9 @@ export default function ProfileSessionsSection() {
                   <span>IP: {session.ipAddress || 'Không rõ'}</span>
                   {session.deviceId && <span>Mã thiết bị: {session.deviceId.slice(0, 12)}</span>}
                   {session.lastUsedAt && (
-                    <span>Hoạt động: {new Date(session.lastUsedAt).toLocaleString('vi-VN')}</span>
+                    <span title={new Date(session.lastUsedAt).toLocaleString('vi-VN')}>
+                      Hoạt động: {formatRelativeTime(session.lastUsedAt)}
+                    </span>
                   )}
                 </div>
               </div>

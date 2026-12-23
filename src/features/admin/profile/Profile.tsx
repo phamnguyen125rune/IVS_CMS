@@ -485,11 +485,12 @@ export default function Profile() {
               Đổi mật khẩu
             </button>
           </form>
-
-          <div className="space-y-5 xl:col-span-3">
-            <ProfileMfaSection />
-            <ProfileSessionsSection />
-          </div>
+        </div>
+      )}
+      {!loading && (
+        <div className="space-y-6">
+          <ProfileMfaSection />
+          <ProfileSessionsSection />
         </div>
       )}
       <ConfirmDialog

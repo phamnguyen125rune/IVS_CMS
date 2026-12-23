@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Download,
   KeyRound,
   Loader2,
   RefreshCw,
@@ -55,6 +56,26 @@ export default function ProfileMfaSection() {
       toast.error('Không thể sao chép vào bộ nhớ tạm');
     }
   };
+
+  const handleDownloadRecoveryCodes = (codes: string[]) => {
+    const content = [
+      'MÃ KHÔI PHỤC XÁC THỰC 2 LỚP (2FA)',
+      'Mỗi mã chỉ sử dụng được một lần. Hãy cất giữ ở nơi an toàn.',
+      '',
+      ...codes,
+      '',
+    ].join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '2fa-recovery-codes.txt';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Đã tải xuống file mã khôi phục');
+  };
+
+  const formatSecretGroups = (secret: string) => secret.replace(/(.{4})/g, '$1 ').trim();
 
   const handleBeginSetup = async () => {
     setWorking(true);
@@ -215,8 +236,8 @@ export default function ProfileMfaSection() {
                   Bước 1: Thêm khóa thủ công hoặc mở liên kết trong ứng dụng Authenticator
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded bg-surface px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wider text-text border border-border">
-                    {setupData.secret}
+                  <code className="rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wider text-text">
+                    {formatSecretGroups(setupData.secret)}
                   </code>
                   <button
                     type="button"
@@ -281,14 +302,24 @@ export default function ProfileMfaSection() {
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   Mã khôi phục 2FA (chỉ hiển thị một lần, hãy lưu ở nơi an toàn)
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(recoveryCodes.join('\n'), 'bộ mã khôi phục')}
-                  className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                >
-                  <Copy size={12} />
-                  Sao chép tất cả
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(recoveryCodes.join('\n'), 'bộ mã khôi phục')}
+                    className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Copy size={12} />
+                    Sao chép tất cả
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadRecoveryCodes(recoveryCodes)}
+                    className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Download size={12} />
+                    Tải file .txt
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {recoveryCodes.map((code) => (
