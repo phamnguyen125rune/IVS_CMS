@@ -286,7 +286,8 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             label: 'Quản lý Bảo mật',
             icon: Shield,
             path: '/admin/cai-dat?tab=security',
-            apiLink: 'setting',
+            apiLink: 'security',
+            requiresPermission: true,
           },
           {
             id: 'settings-logs',
