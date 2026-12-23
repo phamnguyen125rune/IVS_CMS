@@ -44,6 +44,26 @@ export interface CaptchaSecuritySettings {
   contactForm: boolean;
 }
 
+export type MfaMode = 'OFF' | 'OPTIONAL' | 'REQUIRED';
+
+export interface MfaSecuritySettings {
+  enabled: boolean;
+  gracePeriodDays: number;
+  recoveryCodesEnabled: boolean;
+}
+
+export interface RoleSecurityPolicy {
+  roleId: number;
+  roleName: string;
+  isSystem: boolean;
+  isProtected: boolean;
+  mfaMode: MfaMode;
+  maxSessions: number;
+  totalUsers: number;
+  mfaEnabledUsers: number;
+  updatedAt?: string | null;
+}
+
 export interface SecurityEnvStatus {
   jwtSecretConfigured: boolean;
   refreshCookieSecure: boolean;
@@ -52,6 +72,7 @@ export interface SecurityEnvStatus {
   googleOAuthConfigured: boolean;
   cloudinaryConfigured: boolean;
   turnstileSecretConfigured: boolean;
+  totpEncryptionKeyConfigured: boolean;
 }
 
 export interface SecuritySettings {
@@ -61,8 +82,41 @@ export interface SecuritySettings {
   oauth: OAuthSecuritySettings;
   otp: OtpSecuritySettings;
   captcha: CaptchaSecuritySettings;
+  mfa: MfaSecuritySettings;
   availableOAuthRoles: string[];
   envStatus: SecurityEnvStatus;
+}
+
+export interface MfaStatus {
+  globalEnabled: boolean;
+  totpKeyConfigured: boolean;
+  enabled: boolean;
+  roleMfaMode: MfaMode;
+  recoveryCodesEnabled: boolean;
+  remainingRecoveryCodes: number;
+  verifiedAt?: string | null;
+  graceDeadline?: string | null;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpauthUri: string;
+  issuer: string;
+}
+
+export interface MfaRecoveryCodesResponse {
+  recoveryCodes: string[];
+}
+
+export interface ActiveSession {
+  sessionId: number;
+  deviceId: string | null;
+  deviceName: string;
+  ipAddress: string | null;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  expiredAt: string | null;
+  current: boolean;
 }
 
 export interface PublicSecurityPolicy {

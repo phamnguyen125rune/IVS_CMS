@@ -12,12 +12,19 @@ import {
   Mail,
   Save,
   Server,
+  ShieldAlert,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 
-import { useToast } from '@/components/ui';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import { securityService } from '@/services/security.service';
-import type { CaptchaLoginMode, SecuritySettings } from '@/types/security.type';
+import type {
+  CaptchaLoginMode,
+  MfaMode,
+  RoleSecurityPolicy,
+  SecuritySettings,
+} from '@/types/security.type';
 
 const inputClass =
   'w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors bg-[var(--surface)] text-[var(--text)] border-[var(--border)] placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)]';
@@ -25,6 +32,10 @@ const inputClass =
 export default function SecuritySettings() {
   const toast = useToast();
   const [settings, setSettings] = useState<SecuritySettings | null>(null);
+  const [rolePolicies, setRolePolicies] = useState<RoleSecurityPolicy[]>([]);
+  const [savingRoleId, setSavingRoleId] = useState<number | null>(null);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+  const [revokingAll, setRevokingAll] = useState(false);
   const [durationsText, setDurationsText] = useState('1, 5, 15, 30, 60');
   const [domainsText, setDomainsText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,8 +46,12 @@ export default function SecuritySettings() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await securityService.getSettings();
+      const [data, roles] = await Promise.all([
+        securityService.getSettings(),
+        securityService.getRolePolicies().catch(() => [] as RoleSecurityPolicy[]),
+      ]);
       setSettings(data);
+      setRolePolicies(roles);
       setDurationsText((data.lockout.durationsMinutes || []).join(', '));
       setDomainsText((data.oauth.allowedDomains || []).join(', '));
     } catch (error) {
@@ -107,6 +122,46 @@ export default function SecuritySettings() {
     }
   };
 
+  const updateRoleDraft = (
+    roleId: number,
+    patch: Partial<Pick<RoleSecurityPolicy, 'mfaMode' | 'maxSessions'>>
+  ) => {
+    setRolePolicies((prev) =>
+      prev.map((role) => (role.roleId === roleId ? { ...role, ...patch } : role))
+    );
+  };
+
+  const handleSaveRolePolicy = async (role: RoleSecurityPolicy) => {
+    setSavingRoleId(role.roleId);
+    try {
+      const updated = await securityService.updateRolePolicy(role.roleId, {
+        mfaMode: role.mfaMode,
+        maxSessions: role.maxSessions,
+      });
+      setRolePolicies((prev) => prev.map((item) => (item.roleId === role.roleId ? updated : item)));
+      toast.success(`Đã cập nhật chính sách bảo mật cho vai trò ${role.roleName}.`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Không thể lưu chính sách theo vai trò.'
+      );
+    } finally {
+      setSavingRoleId(null);
+    }
+  };
+
+  const handleRevokeAllSessions = async () => {
+    setRevokingAll(true);
+    try {
+      const res = await securityService.revokeAllSessions();
+      toast.success(`Đã thu hồi ${res.revokedCount} phiên đăng nhập khác.`);
+      setConfirmRevokeAll(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể thu hồi phiên đăng nhập.');
+    } finally {
+      setRevokingAll(false);
+    }
+  };
+
   if (loading) {
     return (
       <div
@@ -161,6 +216,7 @@ export default function SecuritySettings() {
     { label: 'Google OAuth2', ok: settings.envStatus.googleOAuthConfigured },
     { label: 'Cloudinary', ok: settings.envStatus.cloudinaryConfigured },
     { label: 'Cloudflare Turnstile Secret', ok: settings.envStatus.turnstileSecretConfigured },
+    { label: 'TOTP Encryption Key (2FA)', ok: settings.envStatus.totpEncryptionKeyConfigured },
   ];
 
   return (
@@ -518,6 +574,152 @@ export default function SecuritySettings() {
         </div>
       </Section>
 
+      <Section
+        icon={ShieldCheck}
+        title="Xác thực 2 lớp (2FA / TOTP)"
+        description="Công tắc tổng áp dụng cho toàn hệ thống. Khóa mã hóa TOTP_ENCRYPTION_KEY đặt trong biến môi trường .env."
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ToggleRow
+            label="Bật xác thực 2 lớp toàn cục"
+            checked={settings.mfa.enabled}
+            onChange={(checked) => updateSection('mfa', { enabled: checked })}
+          />
+          <ToggleRow
+            label="Cho phép mã khôi phục dùng một lần"
+            checked={settings.mfa.recoveryCodesEnabled}
+            onChange={(checked) => updateSection('mfa', { recoveryCodesEnabled: checked })}
+          />
+        </div>
+        {!settings.envStatus.totpEncryptionKeyConfigured && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+            <AlertTriangle size={14} className="shrink-0" />
+            <span>
+              Chưa cấu hình <code>TOTP_ENCRYPTION_KEY</code> trong <code>.env</code>. Cần khai báo
+              khóa mã hóa trước khi bật 2FA.
+            </span>
+          </div>
+        )}
+        <div className="mt-4 max-w-xs">
+          <Field label="Thời gian ân hạn khi vai trò bắt buộc 2FA (0 - 30 ngày)">
+            <input
+              type="number"
+              min={0}
+              max={30}
+              value={settings.mfa.gracePeriodDays}
+              onChange={(e) => updateSection('mfa', { gracePeriodDays: Number(e.target.value) })}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+      </Section>
+
+      <Section
+        icon={Users}
+        title="Chính sách 2FA & giới hạn phiên theo vai trò"
+        description="Danh sách vai trò lấy động từ CSDL. Vai trò quản trị cần ít nhất 1 tài khoản đã bật 2FA trước khi đặt Bắt buộc."
+      >
+        {rolePolicies.length === 0 ? (
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            Chưa có dữ liệu vai trò hoặc chưa chạy script SQL tạo bảng{' '}
+            <code>role_security_policies</code>.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--border)' }}>
+                  <th className="py-2 pr-3 font-semibold">Vai trò</th>
+                  <th className="py-2 pr-3 font-semibold">Đã bật 2FA</th>
+                  <th className="py-2 pr-3 font-semibold">Chế độ 2FA</th>
+                  <th className="py-2 pr-3 font-semibold">Số phiên tối đa (0 = không giới hạn)</th>
+                  <th className="py-2 text-right font-semibold">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                {rolePolicies.map((role) => (
+                  <tr key={role.roleId}>
+                    <td className="py-2.5 pr-3">
+                      <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                        {role.roleName}
+                      </span>
+                      {role.isProtected && (
+                        <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Bảo vệ
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3" style={{ color: 'var(--text-secondary)' }}>
+                      {role.mfaEnabledUsers} / {role.totalUsers}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <select
+                        value={role.mfaMode}
+                        onChange={(e) =>
+                          updateRoleDraft(role.roleId, { mfaMode: e.target.value as MfaMode })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="OFF">Tắt</option>
+                        <option value="OPTIONAL">Tự chọn</option>
+                        <option value="REQUIRED">Bắt buộc</option>
+                      </select>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={role.maxSessions}
+                        onChange={(e) =>
+                          updateRoleDraft(role.roleId, { maxSessions: Number(e.target.value) })
+                        }
+                        className={inputClass}
+                      />
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveRolePolicy(role)}
+                        disabled={savingRoleId === role.roleId}
+                        className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 font-semibold transition hover:opacity-90 disabled:opacity-50"
+                        style={{
+                          borderColor: 'var(--border)',
+                          background: 'var(--surface-secondary)',
+                          color: 'var(--text)',
+                        }}
+                      >
+                        {savingRoleId === role.roleId ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Save size={13} />
+                        )}
+                        Lưu
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        icon={ShieldAlert}
+        title="Thu hồi phiên khẩn cấp"
+        description="Đăng xuất toàn bộ các phiên đang hoạt động trên hệ thống (giữ lại thiết bị hiện tại của bạn)."
+      >
+        <button
+          type="button"
+          onClick={() => setConfirmRevokeAll(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+        >
+          <ShieldAlert size={14} />
+          Thu hồi tất cả phiên khác
+        </button>
+      </Section>
+
       <div
         className="rounded-xl border border-dashed px-4 py-3 text-xs"
         style={{
@@ -525,9 +727,21 @@ export default function SecuritySettings() {
           color: 'var(--text-secondary)',
         }}
       >
-        Giai đoạn tiếp theo sẽ bổ sung: xác thực 2 lớp (TOTP) bật/tắt theo từng vai trò, quản lý
-        phiên đa thiết bị và giới hạn dung lượng upload động.
+        Tồn đọng Phase sau: giới hạn dung lượng upload động, chuyển bộ đếm OTP và khóa Gmail ra
+        DB/Redis, giới hạn tần suất (rate limit) và IP allowlist cho trang quản trị.
       </div>
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        onClose={() => setConfirmRevokeAll(false)}
+        onConfirm={() => void handleRevokeAllSessions()}
+        title="Xác nhận thu hồi toàn bộ phiên"
+        message="Tất cả người dùng khác sẽ bị buộc đăng xuất khi phiên hiện tại hết hạn làm mới. Chỉ thiết bị hiện tại của bạn được giữ lại."
+        confirmText="Thu hồi ngay"
+        cancelText="Hủy bỏ"
+        danger
+        loading={revokingAll}
+      />
     </div>
   );
 }

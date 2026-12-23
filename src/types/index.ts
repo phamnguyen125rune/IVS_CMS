@@ -29,9 +29,14 @@ export interface UserLogin {
 }
 
 export interface AuthResponse {
-  access_token: string;
+  access_token?: string;
   expires_in?: number;
-  user: UserLogin;
+  user?: UserLogin;
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
+  mfaTicket?: string;
+  mfaSetupRecommended?: boolean;
+  mfaGraceDeadline?: string | null;
 }
 
 // ----------------------------

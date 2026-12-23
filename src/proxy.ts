@@ -11,19 +11,33 @@ const PUBLIC_FILE_REGEX = /\.(.*)$/;
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. PROXY API SANG JAVA: Đính kèm HttpOnly Cookie vào Header Authorization
+  // 1. PROXY API SANG JAVA: Đính kèm HttpOnly Cookie vào Header Authorization & Device ID
   if (pathname.startsWith('/api/v1')) {
     const token = request.cookies.get('session_token')?.value;
+    const existingDeviceId = request.cookies.get('device_id')?.value;
+    const deviceId = existingDeviceId || crypto.randomUUID();
     const headers = new Headers(request.headers);
 
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
+    headers.set('X-Device-Id', deviceId);
 
     const backendUrl = getBackendApiBaseUrl();
-    return NextResponse.rewrite(new URL(`${backendUrl}${pathname}${request.nextUrl.search}`), {
-      request: { headers },
-    });
+    const response = NextResponse.rewrite(
+      new URL(`${backendUrl}${pathname}${request.nextUrl.search}`),
+      { request: { headers } }
+    );
+    if (!existingDeviceId) {
+      response.cookies.set('device_id', deviceId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
+    return response;
   }
 
   // 2. Bỏ qua không cần kiểm tra nếu là API nội bộ khác hoặc tài nguyên tĩnh

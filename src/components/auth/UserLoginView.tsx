@@ -23,6 +23,9 @@ export default function UserLoginView() {
   const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+  const [mfaTicket, setMfaTicket] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaMode, setMfaMode] = useState<'none' | 'verify'>('none');
 
   const showLoginCaptcha = Boolean(
     publicPolicy?.captchaEnabled &&
@@ -72,6 +75,17 @@ export default function UserLoginView() {
       if (!res.ok) {
         throw new Error(data?.message || 'Email hoặc mật khẩu không đúng.');
       }
+      if (data?.mfaRequired && data?.mfaTicket) {
+        setMfaTicket(data.mfaTicket);
+        setMfaCode('');
+        setMfaMode('verify');
+        return;
+      }
+      if (data?.mfaSetupRequired) {
+        throw new Error(
+          'Vai trò của bạn bắt buộc thiết lập 2FA. Vui lòng đăng nhập tại trang quản trị để kích hoạt.'
+        );
+      }
       setFailedLoginCount(0);
       setRequireLoginCaptcha(false);
       setCaptchaToken('');
@@ -86,6 +100,32 @@ export default function UserLoginView() {
       setCaptchaToken('');
       setCaptchaResetSignal((value) => value + 1);
       setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyMfa = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/mfa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Mã xác thực 2FA không hợp lệ.');
+      }
+      setMfaMode('none');
+      setMfaTicket('');
+      setMfaCode('');
+      router.push(callbackUrl);
+      router.refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Xác thực 2FA thất bại.');
     } finally {
       setLoading(false);
     }
@@ -125,51 +165,78 @@ export default function UserLoginView() {
           <div className="h-px flex-1 bg-slate-200" />
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email</label>
-            <input
-              type="text"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              required
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
-            />
-          </div>
-          {showLoginCaptcha && publicPolicy && (
-            <div className="flex justify-center">
-              <TurnstileWidget
-                siteKey={publicPolicy.captchaSiteKey}
-                onVerify={handleCaptchaVerify}
-                onExpire={handleCaptchaExpire}
-                onError={handleCaptchaExpire}
-                resetSignal={captchaResetSignal}
-                theme="light"
+        {mfaMode === 'verify' ? (
+          <form onSubmit={handleVerifyMfa} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Mã xác thực 2FA hoặc mã khôi phục
+              </label>
+              <input
+                type="text"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                placeholder="000000 hoặc XXXX-XXXX"
+                required
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-widest text-slate-900 outline-none focus:border-blue-500"
               />
             </div>
-          )}
-          {error && <p className="text-xs text-red-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-          >
-            <LogIn size={16} />
-            {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-          </button>
-        </form>
+            {error && <p className="text-xs text-red-600">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              <LogIn size={16} />
+              {loading ? 'Đang xác minh...' : 'Xác nhận đăng nhập'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email</label>
+              <input
+                type="text"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                required
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
+              />
+            </div>
+            {showLoginCaptcha && publicPolicy && (
+              <div className="flex justify-center">
+                <TurnstileWidget
+                  siteKey={publicPolicy.captchaSiteKey}
+                  onVerify={handleCaptchaVerify}
+                  onExpire={handleCaptchaExpire}
+                  onError={handleCaptchaExpire}
+                  resetSignal={captchaResetSignal}
+                  theme="light"
+                />
+              </div>
+            )}
+            {error && <p className="text-xs text-red-600">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              <LogIn size={16} />
+              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

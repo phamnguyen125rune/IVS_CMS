@@ -20,15 +20,33 @@ import { securityService } from '@/services/security.service';
 import type { PublicSecurityPolicy } from '@/types/security.type';
 import { clearUserSessionToken } from '@/utils/session-auth';
 
-type ModalStep = 'forgot-email' | 'forgot-otp' | 'reset-password' | 'reset-success' | null;
+type ModalStep =
+  | 'forgot-email'
+  | 'forgot-otp'
+  | 'reset-password'
+  | 'reset-success'
+  | 'mfa-verify'
+  | 'mfa-setup'
+  | null;
 
 interface ResetVerifyResponse {
   email: string;
   resetToken: string;
 }
 
+interface MfaSetupTicketResponse {
+  secret: string;
+  otpauthUri: string;
+  issuer: string;
+}
+
 interface UserLoginResponse {
   mustChangePassword?: boolean;
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
+  mfaTicket?: string;
+  mfaSetupRecommended?: boolean;
+  mfaGraceDeadline?: string | null;
   accessToken?: string;
   user?: {
     role?: {
@@ -70,6 +88,9 @@ export default function AuthPage() {
   const [loginCaptchaResetSignal, setLoginCaptchaResetSignal] = useState(0);
   const [forgotCaptchaToken, setForgotCaptchaToken] = useState('');
   const [forgotCaptchaResetSignal, setForgotCaptchaResetSignal] = useState(0);
+  const [mfaTicket, setMfaTicket] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaSetupData, setMfaSetupData] = useState<MfaSetupTicketResponse | null>(null);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const otpValue = useMemo(() => otp.join(''), [otp]);
@@ -171,6 +192,23 @@ export default function AuthPage() {
     resetFeedback();
   };
 
+  const finishAuthenticatedLogin = (data: UserLoginResponse) => {
+    setFailedLoginCount(0);
+    setRequireLoginCaptcha(false);
+    setLoginCaptchaToken('');
+    setMfaTicket('');
+    setMfaCode('');
+    setMfaSetupData(null);
+    permissionService.clearPermissionCache();
+    clearUserSessionToken();
+    const isAdmin = isAdminRoleName(data.user?.role?.name);
+    const profilePath = `/${language}/admin/ho-so`;
+    const defaultPath = isAdmin ? callbackUrl || `/${language}/admin/nhan-su` : profilePath;
+
+    router.refresh();
+    router.push(data.mustChangePassword || data.mfaSetupRecommended ? profilePath : defaultPath);
+  };
+
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     resetFeedback();
@@ -189,17 +227,24 @@ export default function AuthPage() {
           ...(showLoginCaptcha ? { captchaToken: loginCaptchaToken } : {}),
         }),
       });
-      setFailedLoginCount(0);
-      setRequireLoginCaptcha(false);
-      setLoginCaptchaToken('');
-      permissionService.clearPermissionCache();
-      clearUserSessionToken();
-      const isAdmin = isAdminRoleName(data.user?.role?.name);
-      const profilePath = `/${language}/admin/ho-so`;
-      const defaultPath = isAdmin ? callbackUrl || `/${language}/admin/nhan-su` : profilePath;
-
-      router.refresh();
-      router.push(data.mustChangePassword ? profilePath : defaultPath);
+      if (data.mfaRequired && data.mfaTicket) {
+        setMfaTicket(data.mfaTicket);
+        setMfaCode('');
+        openModal('mfa-verify');
+        return;
+      }
+      if (data.mfaSetupRequired && data.mfaTicket) {
+        setMfaTicket(data.mfaTicket);
+        setMfaCode('');
+        const setup = await request<MfaSetupTicketResponse>('/api/auth/mfa/setup-ticket/begin', {
+          method: 'POST',
+          body: JSON.stringify({ mfaTicket: data.mfaTicket }),
+        });
+        setMfaSetupData(setup);
+        openModal('mfa-setup');
+        return;
+      }
+      finishAuthenticatedLogin(data);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đăng nhập không thành công';
       setFailedLoginCount((count) => count + 1);
@@ -209,6 +254,40 @@ export default function AuthPage() {
       setLoginCaptchaToken('');
       setLoginCaptchaResetSignal((value) => value + 1);
       setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyMfa = async (event: FormEvent) => {
+    event.preventDefault();
+    resetFeedback();
+    setIsLoading(true);
+    try {
+      const data = await request<UserLoginResponse>('/api/auth/mfa/verify', {
+        method: 'POST',
+        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
+      });
+      finishAuthenticatedLogin(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Mã xác thực 2FA không hợp lệ');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleConfirmMfaSetup = async (event: FormEvent) => {
+    event.preventDefault();
+    resetFeedback();
+    setIsLoading(true);
+    try {
+      const data = await request<UserLoginResponse>('/api/auth/mfa/setup-ticket/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
+      });
+      finishAuthenticatedLogin(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xác nhận thiết lập 2FA');
     } finally {
       setIsLoading(false);
     }
@@ -454,6 +533,66 @@ export default function AuthPage() {
                   </div>
                 )}
                 <PrimaryButton loading={isLoading}>Gửi mã xác minh</PrimaryButton>
+              </form>
+            )}
+
+            {modalStep === 'mfa-verify' && (
+              <form className="space-y-5 pt-2" onSubmit={handleVerifyMfa}>
+                <ModalHeader
+                  icon={<ShieldCheck size={24} />}
+                  title="Xác thực 2 lớp (2FA)"
+                  subtitle="Nhập mã 6 chữ số từ ứng dụng Authenticator hoặc mã khôi phục dùng một lần."
+                />
+                {error && <Alert tone="error" message={error} />}
+                <Field label="Mã xác thực 2FA / Mã khôi phục">
+                  <input
+                    type="text"
+                    value={mfaCode}
+                    onChange={(event) => setMfaCode(event.target.value)}
+                    className={`${inputClass} text-center font-mono tracking-widest`}
+                    placeholder="000000 hoặc XXXX-XXXX"
+                    autoFocus
+                    required
+                  />
+                </Field>
+                <PrimaryButton loading={isLoading}>Xác nhận đăng nhập</PrimaryButton>
+              </form>
+            )}
+
+            {modalStep === 'mfa-setup' && mfaSetupData && (
+              <form className="space-y-4 pt-2" onSubmit={handleConfirmMfaSetup}>
+                <ModalHeader
+                  icon={<ShieldCheck size={24} />}
+                  title="Bắt buộc bật 2FA"
+                  subtitle="Vai trò của bạn đã hết hạn ân hạn. Hãy thêm khóa sau vào ứng dụng Authenticator."
+                />
+                {error && <Alert tone="error" message={error} />}
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
+                  <code className="block break-all font-mono text-xs font-bold tracking-wider text-slate-900">
+                    {mfaSetupData.secret}
+                  </code>
+                  <a
+                    href={mfaSetupData.otpauthUri}
+                    className="inline-block text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    Mở ứng dụng Authenticator
+                  </a>
+                </div>
+                <Field label="Nhập mã 6 chữ số để hoàn tất">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(event) =>
+                      setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    className={`${inputClass} text-center font-mono tracking-[0.2em]`}
+                    placeholder="000000"
+                    required
+                  />
+                </Field>
+                <PrimaryButton loading={isLoading}>Kích hoạt và đăng nhập</PrimaryButton>
               </form>
             )}
 

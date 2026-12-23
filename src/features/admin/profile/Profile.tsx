@@ -13,6 +13,8 @@ import {
   UserRound,
 } from 'lucide-react';
 import { ConfirmDialog, useToast } from '@/components/ui';
+import ProfileMfaSection from '@/features/admin/profile/ProfileMfaSection';
+import ProfileSessionsSection from '@/features/admin/profile/ProfileSessionsSection';
 import { UserGender, UserResponse } from '@/types/user.type';
 import { calculateAge } from '@/features/admin/profile/utils/age';
 import { resolveAssetUrl } from '@/utils/asset-url';
@@ -483,6 +485,11 @@ export default function Profile() {
               Đổi mật khẩu
             </button>
           </form>
+
+          <div className="space-y-5 xl:col-span-3">
+            <ProfileMfaSection />
+            <ProfileSessionsSection />
+          </div>
         </div>
       )}
       <ConfirmDialog

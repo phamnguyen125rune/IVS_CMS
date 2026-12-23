@@ -22,9 +22,14 @@ function OAuthCallbackContent() {
       body: JSON.stringify({ code }),
     })
       .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
           throw new Error(data?.message || 'Đăng nhập Google thất bại.');
+        }
+        if (data?.mfaRequired || data?.mfaSetupRequired) {
+          throw new Error(
+            'Tài khoản này yêu cầu xác thực 2FA. Vui lòng hoàn tất xác minh ở trang đăng nhập.'
+          );
         }
         if (cancelled) return;
         const savedTarget = sessionStorage.getItem('oauth_callback_url');
