@@ -16,10 +16,7 @@ import {
 } from 'lucide-react';
 import type { Banner, ReqCreateBannerDTO, ReqUpdateBannerDTO } from '@/types/banner.type';
 import type { HomeContentState } from '@/types/home-setting.type';
-import {
-  buildHomeContentState,
-  serializeHomeContentState,
-} from '@/types/home-setting.type';
+import { buildHomeContentState, serializeHomeContentState } from '@/types/home-setting.type';
 import { ConfirmDialog, useToast } from '@/components/ui';
 import { bannerService } from '@/services/banner.service';
 import { homeSettingService } from '@/services/home-setting.service';
@@ -309,7 +306,10 @@ export default function BannerManagement() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+              <label
+                className="flex items-center gap-2 text-xs font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 <span>Số lượng tối đa:</span>
                 <input
                   type="number"
@@ -333,7 +333,10 @@ export default function BannerManagement() {
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+              <label
+                className="flex items-center gap-2 text-xs font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 <span>Tự động chuyển (giây):</span>
                 <input
                   type="number"
@@ -343,7 +346,9 @@ export default function BannerManagement() {
                   value={Math.round(homeContent.autoSlideInterval / 1000)}
                   onChange={(e) => {
                     const secs = Number(e.target.value);
-                    const clamped = Number.isNaN(secs) ? 0 : Math.min(60, Math.max(0, Math.round(secs)));
+                    const clamped = Number.isNaN(secs)
+                      ? 0
+                      : Math.min(60, Math.max(0, Math.round(secs)));
                     setHomeContent((prev) => ({
                       ...prev,
                       autoSlideInterval: clamped * 1000,
@@ -375,267 +380,267 @@ export default function BannerManagement() {
           </div>
 
           {/* Stats Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
-          className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--primary-light)',
-              color: 'var(--primary-text)',
-            }}
-          >
-            <Layers size={22} />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono" style={{ color: 'var(--text)' }}>
-              {totalCount}
-            </div>
-            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Tổng số Banner
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--success-light)',
-              color: 'var(--success)',
-            }}
-          >
-            <CheckCircle2 size={22} />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono" style={{ color: 'var(--success)' }}>
-              {activeCount}
-            </div>
-            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Đang hoạt động trên web
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--surface-secondary)',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <EyeOff size={22} />
-          </div>
-          <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div
-              className="text-2xl font-bold font-mono"
+              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
+              style={{
+                background: 'var(--surface)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--primary-light)',
+                  color: 'var(--primary-text)',
+                }}
+              >
+                <Layers size={22} />
+              </div>
+              <div>
+                <div className="text-2xl font-bold font-mono" style={{ color: 'var(--text)' }}>
+                  {totalCount}
+                </div>
+                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Tổng số Banner
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
+              style={{
+                background: 'var(--surface)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--success-light)',
+                  color: 'var(--success)',
+                }}
+              >
+                <CheckCircle2 size={22} />
+              </div>
+              <div>
+                <div className="text-2xl font-bold font-mono" style={{ color: 'var(--success)' }}>
+                  {activeCount}
+                </div>
+                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Đang hoạt động trên web
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
+              style={{
+                background: 'var(--surface)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--surface-secondary)',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <EyeOff size={22} />
+              </div>
+              <div>
+                <div
+                  className="text-2xl font-bold font-mono"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {inactiveCount}
+                </div>
+                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Đang tạm ẩn
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Filter and Search Bar */}
+          <div
+            className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl border"
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-md">
+              <Search
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2"
+                style={{ color: 'var(--text-muted)' }}
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Tìm kiếm theo tiêu đề, phụ đề..."
+                className="w-full pl-10 pr-4 py-2 rounded-xl border text-xs outline-none transition-colors"
+                style={{
+                  background: 'var(--surface-secondary)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
+              />
+            </div>
+
+            {/* Status Filter & Refresh */}
+            <div className="flex items-center gap-2">
+              <div
+                className="flex items-center rounded-xl p-1 text-xs border"
+                style={{
+                  background: 'var(--surface-secondary)',
+                  borderColor: 'var(--border)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setPage(1);
+                  }}
+                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
+                  style={
+                    statusFilter === 'ALL'
+                      ? {
+                          background: 'var(--surface)',
+                          color: 'var(--text)',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        }
+                      : {
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  Tất cả
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ACTIVE');
+                    setPage(1);
+                  }}
+                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
+                  style={
+                    statusFilter === 'ACTIVE'
+                      ? {
+                          background: 'var(--success-light)',
+                          color: 'var(--success)',
+                          fontWeight: 600,
+                        }
+                      : {
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  Đang bật
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('INACTIVE');
+                    setPage(1);
+                  }}
+                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
+                  style={
+                    statusFilter === 'INACTIVE'
+                      ? {
+                          background: 'var(--surface)',
+                          color: 'var(--text-secondary)',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        }
+                      : {
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  Đã ẩn
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={fetchBanners}
+                className="p-2.5 rounded-xl border transition-colors hover:opacity-80"
+                style={{
+                  background: 'var(--surface-secondary)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-secondary)',
+                }}
+                title="Làm mới"
+              >
+                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+              </button>
+            </div>
+          </div>
+
+          {/* Table */}
+          <BannerTable
+            banners={banners}
+            loading={loading}
+            onEdit={(banner) => {
+              setEditingBanner(banner);
+              setIsFormOpen(true);
+            }}
+            onDelete={(id) => setDeleteConfirmId(id)}
+            onToggleStatus={handleToggleStatus}
+            onPreview={(banner) => setPreviewingBanner(banner)}
+          />
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div
+              className="flex items-center justify-between px-2 text-xs"
               style={{ color: 'var(--text-secondary)' }}
             >
-              {inactiveCount}
+              <div>
+                Trang{' '}
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                  {page}
+                </span>{' '}
+                / {totalPages} (Tổng {totalCount} banner)
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    background: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    background: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  Sau
+                </button>
+              </div>
             </div>
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Đang tạm ẩn
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div
-        className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl border"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search
-            size={16}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2"
-            style={{ color: 'var(--text-muted)' }}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm kiếm theo tiêu đề, phụ đề..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border text-xs outline-none transition-colors"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-              color: 'var(--text)',
-            }}
-          />
-        </div>
-
-        {/* Status Filter & Refresh */}
-        <div className="flex items-center gap-2">
-          <div
-            className="flex items-center rounded-xl p-1 text-xs border"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('ALL');
-                setPage(1);
-              }}
-              className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-              style={
-                statusFilter === 'ALL'
-                  ? {
-                      background: 'var(--surface)',
-                      color: 'var(--text)',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    }
-                  : {
-                      color: 'var(--text-secondary)',
-                    }
-              }
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('ACTIVE');
-                setPage(1);
-              }}
-              className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-              style={
-                statusFilter === 'ACTIVE'
-                  ? {
-                      background: 'var(--success-light)',
-                      color: 'var(--success)',
-                      fontWeight: 600,
-                    }
-                  : {
-                      color: 'var(--text-secondary)',
-                    }
-              }
-            >
-              Đang bật
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('INACTIVE');
-                setPage(1);
-              }}
-              className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-              style={
-                statusFilter === 'INACTIVE'
-                  ? {
-                      background: 'var(--surface)',
-                      color: 'var(--text-secondary)',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    }
-                  : {
-                      color: 'var(--text-secondary)',
-                    }
-              }
-            >
-              Đã ẩn
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={fetchBanners}
-            className="p-2.5 rounded-xl border transition-colors hover:opacity-80"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-              color: 'var(--text-secondary)',
-            }}
-            title="Làm mới"
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
-
-      {/* Table */}
-      <BannerTable
-        banners={banners}
-        loading={loading}
-        onEdit={(banner) => {
-          setEditingBanner(banner);
-          setIsFormOpen(true);
-        }}
-        onDelete={(id) => setDeleteConfirmId(id)}
-        onToggleStatus={handleToggleStatus}
-        onPreview={(banner) => setPreviewingBanner(banner)}
-      />
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div
-          className="flex items-center justify-between px-2 text-xs"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          <div>
-            Trang{' '}
-            <span className="font-semibold" style={{ color: 'var(--text)' }}>
-              {page}
-            </span>{' '}
-            / {totalPages} (Tổng {totalCount} banner)
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-              }}
-            >
-              Trước
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-              }}
-            >
-              Sau
-            </button>
-          </div>
-        </div>
-      )}
+          )}
         </>
       ) : (
         <HomeContentEditor

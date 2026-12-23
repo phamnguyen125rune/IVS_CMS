@@ -72,10 +72,7 @@ export default function ImageSourceField({
 
   return (
     <div className="space-y-2">
-      <label
-        className="block text-xs font-semibold"
-        style={{ color: 'var(--text-secondary)' }}
-      >
+      <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
         {label} {required && <span style={{ color: 'var(--error)' }}>*</span>}
       </label>
 
@@ -138,11 +135,7 @@ export default function ImageSourceField({
           className="relative inline-flex items-center gap-3 p-2 rounded-xl border"
           style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <img
-            src={value}
-            alt={label}
-            className="w-24 h-16 rounded-lg object-cover bg-slate-100"
-          />
+          <img src={value} alt={label} className="w-24 h-16 rounded-lg object-cover bg-slate-100" />
           <button
             type="button"
             onClick={() => onChange('')}

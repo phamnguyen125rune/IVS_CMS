@@ -214,8 +214,8 @@ export default function BannerMediaPickerModal({
               </div>
               {legacyLocalCount > 0 && (
                 <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
-                  * Đã ẩn {legacyLocalCount} ảnh cũ lưu local (<code>uploads/...</code>) vì hệ
-                  thống đã chuyển sang Cloudinary.
+                  * Đã ẩn {legacyLocalCount} ảnh cũ lưu local (<code>uploads/...</code>) vì hệ thống
+                  đã chuyển sang Cloudinary.
                 </p>
               )}
             </div>

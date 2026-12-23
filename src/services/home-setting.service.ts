@@ -40,8 +40,7 @@ export const homeSettingService = {
       const mime = (item.mimeType || '').toLowerCase();
       const ext = (item.fileType || '').toLowerCase();
       return (
-        mime.startsWith('image/') ||
-        ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)
+        mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)
       );
     });
   },

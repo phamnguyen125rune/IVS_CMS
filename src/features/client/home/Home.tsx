@@ -31,11 +31,7 @@ import { homeSettingService } from '@/services/home-setting.service';
 import type { Banner, StatsItem } from '@/types/banner.type';
 import type { ResPostListDTO } from '@/types/post.type';
 import type { GeneralInfo } from '@/types/setting.type';
-import type {
-  HomeContentState,
-  HomeIconName,
-  SectionBgVariant,
-} from '@/types/home-setting.type';
+import type { HomeContentState, HomeIconName, SectionBgVariant } from '@/types/home-setting.type';
 import { buildHomeContentState } from '@/types/home-setting.type';
 
 function resolveSectionBg(
@@ -185,8 +181,7 @@ export default function Home() {
   }, []);
 
   const visibleBanners = banners.slice(0, homeContent.maxBanners);
-  const safeBannerIdx =
-    visibleBanners.length > 0 ? currentBannerIdx % visibleBanners.length : 0;
+  const safeBannerIdx = visibleBanners.length > 0 ? currentBannerIdx % visibleBanners.length : 0;
 
   // Banner auto-slider timer (respects maxBanners and autoSlideInterval; 0 = disabled)
   useEffect(() => {
@@ -378,9 +373,7 @@ export default function Home() {
                   type="button"
                   onClick={() => setCurrentBannerIdx(bIdx)}
                   className={`h-2 rounded-full transition-all ${
-                    safeBannerIdx === bIdx
-                      ? 'w-8 bg-blue-500'
-                      : 'w-2 bg-white/30 hover:bg-white/50'
+                    safeBannerIdx === bIdx ? 'w-8 bg-blue-500' : 'w-2 bg-white/30 hover:bg-white/50'
                   }`}
                   aria-label={`Chuyển sang banner ${bIdx + 1}`}
                 />
@@ -813,10 +806,7 @@ export default function Home() {
                                 {t.name}
                               </div>
 
-                              <div
-                                className="text-xs"
-                                style={{ color: 'var(--dark-text-muted)' }}
-                              >
+                              <div className="text-xs" style={{ color: 'var(--dark-text-muted)' }}>
                                 {t.role}
                               </div>
                             </div>
@@ -1073,9 +1063,7 @@ export default function Home() {
                   <Link
                     to={blk.secondaryButtonUrl || '/gioi-thieu'}
                     className={`inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm border transition-all ${
-                      isDark
-                        ? 'border-white/30 text-white hover:bg-white/10'
-                        : 'hover:opacity-85'
+                      isDark ? 'border-white/30 text-white hover:bg-white/10' : 'hover:opacity-85'
                     }`}
                     style={
                       !isDark
