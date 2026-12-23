@@ -648,7 +648,9 @@ export default function Contacts({ mode = 'forms' }: { mode?: 'forms' | 'categor
               color: 'var(--text-secondary)',
             }}
           >
-            {mode === 'categories' ? 'Quản lý các lựa chọn danh mục tư vấn.' : `${newCount} đơn tư vấn mới chờ xử lý`}
+            {mode === 'categories'
+              ? 'Quản lý các lựa chọn danh mục tư vấn.'
+              : `${newCount} đơn tư vấn mới chờ xử lý`}
           </p>
         </div>
       </div>
@@ -1618,8 +1620,9 @@ export default function Contacts({ mode = 'forms' }: { mode?: 'forms' | 'categor
                     <DetailField
                       label="Danh mục yêu cầu"
                       value={
-                        categories.find((category) => category.formCategoryId === viewContact.formCategoryId)?.categoryName ||
-                        '—'
+                        categories.find(
+                          (category) => category.formCategoryId === viewContact.formCategoryId
+                        )?.categoryName || '—'
                       }
                     />
 
@@ -1628,7 +1631,10 @@ export default function Contacts({ mode = 'forms' }: { mode?: 'forms' | 'categor
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <DetailField label="Mã biểu mẫu" value={viewContact.formCode || '—'} />
-                    <DetailField label="Trạng thái" value={statusConfig[getStatus(viewContact)]?.label || getStatus(viewContact)} />
+                    <DetailField
+                      label="Trạng thái"
+                      value={statusConfig[getStatus(viewContact)]?.label || getStatus(viewContact)}
+                    />
                   </div>
 
                   <div>

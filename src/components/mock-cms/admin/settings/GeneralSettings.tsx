@@ -116,13 +116,13 @@ export default function GeneralSettings({ info, onChange }: GeneralSettingsProps
     try {
       const response = await apiFetch<MediaResponse>('/api/v1/media?fileType=image');
       const items = Array.isArray(response) ? response : response.data || response.result || [];
-      setMediaPickerItems(items.filter((media) => media.mimeType?.toLowerCase().startsWith('image/')));
+      setMediaPickerItems(
+        items.filter((media) => media.mimeType?.toLowerCase().startsWith('image/'))
+      );
     } catch (error) {
       console.error('Lỗi khi tải thư viện Media:', error);
       setMediaPickerItems([]);
-      setMediaPickerError(
-        error instanceof Error ? error.message : 'Không thể tải thư viện Media.'
-      );
+      setMediaPickerError(error instanceof Error ? error.message : 'Không thể tải thư viện Media.');
     } finally {
       setMediaPickerLoading(false);
     }
@@ -871,10 +871,7 @@ Thứ 7: 08:00 - 12:00`}
                   })}
                 </div>
               ) : (
-                <p
-                  className="py-10 text-center text-sm"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+                <p className="py-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
                   {mediaPickerItems.length
                     ? 'Không tìm thấy ảnh phù hợp.'
                     : 'Chưa có hình ảnh trong thư viện Media.'}
