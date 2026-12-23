@@ -75,7 +75,7 @@ Các biến môi trường cần thiết (khai báo trong `.env.local`):
 
 | Biến                          | Mục đích                 | Ví dụ                   |
 | ----------------------------- | ------------------------ | ----------------------- |
-| `JAVA_API_URL`                | Địa chỉ Java Spring Boot | `http://localhost:8080` |
+| `BACKEND_API_URL`             | Origin của backend       | `http://localhost:8080` |
 | `STORAGE_TYPE`                | Chiến lược lưu file      | `local` hoặc `s3`       |
 | `S3_BUCKET_NAME`              | Tên S3 bucket            | `cms-media-bucket`      |
 | `S3_REGION`                   | AWS region               | `ap-southeast-1`        |

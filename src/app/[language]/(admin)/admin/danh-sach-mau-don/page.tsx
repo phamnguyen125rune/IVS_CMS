@@ -1,4 +1,4 @@
-import FormTemplateManagement from '@/components/mock-cms/admin/contact/FormTemplateManagement';
+import FormTemplateManagement from '@/features/admin/contacts/components/FormTemplateManagement';
 
 export const metadata = {
   title: 'Quản lý Danh sách mẫu đơn | CMS Admin',

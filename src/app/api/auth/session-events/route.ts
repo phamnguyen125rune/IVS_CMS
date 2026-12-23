@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,7 @@ export async function GET() {
     return NextResponse.json({ message: 'Bạn chưa đăng nhập' }, { status: 401 });
   }
 
-  const backendUrl =
-    process.env.JAVA_API_URL || process.env.BACKEND_API_URL || 'http://localhost:8080';
+  const backendUrl = getBackendApiBaseUrl();
 
   try {
     const response = await fetch(`${backendUrl}/api/v1/auth/session-events`, {

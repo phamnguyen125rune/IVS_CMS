@@ -136,7 +136,7 @@ Dùng cho: **hằng số cố định trong suốt vòng đời ứng dụng** �
 
 ```typescript
 // ✅ Đúng — hằng số cấu hình, không thay đổi khi runtime
-const JAVA_API_URL = 'http://localhost:8080';
+const BACKEND_API_URL = 'http://localhost:8080';
 const MAX_RETRY_COUNT = 3;
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -176,7 +176,7 @@ PingButton.tsx    → export default function PingButton()
 | React Component          | PascalCase       | `UserCard`, `LoginPage`             |
 | Class / Interface / Type | PascalCase       | `AuthService`, `UserProfile`        |
 | Hàm / Biến / Param       | camelCase        | `fetchUsers`, `isLoading`, `userId` |
-| Hằng số bất biến         | UPPER_SNAKE_CASE | `JAVA_API_URL`, `MAX_RETRY`         |
+| Hằng số bất biến         | UPPER_SNAKE_CASE | `BACKEND_API_URL`, `MAX_RETRY`      |
 | File component           | PascalCase       | `UserCard.tsx`, `Navbar.tsx`        |
 | File service / util      | kebab-case       | `user.service.ts`, `api-client.ts`  |
 | Thư mục route            | kebab-case       | `ping-result/`, `user-detail/`      |

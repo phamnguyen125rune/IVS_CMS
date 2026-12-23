@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
 
 const SUPPORTED_LOCALES = ['vi', 'en', 'ja'] as const;
 const DEFAULT_LOCALE = 'vi';
@@ -19,8 +20,7 @@ export function proxy(request: NextRequest) {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const backendUrl =
-      process.env.JAVA_API_URL || process.env.BACKEND_API_URL || 'http://localhost:8080';
+    const backendUrl = getBackendApiBaseUrl();
     return NextResponse.rewrite(new URL(`${backendUrl}${pathname}${request.nextUrl.search}`), {
       request: { headers },
     });
