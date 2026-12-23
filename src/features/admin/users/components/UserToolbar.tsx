@@ -1,16 +1,17 @@
-import { ArrowLeft, Plus, Search, Trash2, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { FormEvent } from 'react';
 import { UserRoleOption } from '@/types/user.type';
+import { UserTab } from '../hooks/useUsers';
+import { getRoleLabel } from '../utils/user.utils';
 
 interface UserToolbarProps {
-  showDeleted: boolean;
+  activeTab: UserTab;
   deletedCount: number;
   searchInput: string;
   searchKeyword: string;
   roleFilter: string;
   roles: UserRoleOption[];
-  onToggleDeleted: () => void;
-  onCreate: () => void;
+  onTabChange: (tab: UserTab) => void;
   onSearchInputChange: (value: string) => void;
   onSearchSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClearSearch: () => void;
@@ -18,58 +19,64 @@ interface UserToolbarProps {
 }
 
 export default function UserToolbar({
-  showDeleted,
+  activeTab,
   deletedCount,
   searchInput,
   searchKeyword,
   roleFilter,
   roles,
-  onToggleDeleted,
-  onCreate,
+  onTabChange,
   onSearchInputChange,
   onSearchSubmit,
   onClearSearch,
   onRoleFilterChange,
 }: UserToolbarProps) {
-  return (
-    <div
-      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
-      style={{
-        borderColor: 'var(--border)',
-        background: 'var(--surface)',
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onToggleDeleted}
-          className="flex min-h-10 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors hover:bg-slate-50"
-          style={{
-            borderColor: 'var(--border)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {showDeleted ? <ArrowLeft size={15} /> : <Trash2 size={15} />}
-          {showDeleted ? 'Danh sách người dùng' : `Đã xóa (${deletedCount})`}
-        </button>
+  const tabs: { key: UserTab; label: string }[] = [
+    { key: 'users', label: 'Người dùng' },
+    { key: 'customers', label: 'Khách hàng' },
+    { key: 'deleted', label: `Đã xóa (${deletedCount})` },
+  ];
 
-        {!showDeleted && (
-          <button
-            type="button"
-            onClick={onCreate}
-            className="flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
-          >
-            <Plus size={15} />
-            Thêm người dùng
-          </button>
-        )}
+  return (
+    <>
+      <div
+        role="tablist"
+        aria-label="Loại tài khoản"
+        className="mb-4 grid w-full grid-cols-3 gap-1 rounded-xl p-1 sm:inline-grid sm:w-auto sm:grid-cols-[repeat(3,minmax(9rem,1fr))]"
+        style={{ background: 'var(--surface-secondary)' }}
+      >
+        {tabs.map((tab) => {
+          const active = tab.key === activeTab;
+
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onTabChange(tab.key)}
+              className={`min-h-10 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:px-4 ${
+                active
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                  : 'hover:bg-slate-100'
+              }`}
+              style={active ? undefined : { color: 'var(--text-secondary)' }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       <form
         onSubmit={onSearchSubmit}
-        className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
+        className="mb-5 flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:p-4"
+        style={{
+          borderColor: 'var(--border)',
+          background: 'var(--surface)',
+        }}
       >
-        <div className="relative min-w-64 flex-1 lg:max-w-3xl">
+        <div className="relative min-w-0 flex-1">
           <Search
             size={15}
             className="absolute left-3 top-1/2 -translate-y-1/2"
@@ -101,46 +108,43 @@ export default function UserToolbar({
           )}
         </div>
 
-        <button
-          type="submit"
-          className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors"
-          style={{
-            background: 'var(--dark-background)',
-            color: 'var(--dark-text)',
-          }}
-        >
-          <Search size={15} />
-          Tìm
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors"
+            style={{
+              background: 'var(--dark-background)',
+              color: 'var(--dark-text)',
+            }}
+          >
+            <Search size={15} />
+            Tìm
+          </button>
 
-        <select
-          value={roleFilter}
-          onChange={(event) => onRoleFilterChange(event.target.value)}
-          className="h-10 shrink-0 rounded-lg border px-3 text-sm outline-none"
-          style={{
-            borderColor: 'var(--border)',
-            background: 'var(--surface)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <option value="ALL">Tất cả vai trò</option>
+          {activeTab !== 'customers' && (
+            <select
+              value={roleFilter}
+              onChange={(event) => onRoleFilterChange(event.target.value)}
+              aria-label="Lọc theo vai trò"
+              title="Lọc theo vai trò"
+              className="h-10 min-w-0 flex-1 shrink-0 rounded-lg border px-3 text-sm outline-none sm:w-52 sm:flex-none"
+              style={{
+                borderColor: 'var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <option value="ALL">Tất cả vai trò</option>
 
-          {roles.map((role) => (
-            <option key={role.roleId} value={role.roleId}>
-              {formatRoleName(role.roleName)}
-            </option>
-          ))}
-        </select>
+              {roles.map((role) => (
+                <option key={role.roleId} value={role.roleId}>
+                  {getRoleLabel(role)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </form>
-    </div>
+    </>
   );
-}
-
-function formatRoleName(name: string) {
-  return name
-    .toLowerCase()
-    .split('_')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
 }

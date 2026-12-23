@@ -1,29 +1,42 @@
+
 'use client';
 
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import UserConfirmModal from './components/UserConfirmModal';
 import UserDetailModal from './components/UserDetailModal';
 import UserFormModal from './components/UserFormModal';
 import UserTable from './components/UserTable';
 import UserToolbar from './components/UserToolbar';
-import { DEFAULT_USER_PASSWORD, UserConfirmAction, useUsers } from './hooks/useUsers';
+import { DEFAULT_USER_PASSWORD, UserConfirmAction, UserTab, useUsers } from './hooks/useUsers';
 
 export default function Users() {
   const user = useUsers();
   const confirm = getConfirmContent(user.confirmAction);
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
+    <div className="p-4 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>
-            {user.showDeleted ? 'Người dùng đã xóa' : 'Quản lý Nhân sự'}
+            Quản lý Tài khoản
           </h1>
 
           <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>
-            {user.filteredUsers.length} người dùng được tìm thấy
+            {user.filteredUsers.length} {getResultLabel(user.activeTab)} được tìm thấy
           </p>
         </div>
+
+        {user.activeTab === 'users' && (
+          <button
+            type="button"
+            onClick={user.openCreateModal}
+            className="flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+          >
+            <Plus size={15} />
+            Thêm Tài Khoàn
+          </button>
+        )}
       </div>
 
       {user.error && (
@@ -53,14 +66,13 @@ export default function Users() {
       )}
 
       <UserToolbar
-        showDeleted={user.showDeleted}
+        activeTab={user.activeTab}
         deletedCount={user.deletedUsers.length}
         searchInput={user.searchInput}
         searchKeyword={user.searchKeyword}
         roleFilter={user.roleFilter}
-        roles={user.roles}
-        onToggleDeleted={user.toggleDeletedView}
-        onCreate={user.openCreateModal}
+        roles={user.roleOptions}
+        onTabChange={user.selectTab}
         onSearchInputChange={user.setSearchInput}
         onSearchSubmit={user.submitSearch}
         onClearSearch={user.clearSearch}
@@ -177,6 +189,12 @@ function getConfirmContent(action: UserConfirmAction | null) {
     actionLabel: 'Xóa vĩnh viễn',
     tone: 'danger' as const,
   };
+}
+
+function getResultLabel(tab: UserTab) {
+  if (tab === 'customers') return 'khách hàng';
+  if (tab === 'deleted') return 'tài khoản đã xóa';
+  return 'người dùng';
 }
 
 function isAuthError(message: string) {

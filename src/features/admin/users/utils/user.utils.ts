@@ -14,7 +14,14 @@ export function getRoleLabel(role?: UserRole | null) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
 }
+export function isCustomerRoleName(roleName?: string | null) {
+  return roleName?.trim().toUpperCase() === 'CUSTOMER';
+}
 
+/** Tài khoản khách hàng tự đăng ký ở trang public (vai trò Customer). */
+export function isCustomer(user: UserResponse) {
+  return isCustomerRoleName(user.role?.roleName);
+}
 export function isSuperAdmin(user: UserResponse) {
   return user.role?.roleName?.trim().toUpperCase() === 'SUPER_ADMIN';
 }
