@@ -143,14 +143,12 @@ export default function SecuritySettings() {
     );
   }
 
-  const isDbReady = settings.storageMode === 'database' && settings.envStatus.dbStorageReady;
   const selectableRoles = settings.availableOAuthRoles?.length
     ? settings.availableOAuthRoles.includes(settings.oauth.defaultRoleName)
       ? settings.availableOAuthRoles
       : [settings.oauth.defaultRoleName, ...settings.availableOAuthRoles]
     : [settings.oauth.defaultRoleName];
   const envItems = [
-    { label: 'CSDL bảo mật động', ok: settings.envStatus.dbStorageReady },
     { label: 'JWT Secret', ok: settings.envStatus.jwtSecretConfigured },
     { label: 'Cookie HTTPS (Secure)', ok: settings.envStatus.refreshCookieSecure },
     {
@@ -179,7 +177,7 @@ export default function SecuritySettings() {
         <button
           type="button"
           onClick={handleSaveSettings}
-          disabled={saving || !isDbReady}
+          disabled={saving}
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
           style={{
             background: 'var(--primary)',
@@ -190,19 +188,6 @@ export default function SecuritySettings() {
           {saving ? 'Đang lưu...' : 'Lưu cài đặt bảo mật'}
         </button>
       </div>
-
-      {!isDbReady && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-700 dark:text-amber-300">
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle size={15} />
-            Đang chạy chế độ đọc mặc định từ cấu hình (chưa có bảng CSDL)
-          </div>
-          <p className="mt-1">
-            Chạy file <code>CMS/migrations/001_security_settings.sql</code> trên CSDL để bật lưu
-            thay đổi từ giao diện.
-          </p>
-        </div>
-      )}
 
       <Section
         icon={Server}

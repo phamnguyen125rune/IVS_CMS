@@ -34,7 +34,6 @@ export interface OtpSecuritySettings {
 }
 
 export interface SecurityEnvStatus {
-  dbStorageReady: boolean;
   jwtSecretConfigured: boolean;
   refreshCookieSecure: boolean;
   openApiEnabled: boolean;
@@ -44,7 +43,6 @@ export interface SecurityEnvStatus {
 }
 
 export interface SecuritySettings {
-  storageMode: 'database' | 'config_fallback';
   password: PasswordSecuritySettings;
   lockout: LockoutSecuritySettings;
   session: SessionSecuritySettings;
