@@ -1,4 +1,4 @@
-import CreatePost from '@/components/mock-cms/admin/post/CreatePost';
+import CreatePost from '@/features/admin/posts/CreatePost';
 
 export default function CreatePostPage() {
   return <CreatePost />;

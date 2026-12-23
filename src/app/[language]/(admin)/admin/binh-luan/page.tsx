@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 
-import CommentApproval from '@/components/mock-cms/admin/CommentApproval';
+import CommentApproval from '@/features/admin/comments/CommentApproval';
 
 export default function CommentApprovalPage() {
   return (

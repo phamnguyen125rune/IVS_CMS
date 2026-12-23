@@ -51,19 +51,21 @@ const name = user.profile.fullname;
 
 ---
 
-## Import — Bắt buộc dùng Alias `@/`
+## Import — Ưu tiên Alias `@/` giữa các module
 
-Không dùng đường dẫn tương đối nhiều cấp:
+Giữa các feature hoặc từ route/layout dùng alias `@/` để thể hiện ranh giới module. Trong cùng một feature, có thể dùng đường dẫn tương đối ngắn cho các file con liên quan trực tiếp; tránh relative path nhiều cấp.
 
 ```typescript
 // ✅ Đúng — alias @/ trỏ đến src/
 import { userService } from '@/services';
 import { User } from '@/types';
-import Navbar from '@/components/navbar/Navbar';
+import UsersPage from '@/features/admin/users/UsersPage';
 
-// ❌ Sai — khó đọc, dễ vỡ khi di chuyển file
+// ❌ Sai — relative path sâu, khó đọc và dễ vỡ khi di chuyển file
 import { userService } from '../../../../services/user.service';
 ```
+
+Component, hook và helper chỉ phục vụ một tính năng nên nằm trong `src/features/<khu-vuc>/<tinh-nang>/`. Chỉ đưa vào `src/components/` hoặc `src/utils/` khi chúng thực sự được chia sẻ giữa nhiều feature.
 
 ---
 
@@ -134,7 +136,7 @@ Dùng cho: **hằng số cố định trong suốt vòng đời ứng dụng** �
 
 ```typescript
 // ✅ Đúng — hằng số cấu hình, không thay đổi khi runtime
-const JAVA_API_URL = 'http://localhost:8080';
+const BACKEND_API_URL = 'http://localhost:8080';
 const MAX_RETRY_COUNT = 3;
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -174,7 +176,7 @@ PingButton.tsx    → export default function PingButton()
 | React Component          | PascalCase       | `UserCard`, `LoginPage`             |
 | Class / Interface / Type | PascalCase       | `AuthService`, `UserProfile`        |
 | Hàm / Biến / Param       | camelCase        | `fetchUsers`, `isLoading`, `userId` |
-| Hằng số bất biến         | UPPER_SNAKE_CASE | `JAVA_API_URL`, `MAX_RETRY`         |
+| Hằng số bất biến         | UPPER_SNAKE_CASE | `BACKEND_API_URL`, `MAX_RETRY`      |
 | File component           | PascalCase       | `UserCard.tsx`, `Navbar.tsx`        |
 | File service / util      | kebab-case       | `user.service.ts`, `api-client.ts`  |
 | Thư mục route            | kebab-case       | `ping-result/`, `user-detail/`      |

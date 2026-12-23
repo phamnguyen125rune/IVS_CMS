@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
 
 export async function POST() {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('session_token')?.value;
-    const backendUrl =
-      process.env.JAVA_API_URL || process.env.BACKEND_API_URL || 'http://localhost:8080';
+    const backendUrl = getBackendApiBaseUrl();
 
     if (token) {
       try {

@@ -1,4 +1,4 @@
-import BannerManagement from '@/components/mock-cms/admin/banner/BannerManagement';
+import BannerManagement from '@/features/admin/banners/BannerManagement';
 
 export const metadata = {
   title: 'Quản lý Banner | CMS Admin',

@@ -1,4 +1,4 @@
-import SecurityPolicy from '@/components/mock-cms/client/SecurityPolicy';
+import SecurityPolicy from '@/features/client/legal/SecurityPolicy';
 
 export default function SecurityPolicyPage() {
   return <SecurityPolicy />;

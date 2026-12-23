@@ -1,4 +1,4 @@
-import SystemLogs from '@/components/mock-cms/admin/settings/SystemLogs';
+import SystemLogs from '@/features/admin/settings/SystemLogs';
 
 export default function LogsPage() {
   return (

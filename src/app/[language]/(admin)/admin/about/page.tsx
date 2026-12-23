@@ -1,4 +1,4 @@
-import AboutAdminPage from '@/components/pages/about/admin/AboutAdminPage';
+import AboutAdminPage from '@/features/admin/about/AboutAdminPage';
 
 export const metadata = {
   title: 'Quản lý Trang Giới thiệu | CMS Admin',

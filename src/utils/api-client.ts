@@ -1,3 +1,5 @@
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
+
 const isServer = typeof window === 'undefined';
 
 export class ApiError extends Error {
@@ -15,12 +17,8 @@ export class ApiError extends Error {
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   // Client: Gọi relative path để Middleware bắt và làm Proxy
   // Server: Gọi thẳng Java backend
-  const backendUrl = isServer
-    ? process.env.JAVA_API_URL || process.env.BACKEND_API_URL || 'http://localhost:8080'
-    : '';
-
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const url = isServer ? `${backendUrl}${cleanPath}` : cleanPath;
+  const url = isServer ? `${getBackendApiBaseUrl()}${cleanPath}` : cleanPath;
 
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {

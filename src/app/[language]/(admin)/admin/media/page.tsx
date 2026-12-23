@@ -1,4 +1,4 @@
-import Media from '@/components/mock-cms/admin/Media';
+import Media from '@/features/admin/media/MediaPage';
 
 export default function MediaPage() {
   return <Media />;

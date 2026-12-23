@@ -1,4 +1,4 @@
-import Collaborator from '@/components/mock-cms/admin/Collaborator';
+import Collaborator from '@/features/admin/collaborators/CollaboratorsPage';
 
 export default function CollaboratorPage() {
   return <Collaborator />;

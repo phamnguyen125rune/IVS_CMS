@@ -128,3 +128,64 @@ export interface SingleFormCategoryResponse {
   message: string;
   data: FormCategory;
 }
+
+export interface JobApplicationCategory {
+  categoryId: number;
+  categoryName: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface JobApplicationCategoryListResponse {
+  statusCode: number;
+  message: string;
+  data: JobApplicationCategory[];
+}
+
+export interface JobApplication {
+  applicationId: number;
+  applicationCode: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  position: string;
+  portfolioUrl?: string | null;
+  expectedSalary?: string | null;
+  cvUrl?: string | null;
+  cvFileName?: string | null;
+  note?: string | null;
+  consentAccepted: boolean;
+  status: 'new' | 'read' | 'replied' | string;
+  replyMessage?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface JobApplicationPaginationResponse {
+  statusCode: number;
+  message: string;
+  data: {
+    meta: PaginationMeta;
+    result: JobApplication[];
+  };
+}
+
+export interface SingleJobApplicationResponse {
+  statusCode: number;
+  message: string;
+  data: JobApplication;
+}
+
+export type ContactFormTemplateCode = 'consultation' | 'recruitment';
+
+export interface ContactFormTemplate {
+  id: string;
+  code: ContactFormTemplateCode;
+  name: string;
+  description: string;
+  displayOrder: number;
+  isActive: boolean;
+  isDefault: boolean;
+  fields: string[];
+  cvRequired?: boolean;
+}

@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
-import Blog from '@/components/mock-cms/client/Blog';
+import Blog from '@/features/client/posts/Blog';
 import { RECRUITMENT_CATEGORY_ID } from '@/config/post-sections';
 import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
-import { getSiteUrl } from '@/utils/post-seo';
+import { getSiteUrl } from '@/features/posts/shared/utils/post-seo';
 
 interface PageProps {
   params: Promise<{ language: string }>;
