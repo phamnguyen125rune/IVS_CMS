@@ -1,4 +1,4 @@
-import JobApplicationCategories from '@/components/mock-cms/admin/contact/JobApplicationCategories';
+import JobApplicationCategories from '@/features/admin/contacts/components/JobApplicationCategories';
 
 export default function JobApplicationCategoriesPage() {
   return <JobApplicationCategories />;

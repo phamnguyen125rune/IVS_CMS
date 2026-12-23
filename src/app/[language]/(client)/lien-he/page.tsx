@@ -1,4 +1,4 @@
-import Contact from '@/components/mock-cms/client/Contact';
+import Contact from '@/features/client/contact/Contact';
 
 export const dynamic = 'force-dynamic';
 

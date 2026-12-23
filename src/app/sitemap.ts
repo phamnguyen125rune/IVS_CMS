@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 
 import { RECRUITMENT_POST_SECTION } from '@/config/post-sections';
 import { postService } from '@/services/post.service';
-import { getSiteUrl, postPath, postSectionPath } from '@/utils/post-seo';
+import { getSiteUrl, postPath, postSectionPath } from '@/features/posts/shared/utils/post-seo';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();

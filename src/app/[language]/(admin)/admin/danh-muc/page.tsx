@@ -1,4 +1,4 @@
-import Categories from '@/components/mock-cms/admin/Categories';
+import Categories from '@/features/admin/categories/Categories';
 
 export default function CategoriesPage() {
   return <Categories />;

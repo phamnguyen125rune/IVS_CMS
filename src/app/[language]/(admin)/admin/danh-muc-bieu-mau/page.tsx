@@ -1,4 +1,4 @@
-import Contacts from '@/components/mock-cms/admin/Contacts';
+import Contacts from '@/features/admin/contacts/ContactsPage';
 
 export const metadata = {
   title: 'Danh mục biểu mẫu | CMS Admin',

@@ -1,4 +1,4 @@
-import Users from '@/components/mock-cms/admin/Users';
+import Users from '@/features/admin/users/UsersPage';
 
 export default function AdminUsersPage() {
   return <Users />;

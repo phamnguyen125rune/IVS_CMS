@@ -1,4 +1,4 @@
-import PostApproval from '@/components/mock-cms/admin/PostApproval';
+import PostApproval from '@/features/admin/post-review/PostApproval';
 
 export default function PostApprovalPage() {
   return <PostApproval />;

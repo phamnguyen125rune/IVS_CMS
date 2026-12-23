@@ -1,4 +1,4 @@
-import Permission from '@/components/mock-cms/admin/phan-quyen/Permission';
+import Permission from '@/features/admin/permissions/Permission';
 
 export default function PermissionPage() {
   return <Permission />;

@@ -14,6 +14,7 @@ import {
   X,
   Phone,
   Mail,
+  LogOut,
 } from 'lucide-react';
 import { settingService } from '@/services/setting.service';
 import type { GeneralInfo } from '@/types/setting.type';
@@ -47,7 +48,7 @@ const DEFAULT_CLIENT_MENUS: MenuItem[] = [
     menuId: -2,
     parentId: null,
     title: 'Giới thiệu',
-    url: '/gioi-thieu',
+    url: '/about',
     displayOrder: 2,
     level: 1,
     visible: true,
@@ -152,6 +153,7 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
   const [langOpen, setLangOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(() => ({
     ...defaultGeneralInfo,
     ...(initialGeneralInfo ?? {}),
@@ -160,6 +162,29 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
   const dropdownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const activeLang = languages.find((lang) => lang.code === language) || languages[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/profile', { cache: 'no-store' })
+      .then((res) => {
+        if (!cancelled) setIsAuthenticated(res.ok);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAuthenticated(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setIsAuthenticated(false);
+      window.location.reload();
+    }
+  };
 
   useEffect(() => {
     if (initialGeneralInfo !== undefined) {
@@ -579,6 +604,33 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
             >
               {generalInfo.headerCtaText}
             </Link>
+          )}
+
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="
+                hidden
+                items-center
+                gap-1.5
+                rounded-lg
+                border
+                border-[var(--border)]
+                px-3
+                py-2
+                text-sm
+                font-medium
+                transition-colors
+                hover:bg-[var(--hover)]
+                hover:text-[var(--primary)]
+                md:flex
+              "
+              title="Đăng xuất"
+            >
+              <LogOut size={16} />
+              <span>Đăng xuất</span>
+            </button>
           )}
 
           <button
