@@ -115,20 +115,39 @@ export const FormDetailService = {
     return apiFetch('/api/v1/job-applications', { method: 'POST', body });
   },
 
-  getJobApplications: (params: { page:number; size:number; search?:string; status?:string; position?:string; fromDate?:string; toDate?:string }) => {
-    const query = new URLSearchParams({ page:String(params.page), size:String(params.size), status:params.status || 'ALL' });
-    if(params.search) query.set('search',params.search);
-    if(params.position) query.set('position',params.position);
-    if(params.fromDate) query.set('fromDate',params.fromDate);
-    if(params.toDate) query.set('toDate',params.toDate);
-    return apiFetch<JobApplicationPaginationResponse>(`/api/v1/job-applications?${query.toString()}`);
+  getJobApplications: (params: {
+    page: number;
+    size: number;
+    search?: string;
+    status?: string;
+    position?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      size: String(params.size),
+      status: params.status || 'ALL',
+    });
+    if (params.search) query.set('search', params.search);
+    if (params.position) query.set('position', params.position);
+    if (params.fromDate) query.set('fromDate', params.fromDate);
+    if (params.toDate) query.set('toDate', params.toDate);
+    return apiFetch<JobApplicationPaginationResponse>(
+      `/api/v1/job-applications?${query.toString()}`
+    );
   },
 
-  getJobApplicationById: (id:number) => apiFetch<SingleJobApplicationResponse>(`/api/v1/job-applications/${id}`),
-  updateJobApplicationStatus: (id:number,status:string,replyMessage?:string) => {
+  getJobApplicationById: (id: number) =>
+    apiFetch<SingleJobApplicationResponse>(`/api/v1/job-applications/${id}`),
+  updateJobApplicationStatus: (id: number, status: string, replyMessage?: string) => {
     const query = new URLSearchParams({ status });
-    if(replyMessage) query.set('replyMessage',replyMessage);
-    return apiFetch<SingleJobApplicationResponse>(`/api/v1/job-applications/${id}/status?${query.toString()}`,{method:'PATCH'});
+    if (replyMessage) query.set('replyMessage', replyMessage);
+    return apiFetch<SingleJobApplicationResponse>(
+      `/api/v1/job-applications/${id}/status?${query.toString()}`,
+      { method: 'PATCH' }
+    );
   },
-  deleteJobApplication: (id:number) => apiFetch(`/api/v1/job-applications/${id}`,{method:'DELETE'}),
+  deleteJobApplication: (id: number) =>
+    apiFetch(`/api/v1/job-applications/${id}`, { method: 'DELETE' }),
 };

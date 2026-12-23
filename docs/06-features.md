@@ -73,13 +73,13 @@ Tài liệu này liên kết từng yêu cầu từ team nội dung đến vị 
 
 Các biến môi trường cần thiết (khai báo trong `.env.local`):
 
-| Biến                          | Mục đích                 | Ví dụ                   |
-| ----------------------------- | ------------------------ | ----------------------- |
-| `BACKEND_API_URL`             | Origin của backend       | `http://localhost:8080` |
-| `STORAGE_TYPE`                | Chiến lược lưu file      | `local` hoặc `s3`       |
-| `S3_BUCKET_NAME`              | Tên S3 bucket            | `cms-media-bucket`      |
-| `S3_REGION`                   | AWS region               | `ap-southeast-1`        |
-| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Google Maps embed        | `AIza...`               |
+| Biến                          | Mục đích            | Ví dụ                   |
+| ----------------------------- | ------------------- | ----------------------- |
+| `BACKEND_API_URL`             | Origin của backend  | `http://localhost:8080` |
+| `STORAGE_TYPE`                | Chiến lược lưu file | `local` hoặc `s3`       |
+| `S3_BUCKET_NAME`              | Tên S3 bucket       | `cms-media-bucket`      |
+| `S3_REGION`                   | AWS region          | `ap-southeast-1`        |
+| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Google Maps embed   | `AIza...`               |
 
 ---
 
