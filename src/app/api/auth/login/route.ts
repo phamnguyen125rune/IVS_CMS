@@ -12,6 +12,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     loginId = body.loginId;
     password = body.password;
+    const captchaToken = typeof body.captchaToken === 'string' ? body.captchaToken : undefined;
     if (!loginId || !password) {
       return NextResponse.json(
         { message: 'Tên đăng nhập và mật khẩu không được để trống' },
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const authData = await authService.login(loginId, password);
+    const authData = await authService.login(loginId, password, captchaToken);
 
     const sessionMaxAge =
       typeof authData.expires_in === 'number' &&

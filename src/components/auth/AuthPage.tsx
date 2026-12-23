@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -14,7 +14,10 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { permissionService } from '@/services/permission.service';
+import { securityService } from '@/services/security.service';
+import type { PublicSecurityPolicy } from '@/types/security.type';
 import { clearUserSessionToken } from '@/utils/session-auth';
 
 type ModalStep = 'forgot-email' | 'forgot-otp' | 'reset-password' | 'reset-success' | null;
@@ -60,9 +63,52 @@ export default function AuthPage() {
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
+  const [failedLoginCount, setFailedLoginCount] = useState(0);
+  const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
+  const [loginCaptchaToken, setLoginCaptchaToken] = useState('');
+  const [loginCaptchaResetSignal, setLoginCaptchaResetSignal] = useState(0);
+  const [forgotCaptchaToken, setForgotCaptchaToken] = useState('');
+  const [forgotCaptchaResetSignal, setForgotCaptchaResetSignal] = useState(0);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const otpValue = useMemo(() => otp.join(''), [otp]);
+
+  const showLoginCaptcha = Boolean(
+    publicPolicy?.captchaEnabled &&
+    publicPolicy.captchaSiteKey &&
+    (publicPolicy.captchaLoginMode === 'ALWAYS' ||
+      (publicPolicy.captchaLoginMode === 'AFTER_FAILS' &&
+        (failedLoginCount >= publicPolicy.captchaLoginFailThreshold || requireLoginCaptcha)))
+  );
+  const showForgotCaptcha = Boolean(
+    publicPolicy?.captchaEnabled &&
+    publicPolicy.captchaSiteKey &&
+    publicPolicy.captchaForgotPassword
+  );
+
+  const handleLoginCaptchaVerify = useCallback((token: string) => setLoginCaptchaToken(token), []);
+  const handleLoginCaptchaExpire = useCallback(() => setLoginCaptchaToken(''), []);
+  const handleForgotCaptchaVerify = useCallback(
+    (token: string) => setForgotCaptchaToken(token),
+    []
+  );
+  const handleForgotCaptchaExpire = useCallback(() => setForgotCaptchaToken(''), []);
+
+  useEffect(() => {
+    let active = true;
+    securityService
+      .getPublicPolicy()
+      .then((policy) => {
+        if (active) setPublicPolicy(policy);
+      })
+      .catch(() => {
+        if (active) setPublicPolicy(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -110,6 +156,10 @@ export default function AuthPage() {
   const openModal = (step: ModalStep) => {
     resetFeedback();
     setOtp(emptyOtp);
+    if (step === 'forgot-email' || step === 'forgot-otp') {
+      setForgotCaptchaToken('');
+      setForgotCaptchaResetSignal((value) => value + 1);
+    }
     setModalStep(step);
   };
 
@@ -117,19 +167,31 @@ export default function AuthPage() {
     setModalStep(null);
     setOtp(emptyOtp);
     setCountdown(0);
+    setForgotCaptchaToken('');
     resetFeedback();
   };
 
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     resetFeedback();
+    if (showLoginCaptcha && !loginCaptchaToken) {
+      setError('Vui lòng hoàn thành xác minh CAPTCHA.');
+      return;
+    }
     setIsLoading(true);
 
     try {
       const data = await request<UserLoginResponse>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ loginId, password: loginPassword }),
+        body: JSON.stringify({
+          loginId,
+          password: loginPassword,
+          ...(showLoginCaptcha ? { captchaToken: loginCaptchaToken } : {}),
+        }),
       });
+      setFailedLoginCount(0);
+      setRequireLoginCaptcha(false);
+      setLoginCaptchaToken('');
       permissionService.clearPermissionCache();
       clearUserSessionToken();
       const isAdmin = isAdminRoleName(data.user?.role?.name);
@@ -139,7 +201,14 @@ export default function AuthPage() {
       router.refresh();
       router.push(data.mustChangePassword ? profilePath : defaultPath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đăng nhập không thành công');
+      const message = err instanceof Error ? err.message : 'Đăng nhập không thành công';
+      setFailedLoginCount((count) => count + 1);
+      if (/captcha/i.test(message)) {
+        setRequireLoginCaptcha(true);
+      }
+      setLoginCaptchaToken('');
+      setLoginCaptchaResetSignal((value) => value + 1);
+      setError(message);
     } finally {
       setIsLoading(false);
     }
@@ -148,16 +217,27 @@ export default function AuthPage() {
   const requestForgotOtp = async (event?: FormEvent) => {
     event?.preventDefault();
     resetFeedback();
+    if (showForgotCaptcha && !forgotCaptchaToken) {
+      setError('Vui lòng hoàn thành xác minh CAPTCHA.');
+      return;
+    }
     setIsLoading(true);
 
     try {
       await request('/api/auth/forgot-password/request-otp', {
         method: 'POST',
-        body: JSON.stringify({ email: forgotEmail }),
+        body: JSON.stringify({
+          email: forgotEmail,
+          ...(showForgotCaptcha ? { captchaToken: forgotCaptchaToken } : {}),
+        }),
       });
+      setForgotCaptchaToken('');
+      setForgotCaptchaResetSignal((value) => value + 1);
       startOtpCountdown();
       openModal('forgot-otp');
     } catch (err) {
+      setForgotCaptchaToken('');
+      setForgotCaptchaResetSignal((value) => value + 1);
       setError(err instanceof Error ? err.message : 'Không gửi được mã xác minh');
     } finally {
       setIsLoading(false);
@@ -290,6 +370,18 @@ export default function AuthPage() {
                 Quên mật khẩu?
               </button>
             </div>
+            {showLoginCaptcha && publicPolicy && (
+              <div className="flex justify-center">
+                <TurnstileWidget
+                  siteKey={publicPolicy.captchaSiteKey}
+                  onVerify={handleLoginCaptchaVerify}
+                  onExpire={handleLoginCaptchaExpire}
+                  onError={handleLoginCaptchaExpire}
+                  resetSignal={loginCaptchaResetSignal}
+                  theme="light"
+                />
+              </div>
+            )}
             <PrimaryButton loading={isLoading}>Đăng nhập</PrimaryButton>
             <p className="text-center text-xs text-slate-400">
               Tài khoản demo: <span className="font-semibold text-slate-600">cms@gmail.com</span> /{' '}
@@ -349,6 +441,18 @@ export default function AuthPage() {
                     required
                   />
                 </Field>
+                {showForgotCaptcha && publicPolicy && (
+                  <div className="flex justify-center">
+                    <TurnstileWidget
+                      siteKey={publicPolicy.captchaSiteKey}
+                      onVerify={handleForgotCaptchaVerify}
+                      onExpire={handleForgotCaptchaExpire}
+                      onError={handleForgotCaptchaExpire}
+                      resetSignal={forgotCaptchaResetSignal}
+                      theme="light"
+                    />
+                  </div>
+                )}
                 <PrimaryButton loading={isLoading}>Gửi mã xác minh</PrimaryButton>
               </form>
             )}
@@ -372,10 +476,24 @@ export default function AuthPage() {
                 <PrimaryButton loading={isLoading} onClick={verifyOtp}>
                   Xác minh mã
                 </PrimaryButton>
+                {showForgotCaptcha && countdown <= 0 && publicPolicy && (
+                  <div className="flex justify-center">
+                    <TurnstileWidget
+                      siteKey={publicPolicy.captchaSiteKey}
+                      onVerify={handleForgotCaptchaVerify}
+                      onExpire={handleForgotCaptchaExpire}
+                      onError={handleForgotCaptchaExpire}
+                      resetSignal={forgotCaptchaResetSignal}
+                      theme="light"
+                    />
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={resendOtp}
-                  disabled={countdown > 0 || isLoading}
+                  disabled={
+                    countdown > 0 || isLoading || (showForgotCaptcha && !forgotCaptchaToken)
+                  }
                   className="mx-auto block text-sm font-medium text-slate-400 disabled:cursor-not-allowed enabled:text-blue-600 enabled:hover:text-blue-700"
                 >
                   {countdown > 0 ? `Gửi lại mã xác nhận sau ${countdown}s` : 'Gửi lại mã xác nhận'}

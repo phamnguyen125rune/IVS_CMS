@@ -33,6 +33,17 @@ export interface OtpSecuritySettings {
   resetTokenValidityMinutes: number;
 }
 
+export type CaptchaLoginMode = 'OFF' | 'AFTER_FAILS' | 'ALWAYS';
+
+export interface CaptchaSecuritySettings {
+  enabled: boolean;
+  siteKey: string;
+  loginMode: CaptchaLoginMode;
+  loginFailThreshold: number;
+  forgotPassword: boolean;
+  contactForm: boolean;
+}
+
 export interface SecurityEnvStatus {
   jwtSecretConfigured: boolean;
   refreshCookieSecure: boolean;
@@ -40,6 +51,7 @@ export interface SecurityEnvStatus {
   mailConfigured: boolean;
   googleOAuthConfigured: boolean;
   cloudinaryConfigured: boolean;
+  turnstileSecretConfigured: boolean;
 }
 
 export interface SecuritySettings {
@@ -48,6 +60,7 @@ export interface SecuritySettings {
   session: SessionSecuritySettings;
   oauth: OAuthSecuritySettings;
   otp: OtpSecuritySettings;
+  captcha: CaptchaSecuritySettings;
   availableOAuthRoles: string[];
   envStatus: SecurityEnvStatus;
 }
@@ -55,4 +68,10 @@ export interface SecuritySettings {
 export interface PublicSecurityPolicy {
   googleOAuthEnabled: boolean;
   passwordPolicy: PasswordSecuritySettings;
+  captchaEnabled: boolean;
+  captchaSiteKey: string;
+  captchaLoginMode: CaptchaLoginMode;
+  captchaLoginFailThreshold: number;
+  captchaForgotPassword: boolean;
+  captchaContactForm: boolean;
 }

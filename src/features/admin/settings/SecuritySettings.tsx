@@ -12,11 +12,12 @@ import {
   Mail,
   Save,
   Server,
+  ShieldCheck,
 } from 'lucide-react';
 
 import { useToast } from '@/components/ui';
 import { securityService } from '@/services/security.service';
-import type { SecuritySettings } from '@/types/security.type';
+import type { CaptchaLoginMode, SecuritySettings } from '@/types/security.type';
 
 const inputClass =
   'w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors bg-[var(--surface)] text-[var(--text)] border-[var(--border)] placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)]';
@@ -159,6 +160,7 @@ export default function SecuritySettings() {
     { label: 'SMTP Email OTP', ok: settings.envStatus.mailConfigured },
     { label: 'Google OAuth2', ok: settings.envStatus.googleOAuthConfigured },
     { label: 'Cloudinary', ok: settings.envStatus.cloudinaryConfigured },
+    { label: 'Cloudflare Turnstile Secret', ok: settings.envStatus.turnstileSecretConfigured },
   ];
 
   return (
@@ -444,6 +446,78 @@ export default function SecuritySettings() {
         </div>
       </Section>
 
+      <Section
+        icon={ShieldCheck}
+        title="CAPTCHA (Cloudflare Turnstile)"
+        description="Khóa bí mật (CLOUDFLARE_TURNSTILE_SECRET_KEY) đặt trong biến môi trường .env. Chỉ Site Key công khai được lưu tại đây."
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ToggleRow
+            label="Bật Cloudflare Turnstile"
+            checked={settings.captcha.enabled}
+            onChange={(checked) => updateSection('captcha', { enabled: checked })}
+          />
+          <ToggleRow
+            label="Áp dụng cho Quên mật khẩu"
+            checked={settings.captcha.forgotPassword}
+            onChange={(checked) => updateSection('captcha', { forgotPassword: checked })}
+          />
+          <ToggleRow
+            label="Áp dụng cho Form liên hệ"
+            checked={settings.captcha.contactForm}
+            onChange={(checked) => updateSection('captcha', { contactForm: checked })}
+          />
+        </div>
+
+        {!settings.envStatus.turnstileSecretConfigured && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+            <AlertTriangle size={14} className="shrink-0" />
+            <span>
+              Chưa cấu hình <code>CLOUDFLARE_TURNSTILE_SECRET_KEY</code> trong <code>.env</code>.
+              Cần khai báo khóa bí mật trước khi bật tính năng này.
+            </span>
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Field label="Site Key (công khai)">
+            <input
+              type="text"
+              value={settings.captcha.siteKey}
+              onChange={(e) => updateSection('captcha', { siteKey: e.target.value })}
+              placeholder="0x4AAAAAAA... hoặc 1x00000000000000000000AA (test)"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Chế độ CAPTCHA khi đăng nhập">
+            <select
+              value={settings.captcha.loginMode}
+              onChange={(e) =>
+                updateSection('captcha', { loginMode: e.target.value as CaptchaLoginMode })
+              }
+              className={inputClass}
+            >
+              <option value="OFF">Tắt ở đăng nhập</option>
+              <option value="AFTER_FAILS">Hiện sau số lần nhập sai</option>
+              <option value="ALWAYS">Luôn bắt buộc</option>
+            </select>
+          </Field>
+          <Field label="Ngưỡng sai để hiện CAPTCHA (1 - 10)">
+            <input
+              type="number"
+              min={1}
+              max={10}
+              disabled={settings.captcha.loginMode !== 'AFTER_FAILS'}
+              value={settings.captcha.loginFailThreshold}
+              onChange={(e) =>
+                updateSection('captcha', { loginFailThreshold: Number(e.target.value) })
+              }
+              className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-60`}
+            />
+          </Field>
+        </div>
+      </Section>
+
       <div
         className="rounded-xl border border-dashed px-4 py-3 text-xs"
         style={{
@@ -451,8 +525,8 @@ export default function SecuritySettings() {
           color: 'var(--text-secondary)',
         }}
       >
-        Giai đoạn 2 sẽ bổ sung: xác thực 2 lớp (TOTP) bật/tắt theo từng vai trò, Cloudflare
-        Turnstile tùy chọn theo từng biểu mẫu, và giới hạn dung lượng upload động.
+        Giai đoạn tiếp theo sẽ bổ sung: xác thực 2 lớp (TOTP) bật/tắt theo từng vai trò, quản lý
+        phiên đa thiết bị và giới hạn dung lượng upload động.
       </div>
     </div>
   );

@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { LogIn, Mail } from 'lucide-react';
+import TurnstileWidget from '@/components/shared/TurnstileWidget';
+import { securityService } from '@/services/security.service';
+import type { PublicSecurityPolicy } from '@/types/security.type';
 
 export default function UserLoginView() {
   const params = useParams();
@@ -15,25 +18,74 @@ export default function UserLoginView() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
+  const [failedLoginCount, setFailedLoginCount] = useState(0);
+  const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+
+  const showLoginCaptcha = Boolean(
+    publicPolicy?.captchaEnabled &&
+    publicPolicy.captchaSiteKey &&
+    (publicPolicy.captchaLoginMode === 'ALWAYS' ||
+      (publicPolicy.captchaLoginMode === 'AFTER_FAILS' &&
+        (failedLoginCount >= publicPolicy.captchaLoginFailThreshold || requireLoginCaptcha)))
+  );
+
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
+  const handleCaptchaExpire = useCallback(() => setCaptchaToken(''), []);
+
+  useEffect(() => {
+    let active = true;
+    securityService
+      .getPublicPolicy()
+      .then((policy) => {
+        if (active) setPublicPolicy(policy);
+      })
+      .catch(() => {
+        if (active) setPublicPolicy(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
-    setLoading(true);
     setError('');
+    if (showLoginCaptcha && !captchaToken) {
+      setError('Vui lòng hoàn thành xác minh CAPTCHA.');
+      return;
+    }
+    setLoading(true);
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ loginId: email.trim(), password }),
+        body: JSON.stringify({
+          loginId: email.trim(),
+          password,
+          ...(showLoginCaptcha ? { captchaToken } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.message || 'Email hoặc mật khẩu không đúng.');
       }
+      setFailedLoginCount(0);
+      setRequireLoginCaptcha(false);
+      setCaptchaToken('');
       router.push(callbackUrl);
       router.refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Đăng nhập thất bại.');
+      const message = reason instanceof Error ? reason.message : 'Đăng nhập thất bại.';
+      setFailedLoginCount((count) => count + 1);
+      if (/captcha/i.test(message)) {
+        setRequireLoginCaptcha(true);
+      }
+      setCaptchaToken('');
+      setCaptchaResetSignal((value) => value + 1);
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -96,6 +148,18 @@ export default function UserLoginView() {
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
             />
           </div>
+          {showLoginCaptcha && publicPolicy && (
+            <div className="flex justify-center">
+              <TurnstileWidget
+                siteKey={publicPolicy.captchaSiteKey}
+                onVerify={handleCaptchaVerify}
+                onExpire={handleCaptchaExpire}
+                onError={handleCaptchaExpire}
+                resetSignal={captchaResetSignal}
+                theme="light"
+              />
+            </div>
+          )}
           {error && <p className="text-xs text-red-600">{error}</p>}
           <button
             type="submit"
