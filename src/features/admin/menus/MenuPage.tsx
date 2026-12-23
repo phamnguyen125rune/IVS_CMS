@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/ui';
 import MenuList from './components/MenuList';
 import MenuForm from './components/MenuForm';
 import MenuStats from './components/MenuStats';
+import NotificationDialog from '@/components/ui/NotificationDialog';
 
 import '@/features/admin/menus/styles/Menu.css';
 
@@ -17,9 +18,14 @@ export default function Categories() {
     saving,
     deleting,
     error,
+    notification,
     deleteTarget,
     draggedId,
     dragOverId,
+    hasOrderChanges,
+    savingOrder,
+    handleSaveOrder,
+    handleCancelOrder,
     availableParents,
     totalMenus,
     visibleMenus,
@@ -27,6 +33,7 @@ export default function Categories() {
     handleSubmit,
     handleEdit,
     handleCancelEdit,
+    setNotification,
     handleDelete,
     confirmDelete,
     setDeleteTarget,
@@ -70,6 +77,10 @@ export default function Categories() {
           loading={loading}
           draggedId={draggedId}
           dragOverId={dragOverId}
+          hasOrderChanges={hasOrderChanges}
+          savingOrder={savingOrder}
+          onSaveOrder={handleSaveOrder}
+          onCancelOrder={handleCancelOrder}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
@@ -97,6 +108,7 @@ export default function Categories() {
           />
         </div>
       </div>
+
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
@@ -107,6 +119,19 @@ export default function Categories() {
         cancelText="Hủy bỏ"
         danger
         loading={deleting}
+      />
+
+      <NotificationDialog
+        open={notification.open}
+        onClose={() =>
+          setNotification((prev) => ({
+            ...prev,
+            open: false,
+          }))
+        }
+        type={notification.type}
+        message={notification.message}
+        duration={0}
       />
     </div>
   );

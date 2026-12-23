@@ -1,28 +1,59 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/ui';
 import { initialForm, MenuFormData, Menu } from '@/types/menu.type';
+import type { NotificationType } from '@/components/ui/NotificationDialog';
 
 export function useMenu() {
   const toast = useToast();
+
   const [menus, setMenus] = useState<Menu[]>([]);
+  const [savedMenus, setSavedMenus] = useState<Menu[]>([]);
   const [form, setForm] = useState<MenuFormData>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+
+  const [notification, setNotification] = useState<{
+    open: boolean;
+    type: NotificationType;
+    message: string;
+  }>({
+    open: false,
+    type: 'info',
+    message: '',
+  });
+
+  const showNotification = (type: NotificationType, message: string) => {
+    setNotification({ open: true, type, message });
+  };
+
   const [deleteTarget, setDeleteTarget] = useState<Menu | null>(null);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
 
+  // Trạng thái thay đổi thứ tự menu
+  const [hasOrderChanges, setHasOrderChanges] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  // Tải danh sách menu và lưu lại trạng thái gốc
   const loadMenus = async () => {
     try {
       setLoading(true);
       setError('');
+
       const response = await fetch('/api/v1/menus');
-      if (!response.ok) throw new Error(`Không thể tải danh sách menu (${response.status})`);
+
+      if (!response.ok) {
+        throw new Error(`Không thể tải danh sách menu (${response.status})`);
+      }
+
       const data = await response.json();
-      setMenus(Array.isArray(data) ? data : []);
+      const menuData = Array.isArray(data) ? data : [];
+
+      setMenus(menuData);
+      setSavedMenus(menuData);
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : 'Không thể tải menu');
@@ -41,6 +72,7 @@ export function useMenu() {
 
   const getDescendantIds = (parentId: number): number[] => {
     const children = menus.filter((menu) => menu.parentId === parentId);
+
     return children.reduce<number[]>(
       (ids, child) => [...ids, child.menuId, ...getDescendantIds(child.menuId)],
       []
@@ -50,7 +82,11 @@ export function useMenu() {
   const handleParentChange = (parentId: string) => {
     if (!parentId) {
       setError('');
-      setForm((prev) => ({ ...prev, parentId: null, level: 1 }));
+      setForm((prev) => ({
+        ...prev,
+        parentId: null,
+        level: 1,
+      }));
       return;
     }
 
@@ -58,7 +94,12 @@ export function useMenu() {
 
     if (editingId !== null && selectedParentId === editingId) {
       setError('Menu không thể làm parent của chính nó');
-      setForm((prev) => ({ ...prev, parentId: null, level: 1 }));
+
+      setForm((prev) => ({
+        ...prev,
+        parentId: null,
+        level: 1,
+      }));
       return;
     }
 
@@ -66,7 +107,12 @@ export function useMenu() {
 
     if (descendantIds.includes(selectedParentId)) {
       setError('Không thể chọn menu con của chính menu đang sửa');
-      setForm((prev) => ({ ...prev, parentId: null, level: 1 }));
+
+      setForm((prev) => ({
+        ...prev,
+        parentId: null,
+        level: 1,
+      }));
       return;
     }
 
@@ -74,7 +120,12 @@ export function useMenu() {
 
     if (!parent) {
       setError('');
-      setForm((prev) => ({ ...prev, parentId: null, level: 1 }));
+
+      setForm((prev) => ({
+        ...prev,
+        parentId: null,
+        level: 1,
+      }));
       return;
     }
 
@@ -82,11 +133,17 @@ export function useMenu() {
 
     if (nextLevel > 3) {
       setError('Menu chỉ được phép tối đa 3 cấp');
-      setForm((prev) => ({ ...prev, parentId: null, level: 1 }));
+
+      setForm((prev) => ({
+        ...prev,
+        parentId: null,
+        level: 1,
+      }));
       return;
     }
 
     setError('');
+
     setForm((prev) => ({
       ...prev,
       parentId: parent.menuId,
@@ -95,31 +152,39 @@ export function useMenu() {
   };
 
   const handleSubmit = async () => {
+    const validationErrors: string[] = [];
+
     if (!form.title.trim()) {
-      setError('Vui lòng nhập tên menu');
-      return;
+      validationErrors.push('Vui lòng nhập tên menu');
     }
 
     if (!form.url.trim()) {
-      setError('Vui lòng nhập đường dẫn');
+      validationErrors.push('Vui lòng nhập đường dẫn');
+    } else if (!form.url.trim().startsWith('/')) {
+      validationErrors.push('Đường dẫn phải bắt đầu bằng dấu "/"');
+    }
+
+    if (validationErrors.length > 0) {
+      showNotification('warning', validationErrors.join('\n'));
       return;
     }
 
     if (editingId !== null && form.parentId === editingId) {
-      setError('Menu không thể làm parent của chính nó');
+      showNotification('warning', 'Menu không thể làm cha của chính nó');
       return;
     }
 
     if (editingId !== null && form.parentId !== null) {
       const descendantIds = getDescendantIds(editingId);
+
       if (descendantIds.includes(form.parentId)) {
-        setError('Không thể chọn menu con của chính menu đang sửa');
+        showNotification('warning', 'Không thể chọn menu con của chính menu đang sửa');
         return;
       }
     }
 
     if (form.level < 1 || form.level > 3) {
-      setError('Cấp menu không hợp lệ');
+      showNotification('warning', 'Cấp menu không hợp lệ');
       return;
     }
 
@@ -128,7 +193,9 @@ export function useMenu() {
       setError('');
 
       const url = editingId ? `/api/v1/menus/${editingId}` : '/api/v1/menus';
+
       const currentMenu = editingId ? menus.find((menu) => menu.menuId === editingId) : null;
+
       const nextDisplayOrder = editingId
         ? (currentMenu?.displayOrder ?? 1)
         : menus.length > 0
@@ -137,7 +204,9 @@ export function useMenu() {
 
       const response = await fetch(url, {
         method: editingId ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           title: form.title.trim(),
           url: form.url.trim(),
@@ -150,6 +219,7 @@ export function useMenu() {
 
       if (!response.ok) {
         const message = await response.text();
+
         throw new Error(message || `Thao tác thất bại (${response.status})`);
       }
 
@@ -161,10 +231,16 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
-      toast.success(editingId ? 'Đã cập nhật menu.' : 'Đã thêm menu.');
+      setHasOrderChanges(false);
+
+      showNotification(
+        'success',
+        editingId ? 'Đã cập nhật menu thành công.' : 'Đã thêm menu thành công.'
+      );
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'Không thể lưu menu');
+
+      showNotification('error', err instanceof Error ? err.message : 'Không thể lưu menu');
     } finally {
       setSaving(false);
     }
@@ -172,6 +248,7 @@ export function useMenu() {
 
   const handleEdit = (menu: Menu) => {
     setEditingId(menu.menuId);
+
     setForm({
       title: menu.title,
       url: menu.url,
@@ -179,6 +256,7 @@ export function useMenu() {
       level: menu.level,
       visible: menu.visible,
     });
+
     setError('');
   };
 
@@ -190,6 +268,7 @@ export function useMenu() {
 
   const handleDelete = (id: number) => {
     const menu = menus.find((item) => item.menuId === id);
+
     if (!menu) return;
 
     setDeleteTarget(menu);
@@ -200,27 +279,34 @@ export function useMenu() {
 
     try {
       setError('');
-
       setDeleting(true);
+
       const response = await fetch(`/api/v1/menus/${deleteTarget.menuId}`, { method: 'DELETE' });
 
       if (!response.ok) {
         const message = await response.text();
+
         throw new Error(message || `Không thể xóa menu (${response.status})`);
       }
 
-      if (editingId === deleteTarget.menuId) handleCancelEdit();
+      if (editingId === deleteTarget.menuId) {
+        handleCancelEdit();
+      }
 
       const channel = new BroadcastChannel('menu-updated');
       channel.postMessage({ type: 'updated' });
       channel.close();
 
       await loadMenus();
+      setHasOrderChanges(false);
+
       toast.success(`Đã xóa menu “${deleteTarget.title}”.`);
       setDeleteTarget(null);
     } catch (err) {
       console.error(err);
+
       setError(err instanceof Error ? err.message : 'Không thể xóa menu');
+
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -233,7 +319,9 @@ export function useMenu() {
 
       const response = await fetch(`/api/v1/menus/${menu.menuId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           title: menu.title,
           url: menu.url,
@@ -246,6 +334,7 @@ export function useMenu() {
 
       if (!response.ok) {
         const message = await response.text();
+
         throw new Error(message || 'Không thể cập nhật trạng thái menu');
       }
 
@@ -254,9 +343,12 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
+      setHasOrderChanges(false);
+
       toast.success(menu.visible ? 'Đã ẩn menu.' : 'Đã hiển thị menu.');
     } catch (err) {
       console.error(err);
+
       setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái menu');
     }
   };
@@ -328,11 +420,13 @@ export function useMenu() {
     };
 
     updateChildren(rootId, rootLevel);
+
     return result;
   };
 
   const normalizeDisplayOrders = (menuList: Menu[]): Menu[] => {
     const result = [...menuList];
+
     const parentIds: (number | null)[] = [null, ...result.map((menu) => menu.menuId)];
 
     parentIds.forEach((parentId) => {
@@ -355,7 +449,7 @@ export function useMenu() {
     return result;
   };
 
-  const handleDrop = async (targetId: number) => {
+  const handleDrop = (targetId: number) => {
     if (draggedId === null || draggedId === targetId) {
       setDraggedId(null);
       setDragOverId(null);
@@ -363,6 +457,7 @@ export function useMenu() {
     }
 
     const draggedMenu = menus.find((menu) => menu.menuId === draggedId);
+
     const targetMenu = menus.find((menu) => menu.menuId === targetId);
 
     if (!draggedMenu || !targetMenu) {
@@ -398,7 +493,6 @@ export function useMenu() {
       }
 
       const [draggedItem] = siblings.splice(draggedIndex, 1);
-
       siblings.splice(targetIndex, 0, draggedItem);
 
       const orderMap = new Map<number, number>();
@@ -438,7 +532,7 @@ export function useMenu() {
 
       const targetIndex = siblings.findIndex((menu) => menu.menuId === targetId);
 
-      const [draggedItem] = updatedMenus.filter((menu) => menu.menuId === draggedId);
+      const draggedItem = updatedMenus.find((menu) => menu.menuId === draggedId);
 
       if (draggedItem) {
         siblings.splice(targetIndex >= 0 ? targetIndex : siblings.length, 0, draggedItem);
@@ -461,30 +555,27 @@ export function useMenu() {
       updatedMenus = normalizeDisplayOrders(updatedMenus);
     } else if (draggedMenu.level === 2 && targetMenu.level === 1) {
       const newParentId = targetMenu.menuId;
-      const newLevel = 2;
 
       updatedMenus = menus.map((menu) =>
         menu.menuId === draggedId
           ? {
               ...menu,
               parentId: newParentId,
-              level: newLevel,
+              level: 2,
             }
           : menu
       );
 
-      updatedMenus = updateBranchLevels(updatedMenus, draggedId, newLevel);
+      updatedMenus = updateBranchLevels(updatedMenus, draggedId, 2);
 
       const siblings = updatedMenus
         .filter((menu) => menu.parentId === newParentId && menu.menuId !== draggedId)
         .sort((a, b) => a.displayOrder - b.displayOrder);
 
-      const targetIndex = siblings.length;
-
       const draggedItem = updatedMenus.find((menu) => menu.menuId === draggedId);
 
       if (draggedItem) {
-        siblings.splice(targetIndex, 0, draggedItem);
+        siblings.push(draggedItem);
       }
 
       const orderMap = new Map<number, number>();
@@ -516,7 +607,6 @@ export function useMenu() {
       }
 
       const [draggedItem] = siblings.splice(draggedIndex, 1);
-
       siblings.splice(targetIndex, 0, draggedItem);
 
       const orderMap = new Map<number, number>();
@@ -579,15 +669,24 @@ export function useMenu() {
       updatedMenus = normalizeDisplayOrders(updatedMenus);
     }
 
+    // Cập nhật giao diện, chưa gọi API
     setMenus(updatedMenus);
+    setHasOrderChanges(true);
     setDraggedId(null);
     setDragOverId(null);
+    setError('');
+  };
+
+  // Lưu thứ tự menu lên server
+  const handleSaveOrder = async () => {
+    if (!hasOrderChanges || savingOrder) return;
 
     try {
+      setSavingOrder(true);
       setError('');
 
       await Promise.all(
-        updatedMenus.map(async (menu) => {
+        menus.map(async (menu) => {
           const response = await fetch(`/api/v1/menus/${menu.menuId}`, {
             method: 'PUT',
             headers: {
@@ -616,14 +715,29 @@ export function useMenu() {
       channel.close();
 
       await loadMenus();
-      toast.success('Đã cập nhật thứ tự menu.');
+      setHasOrderChanges(false);
+
+      toast.success('Lưu thành công.');
     } catch (err) {
       console.error(err);
 
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật menu');
-
-      await loadMenus();
+      setError(err instanceof Error ? err.message : 'Không thể lưu thứ tự menu');
+    } finally {
+      setSavingOrder(false);
     }
+  };
+
+  // Hủy thay đổi thứ tự chưa lưu
+  const handleCancelOrder = () => {
+    if (!hasOrderChanges || savingOrder) return;
+
+    setMenus(savedMenus);
+    setHasOrderChanges(false);
+    setDraggedId(null);
+    setDragOverId(null);
+    setError('');
+
+    toast.success('Đã khôi phục thứ tự menu.');
   };
 
   const handleDragEnd = () => {
@@ -632,8 +746,11 @@ export function useMenu() {
   };
 
   const totalMenus = menus.length;
+
   const level1Menus = menus.filter((menu) => menu.level === 1).length;
+
   const visibleMenus = menus.filter((menu) => menu.visible).length;
+
   const hiddenMenus = totalMenus - visibleMenus;
 
   const descendantIds = editingId !== null ? getDescendantIds(editingId) : [];
@@ -651,9 +768,14 @@ export function useMenu() {
     saving,
     deleting,
     error,
+    notification,
     deleteTarget,
     draggedId,
     dragOverId,
+    hasOrderChanges,
+    savingOrder,
+    handleSaveOrder,
+    handleCancelOrder,
     availableParents,
     totalMenus,
     level1Menus,
@@ -667,6 +789,7 @@ export function useMenu() {
     handleDelete,
     confirmDelete,
     setDeleteTarget,
+    setNotification,
     handleToggleVisible,
     handleDragStart,
     handleDragOver,

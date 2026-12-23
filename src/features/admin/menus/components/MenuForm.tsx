@@ -48,7 +48,15 @@ export default function MenuForm({
 
   const level2Menus = availableParents.filter((menu) => menu.level === 2);
 
-  const filteredLevel2Menus = level2Menus.filter((menu) => menu.parentId === selectedLevel1Id);
+  const effectiveLevel1Id =
+    selectedLevel1Id ??
+    (form.level === 2
+      ? form.parentId
+      : form.level === 3
+        ? (level2Menus.find((menu) => menu.menuId === form.parentId)?.parentId ?? null)
+        : null);
+
+  const filteredLevel2Menus = level2Menus.filter((menu) => menu.parentId === effectiveLevel1Id);
 
   const handleLevelChange = (value: string) => {
     const newLevel = Number(value);
@@ -181,7 +189,7 @@ export default function MenuForm({
 
             <select
               id="menu-parent-level-1"
-              value={selectedLevel1Id ?? ''}
+              value={effectiveLevel1Id ?? ''}
               onChange={(e) => handleLevel1Change(e.target.value)}
               disabled={form.level === 1}
             >
@@ -200,9 +208,9 @@ export default function MenuForm({
 
             <select
               id="menu-parent-level-2"
-              value={form.level === 3 && form.parentId !== null ? form.parentId : ''}
+              value={form.level === 3 ? (form.parentId ?? '') : ''}
               onChange={(e) => handleLevel2Change(e.target.value)}
-              disabled={form.level !== 3 || selectedLevel1Id === null}
+              disabled={form.level !== 3 || effectiveLevel1Id === null}
             >
               <option value="">-- Chọn menu cấp 2 --</option>
 
