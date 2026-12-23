@@ -237,7 +237,7 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
           },
           {
             id: 'settings-banner',
-            label: 'Quản lý Banner',
+            label: 'Quản lý Trang chủ',
             icon: LayoutTemplate,
             path: '/admin/banner',
             apiLink: 'banner',
