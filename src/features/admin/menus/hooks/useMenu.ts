@@ -151,6 +151,27 @@ export function useMenu() {
     }));
   };
 
+  const handleTitleChange = (value: string) => {
+    setForm((previous) => ({
+      ...previous,
+      title: value,
+      url: editingId !== null ? previous.url : slugify(value),
+    }));
+  };
+
+  function slugify(value: string): string {
+    const slug = value
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  
+    return slug ? `/${slug}` : '';
+  };
+
   const handleSubmit = async () => {
     const validationErrors: string[] = [];
 
@@ -782,6 +803,7 @@ export function useMenu() {
     visibleMenus,
     hiddenMenus,
     setForm,
+    handleTitleChange,
     handleParentChange,
     handleSubmit,
     handleEdit,

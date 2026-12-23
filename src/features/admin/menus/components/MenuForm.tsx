@@ -29,6 +29,7 @@ interface MenuFormProps {
   availableParents: MenuItem[];
   saving: boolean;
   onChange: (form: MenuFormData) => void;
+  onTitleChange: (value: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
 }
@@ -39,6 +40,7 @@ export default function MenuForm({
   availableParents,
   saving,
   onChange,
+  onTitleChange,
   onSubmit,
   onCancel,
 }: MenuFormProps) {
@@ -104,17 +106,20 @@ export default function MenuForm({
     });
   };
 
-  const handleTitleChange = (value: string) => {
-    onChange({
-      ...form,
-      title: value,
-    });
-  };
-
   const handleUrlChange = (value: string) => {
+    const normalizedUrl = value
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9/-]/g, '')
+      .replace(/\/+/g, '/');
+
     onChange({
       ...form,
-      url: value,
+      url: normalizedUrl.startsWith('/')
+        ? normalizedUrl
+        : `/${normalizedUrl}`,
     });
   };
 
@@ -152,7 +157,7 @@ export default function MenuForm({
               id="menu-title"
               type="text"
               value={form.title}
-              onChange={(e) => handleTitleChange(e.target.value)}
+              onChange={(e) => onTitleChange(e.target.value)}
               placeholder="Nhập tên menu..."
             />
           </div>

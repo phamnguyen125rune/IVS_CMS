@@ -43,6 +43,7 @@ export default function Categories() {
     handleDrop,
     handleDragEnd,
     setForm,
+    handleTitleChange,
   } = useMenu();
 
   return (
@@ -97,6 +98,7 @@ export default function Categories() {
             availableParents={availableParents}
             saving={saving}
             onChange={setForm}
+            onTitleChange={handleTitleChange}
             onSubmit={handleSubmit}
             onCancel={handleCancelEdit}
           />

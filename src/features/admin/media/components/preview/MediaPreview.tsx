@@ -16,10 +16,6 @@ import {
 import { formatDate, formatFileSize } from '@/features/admin/media/utils/media-format';
 
 import ImagePreview from './ImagePreview';
-import PdfPreview from './PdfPreview';
-import WordPreview from './WordPreview';
-import ExcelPreview from './ExcelPreview';
-import UnsupportedPreview from './UnsupportedPreview';
 import VideoPreview from './VideoPreview';
 
 interface MediaPreviewProps {
@@ -74,15 +70,7 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
         <div className="min-h-0 flex-1 overflow-auto bg-surface-tertiary">
           {image && <ImagePreview file={file} />}
 
-          {pdf && <PdfPreview file={file} onDownload={onDownload} />}
-
-          {word && <WordPreview file={file} onDownload={onDownload} />}
-
-          {excel && <ExcelPreview file={file} onDownload={onDownload} />}
-
           {video && <VideoPreview file={file} />}
-
-          {unsupported && <UnsupportedPreview file={file} onDownload={onDownload} />}
         </div>
 
         <div className="flex shrink-0 justify-end gap-3 border-t border-border bg-surface px-5 py-4">
