@@ -144,12 +144,20 @@ export default function SecuritySettings() {
   }
 
   const isDbReady = settings.storageMode === 'database' && settings.envStatus.dbStorageReady;
-  const selectableRoles = settings.availableOAuthRoles || [];
+  const selectableRoles = settings.availableOAuthRoles?.length
+    ? settings.availableOAuthRoles.includes(settings.oauth.defaultRoleName)
+      ? settings.availableOAuthRoles
+      : [settings.oauth.defaultRoleName, ...settings.availableOAuthRoles]
+    : [settings.oauth.defaultRoleName];
   const envItems = [
     { label: 'CSDL bảo mật động', ok: settings.envStatus.dbStorageReady },
     { label: 'JWT Secret', ok: settings.envStatus.jwtSecretConfigured },
     { label: 'Cookie HTTPS (Secure)', ok: settings.envStatus.refreshCookieSecure },
-    { label: 'Tắt Swagger UI', ok: !settings.envStatus.openApiEnabled },
+    {
+      label: 'Swagger UI',
+      ok: !settings.envStatus.openApiEnabled,
+      statusText: settings.envStatus.openApiEnabled ? 'Đang mở' : 'Đã ẩn',
+    },
     { label: 'SMTP Email OTP', ok: settings.envStatus.mailConfigured },
     { label: 'Google OAuth2', ok: settings.envStatus.googleOAuthConfigured },
     { label: 'Cloudinary', ok: settings.envStatus.cloudinaryConfigured },
@@ -220,7 +228,7 @@ export default function SecuritySettings() {
                 }`}
               >
                 {item.ok ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-                {item.ok ? 'Sẵn sàng' : 'Chưa bật'}
+                {item.statusText ?? (item.ok ? 'Sẵn sàng' : 'Chưa bật')}
               </span>
             </div>
           ))}

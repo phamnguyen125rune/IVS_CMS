@@ -7,7 +7,7 @@ import { SETTINGS_TABS, type SettingsTabKey } from './constants/settings.constan
 
 import GeneralSettings from './GeneralSettings';
 import AppearanceSettings from './AppearanceSettings';
-import SecuritySettings from './security/SecuritySettings';
+import SecuritySettings from './SecuritySettings';
 import SystemLogs from './SystemLogs';
 import SiteChromeSettings from './SiteChromeSettings';
 
