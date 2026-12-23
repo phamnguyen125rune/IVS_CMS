@@ -10,6 +10,7 @@ import type {
 } from '@/types/banner.type';
 import { useToast } from '@/components/ui';
 import BannerLivePreview from './BannerLivePreview';
+import ImageSourceField from './ImageSourceField';
 
 interface BannerFormModalProps {
   isOpen: boolean;
@@ -140,6 +141,7 @@ export default function BannerFormModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
       <div
+        spellCheck={false}
         className="relative w-full max-w-5xl my-8 border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
         style={{
           background: 'var(--surface)',
@@ -368,37 +370,20 @@ export default function BannerFormModal({
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      className="block text-xs font-semibold mb-1.5"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      Ảnh hiển thị chính (Desktop URL)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.imageUrl}
-                      onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                      placeholder="https://... hoặc /images/banner.png"
-                      className={modalInputClass}
-                    />
-                  </div>
+                  <ImageSourceField
+                    label="Ảnh hiển thị chính (Desktop)"
+                    value={formData.imageUrl}
+                    required
+                    onChange={(url) => setFormData({ ...formData, imageUrl: url })}
+                    placeholder="https://... hoặc tải ảnh / chọn từ Media"
+                  />
 
-                  <div>
-                    <label
-                      className="block text-xs font-semibold mb-1.5"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      Ảnh cho điện thoại (Mobile URL - Tùy chọn)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.mobileImageUrl}
-                      onChange={(e) => setFormData({ ...formData, mobileImageUrl: e.target.value })}
-                      placeholder="Nếu để trống sẽ tự dùng ảnh Desktop"
-                      className={modalInputClass}
-                    />
-                  </div>
+                  <ImageSourceField
+                    label="Ảnh cho điện thoại (Mobile - Tùy chọn)"
+                    value={formData.mobileImageUrl || ''}
+                    onChange={(url) => setFormData({ ...formData, mobileImageUrl: url })}
+                    placeholder="Nếu để trống sẽ tự dùng ảnh Desktop"
+                  />
                 </div>
               </div>
 
