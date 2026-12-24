@@ -277,7 +277,10 @@ export default function BannerManagement() {
   const inactiveCount = banners.filter((b) => !b.isActive).length;
 
   return (
-    <div spellCheck={false} className="min-h-full space-y-5 bg-background p-4 pb-28 text-text sm:p-6">
+    <div
+      spellCheck={false}
+      className="min-h-full space-y-5 bg-background p-4 pb-28 text-text sm:p-6"
+    >
       {/* Page Header (synced with AboutAdminPage & ThemeProvider) */}
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>

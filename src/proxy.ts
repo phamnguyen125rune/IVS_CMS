@@ -230,8 +230,7 @@ async function checkMenuAccess(pathname: string): Promise<boolean> {
       const menuPath = normalizePath(menu.url);
 
       return (
-        currentPath === menuPath ||
-        (menuPath !== '/' && currentPath.startsWith(`${menuPath}/`))
+        currentPath === menuPath || (menuPath !== '/' && currentPath.startsWith(`${menuPath}/`))
       );
     });
 

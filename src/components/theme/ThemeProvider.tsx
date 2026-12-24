@@ -75,9 +75,7 @@ export function ThemeProvider({
   const toast = useToast();
   const [appearance, setAppearance] = useState(initialAppearance);
   const [isAppearanceReady, setIsAppearanceReady] = useState(scope === 'client');
-  const [loadingThemeMode, setLoadingThemeMode] = useState<ThemeMode>(
-    initialAppearance.themeMode
-  );
+  const [loadingThemeMode, setLoadingThemeMode] = useState<ThemeMode>(initialAppearance.themeMode);
 
   useEffect(() => {
     try {
@@ -172,9 +170,7 @@ export function ThemeProvider({
     return (
       <div
         className={`flex min-h-screen items-center justify-center ${
-          loadingThemeMode === 'dark'
-            ? 'bg-slate-950 text-slate-300'
-            : 'bg-slate-50 text-slate-600'
+          loadingThemeMode === 'dark' ? 'bg-slate-950 text-slate-300' : 'bg-slate-50 text-slate-600'
         }`}
       >
         Đang tải giao diện...

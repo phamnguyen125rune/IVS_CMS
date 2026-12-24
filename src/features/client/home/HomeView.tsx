@@ -925,7 +925,8 @@ export default function HomeView({
                             ? new Date(post.publishedAt).toLocaleDateString('vi-VN')
                             : 'Mới cập nhật',
                           excerpt:
-                            post.summary || 'Xem chi tiết bài viết công nghệ và tin tức mới nhất...',
+                            post.summary ||
+                            'Xem chi tiết bài viết công nghệ và tin tức mới nhất...',
                           slug: post.slug,
                         }))
                       : defaultNews
