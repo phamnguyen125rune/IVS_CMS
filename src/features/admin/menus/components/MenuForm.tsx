@@ -117,9 +117,7 @@ export default function MenuForm({
 
     onChange({
       ...form,
-      url: normalizedUrl.startsWith('/')
-        ? normalizedUrl
-        : `/${normalizedUrl}`,
+      url: normalizedUrl.startsWith('/') ? normalizedUrl : `/${normalizedUrl}`,
     });
   };
 
