@@ -252,6 +252,22 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             requiresPermission: true,
           },
           {
+            id: 'settings-privacy-policy',
+            label: 'Quản lý Chính sách bảo mật',
+            icon: ShieldCheck,
+            path: '/admin/chinh-sach-bao-mat',
+            apiLink: 'privacy-policy',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-terms-of-use',
+            label: 'Quản lý Điều khoản sử dụng',
+            icon: FileText,
+            path: '/admin/dieu-khoan-su-dung',
+            apiLink: 'terms-of-use',
+            requiresPermission: true,
+          },
+          {
             id: 'settings-menu',
             label: 'Quản lý Menu',
             icon: MenuIcon,
