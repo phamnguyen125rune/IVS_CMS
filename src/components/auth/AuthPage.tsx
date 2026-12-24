@@ -207,7 +207,7 @@ export default function AuthPage() {
     clearUserSessionToken();
     const isAdmin = isAdminRoleName(data.user?.role?.name);
     const profilePath = `/${language}/admin/ho-so`;
-    const defaultPath = isAdmin ? callbackUrl || `/${language}/admin/nhan-su` : profilePath;
+    const defaultPath = isAdmin ? callbackUrl || `/${language}/admin/tai-khoan` : profilePath;
 
     router.refresh();
     router.push(data.mustChangePassword || data.mfaSetupRecommended ? profilePath : defaultPath);

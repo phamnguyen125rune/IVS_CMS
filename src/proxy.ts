@@ -14,6 +14,14 @@ interface RefreshPayload {
   expires_in?: number;
 }
 
+interface Menu {
+  menuId: number;
+  parentId: number | null;
+  title: string;
+  url: string;
+  visible: boolean;
+}
+
 function getSetCookieHeaders(response: Response): string[] {
   const headersWithGetSetCookie = response.headers as Headers & {
     getSetCookie?: () => string[];
@@ -185,7 +193,60 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`/${locale}/profile`, request.url));
   }
 
+  // Kiểm tra menu có đang bị ẩn không
+  if (!isProtected) {
+    const hasAccess = await checkMenuAccess(pathWithoutLocale);
+
+    if (!hasAccess) {
+      return NextResponse.rewrite(new URL(`/${locale}/not-found`, request.url));
+    }
+  }
+
   return NextResponse.next();
+}
+
+async function checkMenuAccess(pathname: string): Promise<boolean> {
+  try {
+    const backendUrl = getBackendApiBaseUrl();
+
+    const response = await fetch(`${backendUrl}/api/v1/menus`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return true;
+    }
+
+    const menus: Menu[] = await response.json();
+
+    const normalizePath = (path: string) => {
+      const normalized = path.replace(/\/+$/, '');
+      return normalized || '/';
+    };
+
+    const currentPath = normalizePath(pathname);
+
+    const matchedMenu = menus.find((menu) => {
+      const menuPath = normalizePath(menu.url);
+
+      return (
+        currentPath === menuPath ||
+        (menuPath !== '/' && currentPath.startsWith(`${menuPath}/`))
+      );
+    });
+
+    // Không thuộc menu nào thì không chặn
+    if (!matchedMenu) {
+      return true;
+    }
+
+    // Menu visible = false thì chặn truy cập
+    return matchedMenu.visible;
+  } catch (error) {
+    console.error('Không thể kiểm tra trạng thái menu:', error);
+
+    return true;
+  }
 }
 
 function detectLocale(acceptLanguage: string): Locale {
