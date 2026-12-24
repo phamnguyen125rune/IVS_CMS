@@ -58,6 +58,13 @@ export function useProjectList(perms: ProjectPermissions, permsLoaded: boolean) 
       }
       if (Array.isArray(catRes)) {
         setCategoryRecords(catRes);
+        if (
+          categoryFilter !== 'ALL' &&
+          !catRes.some((c) => c.categoryName === categoryFilter)
+        ) {
+          setCategoryFilter('ALL');
+          setPage(1);
+        }
       }
     } catch {
       toast.error('Không thể tải danh sách dự án.');

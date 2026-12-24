@@ -38,25 +38,28 @@ export default function CategoryManagerModal({
   const [isActive, setIsActive] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ProjectCategoryRecord | null>(null);
 
-  const loadCategories = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await projectCategoryService.getAllCategories();
-      const list = Array.isArray(data) ? data : [];
-      setItems(list);
-      if (editingId === null) {
-        setDisplayOrder(list.length + 1);
+  const loadCategories = useCallback(
+    async (syncDefaultOrder = false) => {
+      try {
+        setLoading(true);
+        const data = await projectCategoryService.getAllCategories();
+        const list = Array.isArray(data) ? data : [];
+        setItems(list);
+        if (syncDefaultOrder) {
+          setDisplayOrder(list.length + 1);
+        }
+      } catch {
+        toast.error('Không thể tải danh sách lĩnh vực.');
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      toast.error('Không thể tải danh sách lĩnh vực.');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast, editingId]);
+    },
+    [toast]
+  );
 
   useEffect(() => {
     if (open) {
-      void loadCategories();
+      void loadCategories(true);
     }
   }, [open, loadCategories]);
 
@@ -98,7 +101,7 @@ export default function CategoryManagerModal({
         await projectCategoryService.createCategory(payload);
         toast.success('Đã tạo lĩnh vực.');
       }
-      await loadCategories();
+      await loadCategories(true);
       resetForm();
       onChanged();
     } catch (err) {
@@ -115,7 +118,7 @@ export default function CategoryManagerModal({
       await projectCategoryService.deleteCategory(deleteTarget.categoryId);
       setDeleteTarget(null);
       toast.success('Đã xóa lĩnh vực.');
-      await loadCategories();
+      await loadCategories(editingId === null);
       onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể xóa lĩnh vực.');
@@ -154,20 +157,9 @@ export default function CategoryManagerModal({
               onSubmit={handleSubmit}
               className="shrink-0 space-y-3 rounded-2xl border border-border bg-surface-secondary p-4"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-text">
-                  {editingId ? 'Chỉnh sửa lĩnh vực' : 'Thêm lĩnh vực'}
-                </p>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text"
-                  >
-                    <X size={13} /> Hủy
-                  </button>
-                )}
-              </div>
+              <p className="text-sm font-semibold text-text">
+                {editingId ? 'Chỉnh sửa lĩnh vực' : 'Thêm lĩnh vực'}
+              </p>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
@@ -227,10 +219,17 @@ export default function CategoryManagerModal({
                   />
                   Hiển thị
                 </label>
-                <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-                  {editingId ? <Save size={14} /> : <Plus size={14} />}
-                  {busy ? 'Đang lưu...' : editingId ? 'Lưu' : 'Thêm'}
-                </Button>
+                <div className="flex items-center gap-2">
+                  {editingId && (
+                    <Button variant="outline" type="button" size="sm" disabled={busy} onClick={resetForm}>
+                      <X size={14} /> Hủy
+                    </Button>
+                  )}
+                  <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                    {editingId ? <Save size={14} /> : <Plus size={14} />}
+                    {busy ? 'Đang lưu...' : editingId ? 'Lưu' : 'Thêm'}
+                  </Button>
+                </div>
               </div>
             </form>
           )}

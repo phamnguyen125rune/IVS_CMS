@@ -32,7 +32,7 @@ export default function ProjectCreateModal({
   const [category, setCategory] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [summary, setSummary] = useState('');
-  const [isActive, setIsActive] = useState(true);
+  const [isActive, setIsActive] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
 
   const resetForm = () => {
@@ -41,7 +41,7 @@ export default function ProjectCreateModal({
     setCategory('');
     setYear(String(new Date().getFullYear()));
     setSummary('');
-    setIsActive(true);
+    setIsActive(false);
     setIsFeatured(false);
   };
 
@@ -80,7 +80,7 @@ export default function ProjectCreateModal({
     <Modal open={open} onClose={() => !busy && onClose()} title="Thêm dự án">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Tiêu đề dự án *"
+          label="Tiêu đề dự án"
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -118,7 +118,7 @@ export default function ProjectCreateModal({
               onChange={(e) => setIsActive(e.target.checked)}
               className="h-4 w-4 rounded accent-primary"
             />
-            Hiển thị
+            Hiển thị ngay (bỏ chọn để lưu Bản nháp)
           </label>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-text">
             <input

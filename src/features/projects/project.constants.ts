@@ -95,7 +95,7 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
     {
       key: 'client',
       label: 'Khách hàng',
-      value: '',
+      value: 'Công ty Cổ phần ABC',
       iconKey: 'Briefcase',
       colorTheme: 'blue',
       isActive: true,
@@ -103,7 +103,7 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
     {
       key: 'duration',
       label: 'Thời gian',
-      value: '',
+      value: '3 tháng',
       iconKey: 'Compass',
       colorTheme: 'emerald',
       isActive: true,
@@ -111,7 +111,7 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
     {
       key: 'teamSize',
       label: 'Quy mô đội ngũ',
-      value: '',
+      value: '6 thành viên',
       iconKey: 'Users',
       colorTheme: 'violet',
       isActive: true,
@@ -119,22 +119,110 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
     {
       key: 'category',
       label: 'Lĩnh vực',
-      value: '',
+      value: 'Chuyển đổi số',
       iconKey: 'Code2',
       colorTheme: 'amber',
       isActive: true,
     },
   ],
-  results: [],
-  overviewParagraphs: [],
-  richContentHtml: '',
+  results: [
+    {
+      id: 'res-1',
+      metric: '+150%',
+      label: 'Tăng hiệu suất vận hành',
+      iconKey: 'TrendingUp',
+      colorTheme: 'blue',
+      isActive: true,
+    },
+    {
+      id: 'res-2',
+      metric: '-40%',
+      label: 'Giảm thời gian xử lý',
+      iconKey: 'Zap',
+      colorTheme: 'emerald',
+      isActive: true,
+    },
+    {
+      id: 'res-3',
+      metric: '99.9%',
+      label: 'Độ ổn định hệ thống',
+      iconKey: 'ShieldCheck',
+      colorTheme: 'violet',
+      isActive: true,
+    },
+    {
+      id: 'res-4',
+      metric: '4.9/5',
+      label: 'Mức độ hài lòng',
+      iconKey: 'Award',
+      colorTheme: 'amber',
+      isActive: true,
+    },
+  ],
+  overviewParagraphs: [
+    'Dự án tập trung xây dựng nền tảng quản lý hiện đại, giúp doanh nghiệp chuẩn hóa quy trình vận hành và theo dõi dữ liệu theo thời gian thực.',
+    'Hệ thống được thiết kế với giao diện trực quan, tối ưu trải nghiệm người dùng trên cả máy tính và thiết bị di động.',
+  ],
+  richContentHtml:
+    '<h3>Điểm nhấn kiến trúc</h3><p>Giải pháp áp dụng kiến trúc module hóa, dễ dàng mở rộng và tích hợp với các hệ thống nội bộ sẵn có của doanh nghiệp.</p>',
   challengesTitle: 'Bài toán & Thách thức',
-  challenges: [],
+  challenges: [
+    {
+      id: 'chal-1',
+      title: 'Dữ liệu phân tán nhiều nơi',
+      description: 'Thông tin trước đây được lưu trữ rời rạc trên nhiều file và công cụ khác nhau, gây khó khăn khi tổng hợp báo cáo.',
+      isActive: true,
+    },
+    {
+      id: 'chal-2',
+      title: 'Quy trình phê duyệt thủ công',
+      description: 'Các bước kiểm duyệt mất nhiều thời gian chờ đợi và khó theo dõi trạng thái xử lý theo thời gian thực.',
+      isActive: true,
+    },
+  ],
   solutionsTitle: 'Giải pháp áp dụng',
-  solutions: [],
-  gallery: [],
-  testimonial: null,
-  technologies: [],
+  solutions: [
+    {
+      id: 'sol-1',
+      title: 'Tập trung hóa dữ liệu',
+      description: 'Xây dựng cơ sở dữ liệu thống nhất với phân quyền chi tiết theo từng vai trò và phòng ban.',
+      isActive: true,
+    },
+    {
+      id: 'sol-2',
+      title: 'Tự động hóa quy trình',
+      description: 'Thiết lập luồng xử lý thông minh kèm thông báo tức thời, rút ngắn thời gian hoàn thành công việc.',
+      isActive: true,
+    },
+  ],
+  gallery: [
+    {
+      id: 'gal-1',
+      url: 'https://placehold.co/800x500/0f172a/f8fafc?text=Man+hinh+tong+quan',
+      caption: 'Màn hình tổng quan (Dashboard) theo dõi chỉ số',
+      isActive: true,
+    },
+    {
+      id: 'gal-2',
+      url: 'https://placehold.co/800x500/1e293b/f8fafc?text=Quan+ly+quy+trinh',
+      caption: 'Giao diện quản lý quy trình và báo cáo',
+      isActive: true,
+    },
+    {
+      id: 'gal-3',
+      url: 'https://placehold.co/800x500/334155/f8fafc?text=Giao+dien+Mobile',
+      caption: 'Phiên bản tối ưu trên thiết bị di động',
+      isActive: true,
+    },
+  ],
+  testimonial: {
+    quote:
+      'Hệ thống mới giúp đội ngũ của chúng tôi tiết kiệm đáng kể thời gian vận hành hàng ngày và có cái nhìn rõ ràng hơn về số liệu kinh doanh.',
+    author: 'Nguyễn Văn A',
+    role: 'Giám đốc Vận hành · Công ty ABC',
+    isActive: true,
+  },
+  technologies: ['Next.js', 'TypeScript', 'Spring Boot', 'PostgreSQL'],
 };
 
 export function normalizeProjectSectionOrder(order?: ProjectSectionKey[] | null): ProjectSectionKey[] {
