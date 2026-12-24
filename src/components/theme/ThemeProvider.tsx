@@ -74,30 +74,34 @@ export function ThemeProvider({
 }) {
   const toast = useToast();
   const [appearance, setAppearance] = useState(initialAppearance);
+  const [isAppearanceReady, setIsAppearanceReady] = useState(scope === 'client');
 
   useEffect(() => {
     let active = true;
 
+    setIsAppearanceReady(scope === 'client');
     if (scope === 'client') {
-      try {
-        const savedTheme = localStorage.getItem('theme');
-        if (active && (savedTheme === 'light' || savedTheme === 'dark')) {
-          setAppearance((current) => ({ ...current, themeMode: savedTheme }));
-        }
-      } catch (error) {
-        console.error('Không thể tải tùy chọn theme từ trình duyệt:', error);
-      }
-    } else {
-      appearanceService
-        .getAdminAppearance({ cache: 'no-store' })
-        .then((savedAppearance) => {
-          if (active) setAppearance(savedAppearance);
-        })
-        .catch((error: unknown) => {
-          console.error('Không thể tải giao diện cá nhân Admin:', error);
-          if (active) toast.error('Không thể tải giao diện cá nhân Admin.');
-        });
+      return () => {
+        active = false;
+      };
     }
+
+    appearanceService
+      .getAdminAppearance({ cache: 'no-store' })
+      .then((savedAppearance) => {
+        if (active) {
+          setAppearance(savedAppearance);
+          setIsAppearanceReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Không thể tải giao diện cá nhân Admin:', error);
+        if (active) {
+          setAppearance(DEFAULT_APPEARANCE);
+          setIsAppearanceReady(true);
+          toast.error('Không thể tải giao diện cá nhân Admin.');
+        }
+      });
 
     return () => {
       active = false;
@@ -134,6 +138,14 @@ export function ThemeProvider({
     [appearance, toggleTheme]
   );
   const style = useMemo(() => createAppearanceStyle(appearance), [appearance]);
+
+  if (!isAppearanceReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface-secondary text-text-secondary">
+        Đang tải giao diện...
+      </div>
+    );
+  }
 
   return (
     <AppearanceContext.Provider value={contextValue}>
