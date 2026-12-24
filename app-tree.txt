@@ -128,7 +128,7 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
     |   |   +---menu
     |   |   |       page.tsx
     |   |   |       
-    |   |   +---nhan-su
+    |   |   +---tai-khoan
     |   |   |       page.tsx
     |   |   |       
     |   |   +---nhat-ky
