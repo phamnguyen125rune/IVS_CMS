@@ -984,6 +984,19 @@ export default function SystemLogs() {
             </div>
 
             {/* Modal Body */}
+            <div
+              className="flex flex-wrap gap-x-6 gap-y-1 border-b px-4 py-2 text-xs"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            >
+              <span>
+                <strong>Device ID:</strong>{' '}
+                <code className="font-mono">{selectedLog.deviceId || '—'}</code>
+              </span>
+              <span>
+                <strong>IP:</strong>{' '}
+                <code className="font-mono">{selectedLog.ipAddress || '—'}</code>
+              </span>
+            </div>
             <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-2">
               {/* Old Value */}
               <div className="flex flex-col">

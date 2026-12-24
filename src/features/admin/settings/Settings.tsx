@@ -7,6 +7,7 @@ import { SETTINGS_TABS, type SettingsTabKey } from './constants/settings.constan
 
 import GeneralSettings from './GeneralSettings';
 import AppearanceSettings from './AppearanceSettings';
+import SecuritySettings from './SecuritySettings';
 import SystemLogs from './SystemLogs';
 import SiteChromeSettings from './SiteChromeSettings';
 
@@ -139,12 +140,7 @@ export default function Settings() {
         {/* =================================================
               SECURITY
           ================================================== */}
-        {activeTab === 'security' && (
-          <EmptyTab
-            title="Cài đặt bảo mật"
-            description="Tính năng cấu hình bảo mật động (chính sách mật khẩu, xác thực 2 lớp theo vai trò, Cloudflare Turnstile) đang được triển khai."
-          />
-        )}
+        {activeTab === 'security' && <SecuritySettings />}
 
         {/* =================================================
               LOGS

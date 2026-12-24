@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   AlertCircle,
@@ -23,8 +23,11 @@ import type {
   JobApplicationCategory,
 } from '@/types/contact.type';
 
+import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { FormDetailService } from '@/services/contact.service';
+import { securityService } from '@/services/security.service';
 import { settingService } from '@/services/setting.service';
+import type { PublicSecurityPolicy } from '@/types/security.type';
 import type { GeneralInfo } from '@/types/setting.type';
 import SecurityPolicy from '@/features/client/legal/SecurityPolicy';
 import {
@@ -69,6 +72,16 @@ export default function Contact() {
   const [generalInfoLoading, setGeneralInfoLoading] = useState(true);
 
   const [serverError, setServerError] = useState<string | null>(null);
+  const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+
+  const showContactCaptcha = Boolean(
+    publicPolicy?.captchaEnabled && publicPolicy.captchaSiteKey && publicPolicy.captchaContactForm
+  );
+
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
+  const handleCaptchaExpire = useCallback(() => setCaptchaToken(''), []);
 
   const [activeForm, setActiveForm] = useState<'consultation' | 'recruitment'>('consultation');
   const [recruitment, setRecruitment] = useState({
@@ -148,6 +161,21 @@ export default function Contact() {
     };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+    securityService
+      .getPublicPolicy()
+      .then((policy) => {
+        if (mounted) setPublicPolicy(policy);
+      })
+      .catch(() => {
+        if (mounted) setPublicPolicy(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   // ================================
   // Validation
   // ================================
@@ -202,6 +230,11 @@ export default function Contact() {
       return;
     }
 
+    if (showContactCaptcha && !captchaToken) {
+      setServerError('Vui lòng hoàn thành xác minh CAPTCHA.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -212,8 +245,11 @@ export default function Contact() {
         company: form.company,
         formCategoryId: Number(form.formCategoryId),
         message: form.message,
+        ...(showContactCaptcha ? { captchaToken } : {}),
       });
 
+      setCaptchaToken('');
+      setCaptchaResetSignal((value) => value + 1);
       setSubmitted(true);
       setErrors({});
     } catch (error: unknown) {
@@ -222,6 +258,8 @@ export default function Contact() {
           ? error.message
           : 'Có lỗi xảy ra khi gửi yêu cầu. Vui lòng thử lại sau!';
 
+      setCaptchaToken('');
+      setCaptchaResetSignal((value) => value + 1);
       setServerError(message);
     } finally {
       setLoading(false);
@@ -281,6 +319,8 @@ export default function Contact() {
     setForm(initialForm);
     setErrors({});
     setServerError(null);
+    setCaptchaToken('');
+    setCaptchaResetSignal((value) => value + 1);
     setRecruitment({
       fullname: '',
       email: '',
@@ -636,6 +676,7 @@ export default function Contact() {
                     onClick={() => {
                       setActiveForm('consultation');
                       setServerError(null);
+                      setCaptchaToken('');
                     }}
                     className="rounded-lg px-3 py-2.5 text-sm font-semibold"
                     style={{
@@ -653,6 +694,7 @@ export default function Contact() {
                     onClick={() => {
                       setActiveForm('recruitment');
                       setServerError(null);
+                      setCaptchaToken('');
                     }}
                     className="rounded-lg px-3 py-2.5 text-sm font-semibold"
                     style={{
@@ -939,6 +981,18 @@ export default function Contact() {
                           </p>
                         )}
                       </div>
+
+                      {showContactCaptcha && publicPolicy && (
+                        <div className="flex justify-center pt-1">
+                          <TurnstileWidget
+                            siteKey={publicPolicy.captchaSiteKey}
+                            onVerify={handleCaptchaVerify}
+                            onExpire={handleCaptchaExpire}
+                            onError={handleCaptchaExpire}
+                            resetSignal={captchaResetSignal}
+                          />
+                        </div>
+                      )}
 
                       {/* =================================
                       Submit

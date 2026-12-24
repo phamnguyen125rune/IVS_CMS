@@ -12,9 +12,9 @@ export interface IAuthService {
    * @param password - Mật khẩu của người dùng.
    * @returns Promise chứa thông tin token truy cập và thông tin người dùng.
    */
-  login(loginId: string, password: string): Promise<AuthResponse>;
+  login(loginId: string, password: string, captchaToken?: string): Promise<AuthResponse>;
 
-  requestForgotPasswordOtp(email: string): Promise<void>;
+  requestForgotPasswordOtp(email: string, captchaToken?: string): Promise<void>;
 
   verifyForgotPasswordOtp(email: string, otp: string): Promise<ForgotPasswordVerifyResponse>;
 
@@ -45,17 +45,28 @@ export class AuthService implements IAuthService {
    * @param password - Mật khẩu của người dùng.
    * @returns Promise chứa thông tin token truy cập và thông tin người dùng.
    */
-  async login(loginId: string, password: string): Promise<AuthResponse> {
+  async login(loginId: string, password: string, captchaToken?: string): Promise<AuthResponse> {
+    const payload: { loginId: string; password: string; captchaToken?: string } = {
+      loginId,
+      password,
+    };
+    if (captchaToken) {
+      payload.captchaToken = captchaToken;
+    }
     return apiFetch<AuthResponse>('/api/v1/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ loginId, password }),
+      body: JSON.stringify(payload),
     });
   }
 
-  async requestForgotPasswordOtp(email: string): Promise<void> {
+  async requestForgotPasswordOtp(email: string, captchaToken?: string): Promise<void> {
+    const payload: { email: string; captchaToken?: string } = { email };
+    if (captchaToken) {
+      payload.captchaToken = captchaToken;
+    }
     await apiFetch('/api/v1/auth/forgot-password/request-otp', {
       method: 'POST',
-      body: JSON.stringify({ email }),
+      body: JSON.stringify(payload),
     });
   }
 
