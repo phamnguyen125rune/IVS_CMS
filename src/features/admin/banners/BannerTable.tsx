@@ -89,9 +89,8 @@ export default function BannerTable({
         >
           <tr>
             <th className="py-3.5 px-4">Banner</th>
-            <th className="py-3.5 px-4 text-center">Thứ tự</th>
-            <th className="py-3.5 px-4 text-center">Nút CTA</th>
-            <th className="py-3.5 px-4 text-center">Trạng thái</th>
+            <th className="hidden 2xl:table-cell py-3.5 px-3 text-center">Thứ tự</th>
+            <th className="py-3.5 px-3 text-center">Trạng thái</th>
             <th className="py-3.5 px-4 text-right">Thao tác</th>
           </tr>
         </thead>
@@ -121,41 +120,27 @@ export default function BannerTable({
                     />
                   </div>
 
-                  <div className="space-y-1 max-w-sm">
-                    {item.subtitle && (
-                      <span
-                        className="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border"
-                        style={{
-                          background: 'var(--primary-light)',
-                          color: 'var(--primary-text)',
-                          borderColor: 'var(--primary-soft)',
-                        }}
-                      >
-                        {item.subtitle}
-                      </span>
-                    )}
+                  <div className="min-w-0 space-y-1 max-w-xs">
                     <div
                       className="font-semibold text-sm line-clamp-1"
                       style={{ color: 'var(--text)' }}
                     >
                       {item.title}
-                      {item.highlightText && (
-                        <span className="ml-1.5 font-normal" style={{ color: 'var(--primary)' }}>
-                          [{item.highlightText}]
-                        </span>
-                      )}
                     </div>
-                    {item.description && (
-                      <p className="text-xs line-clamp-1" style={{ color: 'var(--text-muted)' }}>
-                        {item.description}
-                      </p>
+                    {item.subtitle && (
+                      <div
+                        className="text-xs line-clamp-1"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {item.subtitle}
+                      </div>
                     )}
                   </div>
                 </div>
               </td>
 
               {/* Order */}
-              <td className="py-4 px-4 text-center">
+              <td className="hidden 2xl:table-cell py-4 px-3 text-center">
                 <span
                   className="font-mono text-xs font-semibold px-2 py-1 rounded"
                   style={{
@@ -167,28 +152,12 @@ export default function BannerTable({
                 </span>
               </td>
 
-              {/* Buttons summary */}
-              <td className="py-4 px-4 text-center">
-                <div className="flex flex-col items-center gap-1 text-[11px]">
-                  {item.primaryBtnText ? (
-                    <span className="font-medium" style={{ color: 'var(--success)' }}>
-                      ✓ {item.primaryBtnText}
-                    </span>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)' }}>-</span>
-                  )}
-                  {item.secondaryBtnText && (
-                    <span style={{ color: 'var(--primary-text)' }}>✓ {item.secondaryBtnText}</span>
-                  )}
-                </div>
-              </td>
-
               {/* Status Toggle Switch */}
               <td className="py-4 px-4 text-center">
                 <button
                   type="button"
                   onClick={() => onToggleStatus(item.bannerId, item.isActive)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors border"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors border"
                   style={
                     item.isActive
                       ? {
