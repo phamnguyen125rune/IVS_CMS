@@ -720,7 +720,7 @@ export default function SecuritySettings() {
           <Section
             icon={Users}
             title="Chính sách 2FA & giới hạn phiên theo vai trò"
-            description="Lưu riêng từng dòng vai trò. Vai trò quản trị cần ít nhất 1 tài khoản đã bật 2FA trước khi đặt Bắt buộc."
+            description="Tắt: tắt 2FA cho toàn bộ tài khoản thuộc vai trò và khóa thay đổi. Tự chọn: giữ nguyên trạng thái, cho phép người dùng tự bật/tắt. Bắt buộc: bật 2FA cho toàn bộ tài khoản thuộc vai trò và khóa thay đổi."
           >
             {rolePolicies.length === 0 ? (
               <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>

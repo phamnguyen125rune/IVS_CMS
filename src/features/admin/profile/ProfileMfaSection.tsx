@@ -90,7 +90,9 @@ export default function ProfileMfaSection() {
     }
   };
 
-  const roleRequired = status?.roleMfaMode === 'REQUIRED' && Boolean(status?.globalEnabled);
+  const roleOff = status?.roleMfaMode === 'OFF';
+  const roleRequired = status?.roleMfaMode === 'REQUIRED';
+  const roleLocked = roleOff || roleRequired;
 
   return (
     <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
@@ -139,7 +141,7 @@ export default function ProfileMfaSection() {
           {status && !status.totpKeyConfigured && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              <span>Máy chủ chưa cấu hình Gmail SMTP để gửi mã xác thực.</span>
+              <span>Tạm thời chưa thể gửi mã xác thực.</span>
             </div>
           )}
 
@@ -147,18 +149,25 @@ export default function ProfileMfaSection() {
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               <span>
-                Vai trò của bạn yêu cầu bật xác thực 2 lớp trước{' '}
+                Vui lòng bật xác thực 2 lớp trước{' '}
                 <strong>{new Date(status.graceDeadline).toLocaleString('vi-VN')}</strong>.
               </span>
             </div>
           )}
 
-          {status && !status.enabled && !setupData && status.totpKeyConfigured && (
+          {status && roleOff && (
+            <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-secondary px-3 py-2.5 text-xs text-text-secondary">
+              <ShieldOff size={14} className="mt-0.5 shrink-0" />
+              <span>Xác thực 2 lớp hiện không khả dụng.</span>
+            </div>
+          )}
+
+          {status && !status.enabled && !setupData && !roleLocked && status.totpKeyConfigured && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-secondary p-4">
               <div className="text-xs text-text-secondary">
                 {status.globalEnabled
-                  ? 'Bật xác thực 2 lớp để nhận mã 6 số qua Gmail mỗi khi đăng nhập.'
-                  : 'Xác thực 2 lớp toàn hệ thống đang tắt. Bạn vẫn có thể bật trước cho tài khoản này.'}
+                  ? 'Nhận mã 6 số qua email mỗi khi đăng nhập.'
+                  : 'Chưa kích hoạt cho tài khoản này.'}
               </div>
               <button
                 type="button"
@@ -230,16 +239,16 @@ export default function ProfileMfaSection() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-secondary p-4">
               <div className="text-xs text-text-secondary">
                 {roleRequired
-                  ? 'Vai trò hiện tại bắt buộc bật xác thực 2 lớp nên không thể tắt.'
+                  ? 'Đang bật và không thể tắt.'
                   : status.globalEnabled
-                    ? 'Tài khoản đang được bảo vệ bằng mã 6 số gửi qua email khi đăng nhập.'
-                    : 'Đã bật cho tài khoản này (sẽ áp dụng khi quản trị viên bật 2FA toàn hệ thống).'}
+                    ? 'Đang bảo vệ bằng mã 6 số qua email.'
+                    : 'Đang bật cho tài khoản này.'}
               </div>
               <button
                 type="button"
                 onClick={handleDisable}
-                disabled={working || roleRequired}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                disabled={working || roleLocked}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {working ? <Loader2 size={13} className="animate-spin" /> : <ShieldOff size={13} />}
                 Tắt 2FA
