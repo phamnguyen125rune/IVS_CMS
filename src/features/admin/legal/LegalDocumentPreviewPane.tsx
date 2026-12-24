@@ -1,15 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import {
-  Eye,
-  Laptop,
-  Maximize2,
-  Minimize2,
-  Monitor,
-  Smartphone,
-  Tablet,
-} from 'lucide-react';
+import { Eye, Laptop, Maximize2, Minimize2, Monitor, Smartphone, Tablet } from 'lucide-react';
 import type { LegalDocumentData } from '@/types/legal-document.type';
 import LegalPageView from '@/features/client/legal/LegalPageView';
 
@@ -27,9 +19,7 @@ interface LegalDocumentPreviewPaneProps {
   document: LegalDocumentData;
 }
 
-export default function LegalDocumentPreviewPane({
-  document,
-}: LegalDocumentPreviewPaneProps) {
+export default function LegalDocumentPreviewPane({ document }: LegalDocumentPreviewPaneProps) {
   const [targetWidth, setTargetWidth] = useState(1280);
   const [fitMode, setFitMode] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);

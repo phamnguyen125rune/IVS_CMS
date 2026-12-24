@@ -132,7 +132,7 @@ function normalizeSections(
       summary: readString(record, 'summary', defaultItem?.summary ?? ''),
       content: Array.isArray(content)
         ? content.filter((paragraph): paragraph is string => typeof paragraph === 'string')
-        : defaultItem?.content ?? [],
+        : (defaultItem?.content ?? []),
       displayOrder: readNumber(record, 'displayOrder', index),
       isActive: readBoolean(record, 'isActive', true),
     };
@@ -179,10 +179,11 @@ function mapPageRecord(kind: LegalDocumentKind, record: LegalPageRecord): LegalD
       badge: readString(valuesSettings, 'badge', fallback.values.badge),
       title: readString(valuesSettings, 'title', fallback.values.title),
       description: readString(valuesSettings, 'description', fallback.values.description),
-      bgStyle:
-        valuesSettings?.bgStyle === 'surface' ? 'surface' : fallback.values.bgStyle,
+      bgStyle: valuesSettings?.bgStyle === 'surface' ? 'surface' : fallback.values.bgStyle,
       columns:
-        valuesSettings?.columns === 2 || valuesSettings?.columns === 3 || valuesSettings?.columns === 4
+        valuesSettings?.columns === 2 ||
+        valuesSettings?.columns === 3 ||
+        valuesSettings?.columns === 4
           ? valuesSettings.columns
           : fallback.values.columns,
       displayOrder: readNumber(valuesSettings, 'displayOrder', fallback.values.displayOrder),
@@ -250,9 +251,7 @@ function notifyLegalDocumentUpdated(kind: LegalDocumentKind): void {
   }
 }
 
-export async function saveLegalDocument(
-  document: LegalDocumentData
-): Promise<LegalDocumentData> {
+export async function saveLegalDocument(document: LegalDocumentData): Promise<LegalDocumentData> {
   await apiFetch<ApiEnvelope<LegalPageRecord>>(`${LEGAL_API}/${document.kind}`, {
     method: 'PUT',
     body: JSON.stringify({ contentJson: JSON.stringify(toStoredDocument(document)) }),
@@ -271,9 +270,7 @@ export function subscribeToLegalDocument(
     if ((event as CustomEvent<LegalDocumentKind>).detail === kind) onChange();
   };
   const channel =
-    'BroadcastChannel' in window
-      ? new BroadcastChannel(LEGAL_DOCUMENT_CHANNEL)
-      : undefined;
+    'BroadcastChannel' in window ? new BroadcastChannel(LEGAL_DOCUMENT_CHANNEL) : undefined;
   const onMessage = (event: MessageEvent<LegalDocumentKind>) => {
     if (event.data === kind) onChange();
   };
