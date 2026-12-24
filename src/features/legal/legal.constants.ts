@@ -27,7 +27,8 @@ export const DEFAULT_LEGAL_DOCUMENTS: Record<LegalDocumentKind, LegalDocumentDat
         icon: 'Database',
         iconColor: '#2563EB',
         title: 'Minh bạch dữ liệu',
-        description: 'Thông tin được thu thập và sử dụng theo các mục đích được nêu trong chính sách.',
+        description:
+          'Thông tin được thu thập và sử dụng theo các mục đích được nêu trong chính sách.',
         displayOrder: 0,
         isActive: true,
       },

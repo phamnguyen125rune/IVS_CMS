@@ -25,10 +25,7 @@ import {
 import { LocalizedLink as Link } from '@/components/navigation/LocalizedLink';
 import ImagePicker from '@/components/shared/ImagePicker';
 import { Button, Input, Textarea, useToast } from '@/components/ui';
-import {
-  DEFAULT_LEGAL_DOCUMENTS,
-  LEGAL_DOCUMENT_META,
-} from '@/features/legal/legal.constants';
+import { DEFAULT_LEGAL_DOCUMENTS, LEGAL_DOCUMENT_META } from '@/features/legal/legal.constants';
 import LegalValuesTab from './LegalValuesTab';
 import LegalDocumentPreviewPane from './LegalDocumentPreviewPane';
 import { getLegalDocument, saveLegalDocument } from '@/services/legal-document.service';
@@ -320,9 +317,7 @@ export default function LegalDocumentAdminPage({ kind }: LegalDocumentAdminPageP
               <HeroEditor
                 document={draft}
                 disabled={!canUpdate}
-                onHeroChange={(patch) =>
-                  updateDocument({ hero: { ...draft.hero, ...patch } })
-                }
+                onHeroChange={(patch) => updateDocument({ hero: { ...draft.hero, ...patch } })}
                 onContentChange={(patch) =>
                   updateDocument({ content: { ...draft.content, ...patch } })
                 }
@@ -418,11 +413,7 @@ function LayoutEditor({
   }[];
   disabled: boolean;
   onMove: (index: number, offset: -1 | 1) => void;
-  onToggle: (item: {
-    id: string;
-    isActive: boolean;
-    isValues: boolean;
-  }) => void;
+  onToggle: (item: { id: string; isActive: boolean; isValues: boolean }) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -572,7 +563,10 @@ function ContentEditor({
       {[...sections]
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((section, index) => (
-          <div key={section.id} className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+          <div
+            key={section.id}
+            className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+          >
             <div className="flex items-center justify-between gap-3">
               <h4 className="text-sm font-semibold text-text">Mục {index + 1}</h4>
               <Button
