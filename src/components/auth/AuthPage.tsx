@@ -27,7 +27,6 @@ type ModalStep =
   | 'reset-success'
   | 'mfa-verify'
   | 'mfa-setup'
-  | 'mfa-recovery-codes'
   | null;
 
 interface ResetVerifyResponse {
@@ -93,8 +92,6 @@ export default function AuthPage() {
   const [mfaTicket, setMfaTicket] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaSetupData, setMfaSetupData] = useState<MfaSetupTicketResponse | null>(null);
-  const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState<string[]>([]);
-  const [pendingLoginResponse, setPendingLoginResponse] = useState<UserLoginResponse | null>(null);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const otpValue = useMemo(() => otp.join(''), [otp]);
@@ -234,6 +231,7 @@ export default function AuthPage() {
       if (data.mfaRequired && data.mfaTicket) {
         setMfaTicket(data.mfaTicket);
         setMfaCode('');
+        startOtpCountdown();
         openModal('mfa-verify');
         return;
       }
@@ -245,6 +243,7 @@ export default function AuthPage() {
           body: JSON.stringify({ mfaTicket: data.mfaTicket }),
         });
         setMfaSetupData(setup);
+        startOtpCountdown();
         openModal('mfa-setup');
         return;
       }
@@ -274,7 +273,27 @@ export default function AuthPage() {
       });
       finishAuthenticatedLogin(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Mã xác thực 2FA không hợp lệ');
+      setError(err instanceof Error ? err.message : 'Mã xác thực 6 số không hợp lệ');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendMfa = async () => {
+    if (countdown > 0) return;
+    resetFeedback();
+    setIsLoading(true);
+    try {
+      const endpoint =
+        modalStep === 'mfa-setup' ? '/api/auth/mfa/setup-ticket/begin' : '/api/auth/mfa/resend';
+      await request(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ mfaTicket }),
+      });
+      startOtpCountdown();
+      setNotice('Đã gửi lại mã 6 số về email của bạn.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể gửi lại mã xác thực');
     } finally {
       setIsLoading(false);
     }
@@ -289,12 +308,6 @@ export default function AuthPage() {
         method: 'POST',
         body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
       });
-      if (Array.isArray(data.mfaRecoveryCodes) && data.mfaRecoveryCodes.length > 0) {
-        setMfaRecoveryCodes(data.mfaRecoveryCodes);
-        setPendingLoginResponse(data);
-        openModal('mfa-recovery-codes');
-        return;
-      }
       finishAuthenticatedLogin(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xác nhận thiết lập 2FA');
@@ -550,45 +563,12 @@ export default function AuthPage() {
               <form className="space-y-5 pt-2" onSubmit={handleVerifyMfa}>
                 <ModalHeader
                   icon={<ShieldCheck size={24} />}
-                  title="Xác thực 2 lớp (2FA)"
-                  subtitle="Nhập mã 6 chữ số từ ứng dụng Authenticator hoặc mã khôi phục dùng một lần."
+                  title="Xác thực 2 lớp qua Email"
+                  subtitle="Chúng tôi đã gửi mã 6 chữ số về email tài khoản của bạn."
                 />
                 {error && <Alert tone="error" message={error} />}
-                <Field label="Mã xác thực 2FA / Mã khôi phục">
-                  <input
-                    type="text"
-                    value={mfaCode}
-                    onChange={(event) => setMfaCode(event.target.value)}
-                    className={`${inputClass} text-center font-mono tracking-widest`}
-                    placeholder="000000 hoặc XXXX-XXXX"
-                    autoFocus
-                    required
-                  />
-                </Field>
-                <PrimaryButton loading={isLoading}>Xác nhận đăng nhập</PrimaryButton>
-              </form>
-            )}
-
-            {modalStep === 'mfa-setup' && mfaSetupData && (
-              <form className="space-y-4 pt-2" onSubmit={handleConfirmMfaSetup}>
-                <ModalHeader
-                  icon={<ShieldCheck size={24} />}
-                  title="Bắt buộc bật 2FA"
-                  subtitle="Vai trò của bạn đã hết hạn ân hạn. Hãy thêm khóa sau vào ứng dụng Authenticator."
-                />
-                {error && <Alert tone="error" message={error} />}
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
-                  <code className="block break-all font-mono text-xs font-bold tracking-wider text-slate-900">
-                    {mfaSetupData.secret}
-                  </code>
-                  <a
-                    href={mfaSetupData.otpauthUri}
-                    className="inline-block text-xs font-semibold text-blue-600 hover:underline"
-                  >
-                    Mở ứng dụng Authenticator
-                  </a>
-                </div>
-                <Field label="Nhập mã 6 chữ số để hoàn tất">
+                {notice && <Alert tone="success" message={notice} />}
+                <Field label="Mã xác thực 6 số">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -599,41 +579,56 @@ export default function AuthPage() {
                     }
                     className={`${inputClass} text-center font-mono tracking-[0.2em]`}
                     placeholder="000000"
+                    autoFocus
+                    required
+                  />
+                </Field>
+                <PrimaryButton loading={isLoading}>Xác nhận đăng nhập</PrimaryButton>
+                <button
+                  type="button"
+                  disabled={countdown > 0 || isLoading}
+                  onClick={handleResendMfa}
+                  className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                >
+                  {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
+                </button>
+              </form>
+            )}
+
+            {modalStep === 'mfa-setup' && mfaSetupData && (
+              <form className="space-y-4 pt-2" onSubmit={handleConfirmMfaSetup}>
+                <ModalHeader
+                  icon={<ShieldCheck size={24} />}
+                  title="Bắt buộc bật xác thực 2 lớp"
+                  subtitle={`Nhập mã 6 chữ số đã gửi về ${mfaSetupData.secret} để hoàn tất.`}
+                />
+                {error && <Alert tone="error" message={error} />}
+                {notice && <Alert tone="success" message={notice} />}
+                <Field label="Mã xác thực 6 số">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(event) =>
+                      setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    className={`${inputClass} text-center font-mono tracking-[0.2em]`}
+                    placeholder="000000"
+                    autoFocus
                     required
                   />
                 </Field>
                 <PrimaryButton loading={isLoading}>Kích hoạt và đăng nhập</PrimaryButton>
-              </form>
-            )}
-
-            {modalStep === 'mfa-recovery-codes' && (
-              <div className="space-y-4 pt-2">
-                <ModalHeader
-                  icon={<ShieldCheck size={24} />}
-                  title="Lưu mã khôi phục 2FA"
-                  subtitle="Các mã này chỉ hiển thị một lần. Hãy sao chép và lưu ở nơi an toàn trước khi tiếp tục."
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  {mfaRecoveryCodes.map((code) => (
-                    <code
-                      key={code}
-                      className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-center font-mono text-xs font-semibold text-slate-900"
-                    >
-                      {code}
-                    </code>
-                  ))}
-                </div>
-                <PrimaryButton
-                  loading={false}
-                  onClick={() => {
-                    if (pendingLoginResponse) {
-                      finishAuthenticatedLogin(pendingLoginResponse);
-                    }
-                  }}
+                <button
+                  type="button"
+                  disabled={countdown > 0 || isLoading}
+                  onClick={handleResendMfa}
+                  className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
                 >
-                  Tôi đã lưu, vào hệ thống
-                </PrimaryButton>
-              </div>
+                  {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
+                </button>
+              </form>
             )}
 
             {modalStep === 'forgot-otp' && (

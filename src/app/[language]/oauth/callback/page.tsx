@@ -13,14 +13,19 @@ function OAuthCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState<'exchanging' | 'mfa-verify' | 'mfa-setup' | 'recovery-codes'>(
-    'exchanging'
-  );
+  const [countdown, setCountdown] = useState(0);
+  const [step, setStep] = useState<'exchanging' | 'mfa-verify' | 'mfa-setup'>('exchanging');
   const [mfaTicket, setMfaTicket] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [setupData, setSetupData] = useState<MfaSetupTicketResponse | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((v) => v - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
 
   const completeRedirect = () => {
     const savedTarget = sessionStorage.getItem('oauth_callback_url');
@@ -50,6 +55,7 @@ function OAuthCallbackContent() {
         if (cancelled) return;
         if (data?.mfaRequired && data?.mfaTicket) {
           setMfaTicket(data.mfaTicket);
+          setCountdown(60);
           setStep('mfa-verify');
           return;
         }
@@ -66,6 +72,7 @@ function OAuthCallbackContent() {
           }
           if (cancelled) return;
           setSetupData(beginData as MfaSetupTicketResponse);
+          setCountdown(60);
           setStep('mfa-setup');
           return;
         }
@@ -105,9 +112,36 @@ function OAuthCallbackContent() {
     }
   };
 
+  const handleResendMfa = async () => {
+    if (countdown > 0) return;
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      const endpoint =
+        step === 'mfa-setup' ? '/api/auth/mfa/setup-ticket/begin' : '/api/auth/mfa/resend';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mfaTicket }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Không thể gửi lại mã xác thực.');
+      }
+      setCountdown(60);
+      setNotice('Đã gửi lại mã 6 số về email của bạn.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể gửi lại mã xác thực.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleConfirmSetup = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
       const res = await fetch('/api/auth/mfa/setup-ticket/confirm', {
@@ -118,11 +152,6 @@ function OAuthCallbackContent() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.message || 'Không thể kích hoạt 2FA.');
-      }
-      if (Array.isArray(data?.mfaRecoveryCodes) && data.mfaRecoveryCodes.length > 0) {
-        setRecoveryCodes(data.mfaRecoveryCodes);
-        setStep('recovery-codes');
-        return;
       }
       completeRedirect();
     } catch (reason) {
@@ -140,9 +169,9 @@ function OAuthCallbackContent() {
           className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div className="text-center">
-            <h1 className="text-lg font-bold text-slate-900">Xác thực 2 lớp (2FA)</h1>
+            <h1 className="text-lg font-bold text-slate-900">Xác thực 2 lớp qua Email</h1>
             <p className="mt-1 text-xs text-slate-500">
-              Nhập mã 6 chữ số từ ứng dụng Authenticator hoặc mã khôi phục.
+              Chúng tôi đã gửi mã 6 chữ số về email tài khoản của bạn.
             </p>
           </div>
           {error && (
@@ -150,21 +179,36 @@ function OAuthCallbackContent() {
               {error}
             </div>
           )}
+          {notice && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+              {notice}
+            </div>
+          )}
           <input
             type="text"
+            inputMode="numeric"
+            maxLength={6}
             value={mfaCode}
-            onChange={(e) => setMfaCode(e.target.value)}
-            placeholder="000000 hoặc XXXX-XXXX"
+            onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            placeholder="000000"
             autoFocus
             required
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-widest outline-none focus:border-blue-500"
+            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-[0.2em] outline-none focus:border-blue-500"
           />
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || mfaCode.length !== 6}
             className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
           >
             {loading ? 'Đang xác minh...' : 'Xác nhận đăng nhập'}
+          </button>
+          <button
+            type="button"
+            disabled={countdown > 0 || loading}
+            onClick={handleResendMfa}
+            className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+          >
+            {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
           </button>
         </form>
       </div>
@@ -179,9 +223,9 @@ function OAuthCallbackContent() {
           className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div className="text-center">
-            <h1 className="text-lg font-bold text-slate-900">Bắt buộc bật 2FA</h1>
+            <h1 className="text-lg font-bold text-slate-900">Bắt buộc bật xác thực 2 lớp</h1>
             <p className="mt-1 text-xs text-slate-500">
-              Thêm khóa sau vào ứng dụng Authenticator để hoàn tất đăng nhập.
+              Nhập mã 6 chữ số đã gửi về <strong>{setupData.secret}</strong> để hoàn tất.
             </p>
           </div>
           {error && (
@@ -189,17 +233,11 @@ function OAuthCallbackContent() {
               {error}
             </div>
           )}
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
-            <code className="block break-all font-mono text-xs font-bold tracking-wider text-slate-900">
-              {setupData.secret}
-            </code>
-            <a
-              href={setupData.otpauthUri}
-              className="inline-block text-xs font-semibold text-blue-600 hover:underline"
-            >
-              Mở ứng dụng Authenticator
-            </a>
-          </div>
+          {notice && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+              {notice}
+            </div>
+          )}
           <input
             type="text"
             inputMode="numeric"
@@ -207,6 +245,7 @@ function OAuthCallbackContent() {
             value={mfaCode}
             onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="000000"
+            autoFocus
             required
             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-[0.2em] outline-none focus:border-blue-500"
           />
@@ -217,39 +256,15 @@ function OAuthCallbackContent() {
           >
             {loading ? 'Đang kích hoạt...' : 'Kích hoạt và đăng nhập'}
           </button>
-        </form>
-      </div>
-    );
-  }
-
-  if (step === 'recovery-codes') {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-4 rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
-          <div className="text-center">
-            <h1 className="text-lg font-bold text-slate-900">Lưu mã khôi phục 2FA</h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Các mã này chỉ hiển thị một lần. Hãy sao chép và cất giữ an toàn.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {recoveryCodes.map((code) => (
-              <code
-                key={code}
-                className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-center font-mono text-xs font-semibold text-slate-900"
-              >
-                {code}
-              </code>
-            ))}
-          </div>
           <button
             type="button"
-            onClick={completeRedirect}
-            className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            disabled={countdown > 0 || loading}
+            onClick={handleResendMfa}
+            className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
           >
-            Tôi đã lưu, tiếp tục
+            {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
           </button>
-        </div>
+        </form>
       </div>
     );
   }
