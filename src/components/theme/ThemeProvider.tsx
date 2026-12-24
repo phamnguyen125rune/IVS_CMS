@@ -75,6 +75,20 @@ export function ThemeProvider({
   const toast = useToast();
   const [appearance, setAppearance] = useState(initialAppearance);
   const [isAppearanceReady, setIsAppearanceReady] = useState(scope === 'client');
+  const [loadingThemeMode, setLoadingThemeMode] = useState<ThemeMode>(
+    initialAppearance.themeMode
+  );
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        setLoadingThemeMode(savedTheme);
+      }
+    } catch (error) {
+      console.error('Không thể tải tùy chọn theme từ trình duyệt:', error);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +104,12 @@ export function ThemeProvider({
       .getAdminAppearance({ cache: 'no-store' })
       .then((savedAppearance) => {
         if (active) {
+          try {
+            localStorage.setItem('theme', savedAppearance.themeMode);
+          } catch (error) {
+            console.error('Không thể lưu theme vào trình duyệt:', error);
+          }
+          setLoadingThemeMode(savedAppearance.themeMode);
           setAppearance(savedAppearance);
           setIsAppearanceReady(true);
         }
@@ -126,11 +146,20 @@ export function ThemeProvider({
       return;
     }
 
-    appearanceService.saveAdminAppearance(next).catch((error: unknown) => {
-      console.error('Không thể lưu theme Admin:', error);
-      setAppearance(previous);
-      toast.error('Không thể lưu theme Admin.');
-    });
+    appearanceService
+      .saveAdminAppearance(next)
+      .then(() => {
+        try {
+          localStorage.setItem('theme', next.themeMode);
+        } catch (error) {
+          console.error('Không thể lưu theme Admin vào trình duyệt:', error);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Không thể lưu theme Admin:', error);
+        setAppearance(previous);
+        toast.error('Không thể lưu theme Admin.');
+      });
   }, [appearance, scope, toast]);
 
   const contextValue = useMemo(
@@ -141,7 +170,13 @@ export function ThemeProvider({
 
   if (!isAppearanceReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-secondary text-text-secondary">
+      <div
+        className={`flex min-h-screen items-center justify-center ${
+          loadingThemeMode === 'dark'
+            ? 'bg-slate-950 text-slate-300'
+            : 'bg-slate-50 text-slate-600'
+        }`}
+      >
         Đang tải giao diện...
       </div>
     );
