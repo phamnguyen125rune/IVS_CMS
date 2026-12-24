@@ -17,6 +17,21 @@ import {
 import { ConfirmDialog, useToast } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 import type { JobApplication } from '@/types/contact.type';
+import dynamic from 'next/dynamic';
+
+const PdfViewer = dynamic(
+  () => import('./PdfViewer'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60">
+        <div className="rounded-lg bg-white p-4">
+          Đang tải trình xem PDF...
+        </div>
+      </div>
+    ),
+  }
+);
 
 const statusConfig: Record<string, { label: string; className: string; icon: typeof AlertCircle }> =
   {
@@ -75,6 +90,7 @@ export default function JobApplications() {
   const [view, setView] = useState<JobApplication | null>(null);
   const [deleteItem, setDeleteItem] = useState<JobApplication | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [previewCv, setPreviewCv] = useState<{url: string; name: string;} | null>(null);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -452,10 +468,14 @@ export default function JobApplications() {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-1">
                           {item.cvUrl && (
-                            <a
-                              href={item.cvUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewCv({
+                                  url: item.cvUrl!,
+                                  name: item.cvFileName || 'CV ứng viên',
+                                })
+                              }
                               className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
                               style={{
                                 background: 'var(--success-light)',
@@ -464,7 +484,7 @@ export default function JobApplications() {
                               title="Xem CV"
                             >
                               <FileText size={14} />
-                            </a>
+                            </button>
                           )}
                           <button
                             type="button"
@@ -697,15 +717,19 @@ export default function JobApplications() {
                       <span className="text-sm">{view.cvFileName || 'CV ứng viên'}</span>
                     </div>
                     <div className="flex gap-2">
-                      <a
-                        href={view.cvUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewCv({
+                            url: view.cvUrl!,
+                            name: view.cvFileName || 'CV ứng viên',
+                          })
+                        }
                         className="rounded-lg px-3 py-2 text-xs font-semibold"
                         style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
                       >
                         Xem CV
-                      </a>
+                      </button>
                       <a
                         href={view.cvUrl}
                         download={view.cvFileName || undefined}
@@ -784,6 +808,13 @@ export default function JobApplications() {
             </div>
           </div>
         </div>
+      )}
+      {previewCv && (
+        <PdfViewer
+          fileUrl={previewCv.url}
+          fileName={previewCv.name}
+          onClose={() => setPreviewCv(null)}
+        />
       )}
       <ConfirmDialog
         open={deleteItem !== null}
