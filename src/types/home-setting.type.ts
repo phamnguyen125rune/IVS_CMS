@@ -286,40 +286,7 @@ export const DEFAULT_HOME_PROJECTS: HomeProjectsSection = {
   title: 'Công trình tiêu biểu của chúng tôi',
   viewAllText: 'Xem tất cả dự án',
   viewAllUrl: '/du-an',
-  items: [
-    {
-      title: 'Nền tảng Thương mại điện tử TechMart',
-      client: 'TechMart Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=600&h=338&fit=crop&auto=format',
-      tag: 'E-Commerce',
-      url: '/du-an',
-    },
-    {
-      title: 'Ứng dụng quản lý chuỗi cung ứng',
-      client: 'VN Logistics Group',
-      image:
-        'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&h=338&fit=crop&auto=format',
-      tag: 'Enterprise',
-      url: '/du-an',
-    },
-    {
-      title: 'Hệ thống LMS cho EduTech',
-      client: 'EduTech Vietnam',
-      image:
-        'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=338&fit=crop&auto=format',
-      tag: 'Education',
-      url: '/du-an',
-    },
-    {
-      title: 'Dashboard phân tích dữ liệu thời gian thực',
-      client: 'FinTech Solutions',
-      image:
-        'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&h=338&fit=crop&auto=format',
-      tag: 'FinTech',
-      url: '/du-an',
-    },
-  ],
+  items: [],
 };
 
 export const DEFAULT_HOME_TESTIMONIALS: HomeTestimonialsSection = {
