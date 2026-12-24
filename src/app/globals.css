@@ -241,6 +241,12 @@ body {
   font-family: var(--font-sans);
 }
 
+html,
+body {
+  min-height: 100%;
+  background: var(--background);
+}
+
 .appearance-scope {
   min-height: 100%;
   background: var(--background);

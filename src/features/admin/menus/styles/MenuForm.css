@@ -198,6 +198,10 @@
   }
 }
 
+.menu-field select:disabled {
+  cursor: not-allowed;
+}
+
 @media (max-width: 640px) {
   .menu-card-header h3 {
     font-size: 16px;

@@ -12,7 +12,7 @@ import type {
 
 export const FormDetailService = {
   // 1. Gửi form liên hệ từ phía khách hàng
-  submitForm: (data: Omit<FormDetailFormData, 'consent'>) => {
+  submitForm: (data: Omit<FormDetailFormData, 'consent'> & { captchaToken?: string }) => {
     return apiFetch('/api/v1/form-details', {
       method: 'POST',
       body: JSON.stringify(data),

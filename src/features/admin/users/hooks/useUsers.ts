@@ -12,9 +12,12 @@ import {
   UserUpdateRequest,
 } from '@/types/user.type';
 import { useToast } from '@/components/ui';
-import { isSuperAdmin } from '../utils/user.utils';
+import { getRoleLabel, isCustomer, isCustomerRoleName, isSuperAdmin } from '../utils/user.utils';
 
 export const DEFAULT_USER_PASSWORD = '123456';
+
+/** Ba tab của màn Quản lý Nhân sự. */
+export type UserTab = 'users' | 'customers' | 'deleted';
 
 const PAGE_FETCH_SIZE = 100;
 const ACCEPTED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
@@ -50,6 +53,7 @@ export function useUsers() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [showDeleted, setShowDeleted] = useState(false);
+  const [userTab, setUserTab] = useState<'users' | 'customers'>('users');
 
   const [form, setForm] = useState<UserFormValues>(EMPTY_FORM);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
@@ -90,8 +94,14 @@ export function useUsers() {
   }, []);
 
   const loadRoles = useCallback(async () => {
-    const data = await requestJson<UserRoleOption[]>('/api/roles');
-    setRoles(Array.isArray(data) ? data : []);
+    try {
+      const data = await requestJson<UserRoleOption[]>('/api/roles');
+      setRoles(Array.isArray(data) ? data : []);
+    } catch {
+      // Tài khoản không có quyền xem vai trò (role/VIEW): không chặn cả trang,
+      // ô lọc vai trò sẽ lấy danh sách vai trò từ chính danh sách người dùng.
+      setRoles([]);
+    }
   }, []);
 
   const loadCurrentUser = useCallback(async () => {
@@ -125,7 +135,40 @@ export function useUsers() {
     };
   }, [loadCurrentUser, loadDeletedUsers, loadRoles, loadUsers]);
 
-  const visibleUsers = showDeleted ? deletedUsers : users;
+  const activeTab: UserTab = showDeleted ? 'deleted' : userTab;
+
+  // Tab "Người dùng" = nhân sự (không phải Customer), tab "Khách hàng" = vai trò Customer
+  const staffUsers = useMemo(() => users.filter((user) => !isCustomer(user)), [users]);
+  const customerUsers = useMemo(() => users.filter(isCustomer), [users]);
+  const visibleUsers = showDeleted
+    ? deletedUsers
+    : userTab === 'customers'
+      ? customerUsers
+      : staffUsers;
+
+  // Danh sách vai trò cho ô lọc: ưu tiên dữ liệu từ API, nếu không có thì lấy từ người dùng đang hiển thị
+  const roleOptions = useMemo<UserRoleOption[]>(() => {
+    const options = new Map<number, UserRoleOption>();
+
+    if (roles.length > 0) {
+      roles.forEach((role) => options.set(role.roleId, role));
+    } else {
+      visibleUsers.forEach((user) => {
+        if (user.role && !options.has(user.role.roleId)) {
+          options.set(user.role.roleId, {
+            roleId: user.role.roleId,
+            roleName: user.role.roleName,
+            isActive: true,
+            isSystem: false,
+          });
+        }
+      });
+    }
+
+    return Array.from(options.values())
+      .filter((role) => showDeleted || !isCustomerRoleName(role.roleName))
+      .sort((a, b) => getRoleLabel(a).localeCompare(getRoleLabel(b), 'vi'));
+  }, [roles, showDeleted, visibleUsers]);
 
   const filteredUsers = useMemo(() => {
     const keyword = searchKeyword.trim().toLowerCase();
@@ -375,6 +418,15 @@ export function useUsers() {
     clearFeedback();
   }
 
+  function selectTab(tab: UserTab) {
+    if (tab === activeTab) return;
+
+    setShowDeleted(tab === 'deleted');
+    if (tab !== 'deleted') setUserTab(tab);
+    resetFilters();
+    clearFeedback();
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearchKeyword(searchInput.trim());
@@ -395,6 +447,7 @@ export function useUsers() {
     users,
     deletedUsers,
     roles,
+    roleOptions,
     filteredUsers,
     paginatedUsers,
     totalPages,
@@ -404,6 +457,7 @@ export function useUsers() {
     rowsPerPage,
     currentPage,
     showDeleted,
+    activeTab,
     form,
     editingUser,
     formOpen,
@@ -430,6 +484,7 @@ export function useUsers() {
     uploadEditingAvatar,
     executeConfirmAction,
     toggleDeletedView,
+    selectTab,
     submitSearch,
     clearSearch,
     isSecurityActionDisabled,

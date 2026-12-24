@@ -30,6 +30,7 @@ export interface AdminNavItem {
   label: string;
   icon: LucideIcon;
   path: string;
+  tab?: string;
   apiLink: string;
   /** true = yêu cầu kiểm tra quyền VIEW với backend; false = route mặc định cho user đã vào admin */
   requiresPermission: boolean;
@@ -65,9 +66,9 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     children: [
       {
         id: 'hr-users',
-        label: 'Quản lý Nhân sự',
+        label: 'Quản lý Tài Khoản',
         icon: Users,
-        path: '/admin/nhan-su',
+        path: '/admin/tai-khoan',
         apiLink: 'user',
         requiresPermission: true,
       },
@@ -268,6 +269,22 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             requiresPermission: true,
           },
           {
+            id: 'settings-privacy-policy',
+            label: 'Quản lý Chính sách bảo mật',
+            icon: ShieldCheck,
+            path: '/admin/chinh-sach-bao-mat',
+            apiLink: 'privacy-policy',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-terms-of-use',
+            label: 'Quản lý Điều khoản sử dụng',
+            icon: FileText,
+            path: '/admin/dieu-khoan-su-dung',
+            apiLink: 'terms-of-use',
+            requiresPermission: true,
+          },
+          {
             id: 'settings-menu',
             label: 'Quản lý Menu',
             icon: MenuIcon,
@@ -302,7 +319,8 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             label: 'Quản lý Bảo mật',
             icon: Shield,
             path: '/admin/cai-dat?tab=security',
-            apiLink: 'setting',
+            apiLink: 'security',
+            requiresPermission: true,
           },
           {
             id: 'settings-logs',
@@ -327,22 +345,25 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
 
 function flattenSidebarTree(
   nodes: AdminSidebarNode[],
-  seenPaths = new Set<string>()
+  seenKeys = new Set<string>()
 ): AdminNavItem[] {
   const items: AdminNavItem[] = [];
   for (const node of nodes) {
     if (node.children) {
-      items.push(...flattenSidebarTree(node.children, seenPaths));
+      items.push(...flattenSidebarTree(node.children, seenKeys));
       continue;
     }
     if (!node.path) continue;
-    const basePath = node.path.split('?')[0];
-    if (seenPaths.has(basePath)) continue;
-    seenPaths.add(basePath);
+    const [basePath, queryString] = node.path.split('?');
+    const tab = queryString ? new URLSearchParams(queryString).get('tab') || undefined : undefined;
+    const dedupeKey = tab ? `${basePath}?tab=${tab}` : basePath;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
     items.push({
       label: node.label,
       icon: node.icon,
       path: basePath,
+      tab,
       apiLink: node.apiLink ?? node.id,
       requiresPermission: Boolean(node.requiresPermission),
     });

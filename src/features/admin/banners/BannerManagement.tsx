@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Plus,
   Search,
@@ -13,26 +13,48 @@ import {
   SlidersHorizontal,
   Save,
   FileText,
+  ExternalLink,
+  PanelRightClose,
+  PanelRightOpen,
+  RotateCcw,
 } from 'lucide-react';
+import { LocalizedLink as Link } from '@/components/navigation/LocalizedLink';
 import type { Banner, ReqCreateBannerDTO, ReqUpdateBannerDTO } from '@/types/banner.type';
 import type { HomeContentState } from '@/types/home-setting.type';
+import type { ResPostListDTO } from '@/types/post.type';
+import type { GeneralInfo } from '@/types/setting.type';
 import { buildHomeContentState, serializeHomeContentState } from '@/types/home-setting.type';
-import { ConfirmDialog, useToast } from '@/components/ui';
+import { Button, ConfirmDialog, useToast } from '@/components/ui';
 import { bannerService } from '@/services/banner.service';
 import { homeSettingService } from '@/services/home-setting.service';
+import { postService } from '@/services/post.service';
+import { settingService } from '@/services/setting.service';
 import BannerTable from './BannerTable';
 import BannerFormModal from './BannerFormModal';
 import BannerLivePreview from './BannerLivePreview';
 import HomeContentEditor from './HomeContentEditor';
+import HomePreviewPane from './HomePreviewPane';
 
 export default function BannerManagement() {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<'banners' | 'content'>('banners');
+  const [showPreview, setShowPreview] = useState(true);
+  const [previewScope, setPreviewScope] = useState<'full' | 'hero'>('hero');
+  const [pinnedBanner, setPinnedBanner] = useState<Banner | null>(null);
+  const [activeSectionKey, setActiveSectionKey] = useState<string | null>('about');
+
+  // Banners list (filtered table) + active public banners (for live slider preview)
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [allActiveBanners, setAllActiveBanners] = useState<Banner[]>([]);
+  const [posts, setPosts] = useState<ResPostListDTO[]>([]);
+  const [generalInfo, setGeneralInfo] = useState<GeneralInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Home settings (dynamic banner slider + all homepage sections)
+  // Home settings draft vs saved (for dirty state + discard/save bar)
+  const [savedHomeContent, setSavedHomeContent] = useState<HomeContentState>(() =>
+    buildHomeContentState(null)
+  );
   const [homeContent, setHomeContent] = useState<HomeContentState>(() =>
     buildHomeContentState(null)
   );
@@ -49,7 +71,7 @@ export default function BannerManagement() {
   // Modals
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
-  const [previewingBanner, setPreviewingBanner] = useState<Banner | null>(null);
+  const [modalPreviewBanner, setModalPreviewBanner] = useState<Banner | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const fetchBanners = useCallback(async () => {
@@ -77,16 +99,41 @@ export default function BannerManagement() {
     }
   }, [search, statusFilter, page]);
 
-  useEffect(() => {
-    fetchBanners();
-  }, [fetchBanners]);
+  const fetchPreviewContext = useCallback(async () => {
+    try {
+      const [publicBannerRes, postRes, infoRes] = await Promise.all([
+        bannerService
+          .getPublicBanners('HOME_HERO')
+          .then((res) =>
+            res?.data && res.data.length > 0 ? res : bannerService.getPublicBanners('')
+          )
+          .catch(() => null),
+        postService.getPublicPosts({}, 1, 3).catch(() => null),
+        settingService.getGeneralInfo().catch(() => null),
+      ]);
+
+      if (publicBannerRes?.data) {
+        setAllActiveBanners(publicBannerRes.data);
+      }
+      if (postRes?.result) {
+        setPosts(postRes.result);
+      }
+      if (infoRes?.data) {
+        setGeneralInfo(infoRes.data);
+      }
+    } catch {
+      // keep existing fallback preview data
+    }
+  }, []);
 
   const fetchHomeSettings = useCallback(async () => {
     try {
       setLoadingSettings(true);
       const res = await homeSettingService.getSetting();
       if (res?.data) {
-        setHomeContent(buildHomeContentState(res.data));
+        const next = buildHomeContentState(res.data);
+        setSavedHomeContent(next);
+        setHomeContent(next);
       }
     } catch (err) {
       console.error('Lỗi tải cấu hình trang chủ:', err);
@@ -96,8 +143,42 @@ export default function BannerManagement() {
   }, []);
 
   useEffect(() => {
+    fetchBanners();
+  }, [fetchBanners]);
+
+  useEffect(() => {
     fetchHomeSettings();
-  }, [fetchHomeSettings]);
+    fetchPreviewContext();
+  }, [fetchHomeSettings, fetchPreviewContext]);
+
+  const isDirty = useMemo(
+    () => JSON.stringify(homeContent) !== JSON.stringify(savedHomeContent),
+    [homeContent, savedHomeContent]
+  );
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isDirty) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  const handleTabChange = (tab: 'banners' | 'content') => {
+    setActiveTab(tab);
+    setPreviewScope(tab === 'banners' ? 'hero' : 'full');
+    if (tab === 'content') {
+      setPinnedBanner(null);
+    }
+  };
+
+  const handleRefreshAll = () => {
+    void fetchBanners();
+    void fetchHomeSettings();
+    void fetchPreviewContext();
+  };
 
   const handleSaveHomeSettings = async () => {
     try {
@@ -105,7 +186,11 @@ export default function BannerManagement() {
       const payload = serializeHomeContentState(homeContent);
       const res = await homeSettingService.updateSetting(payload);
       if (res?.data) {
-        setHomeContent(buildHomeContentState(res.data));
+        const next = buildHomeContentState(res.data);
+        setSavedHomeContent(next);
+        setHomeContent(next);
+      } else {
+        setSavedHomeContent(homeContent);
       }
       toast.success('Đã lưu cấu hình Trang chủ.');
     } catch (err) {
@@ -125,13 +210,16 @@ export default function BannerManagement() {
           bannerId: editingBanner.bannerId,
         });
         toast.success('Đã cập nhật banner.');
+        if (pinnedBanner?.bannerId === editingBanner.bannerId) {
+          setPinnedBanner({ ...editingBanner, ...data });
+        }
       } else {
         await bannerService.createBanner(data as ReqCreateBannerDTO);
         toast.success('Đã tạo banner mới.');
       }
       setIsFormOpen(false);
       setEditingBanner(null);
-      await fetchBanners();
+      await Promise.all([fetchBanners(), fetchPreviewContext()]);
     } catch (err) {
       console.error('Lỗi lưu banner:', err);
       toast.error('Không thể lưu banner. Vui lòng kiểm tra lại quyền hạn hoặc dữ liệu.');
@@ -145,9 +233,12 @@ export default function BannerManagement() {
     try {
       setActionLoading(true);
       await bannerService.deleteBanner(deleteConfirmId);
+      if (pinnedBanner?.bannerId === deleteConfirmId) {
+        setPinnedBanner(null);
+      }
       setDeleteConfirmId(null);
       toast.success('Đã xóa banner.');
-      await fetchBanners();
+      await Promise.all([fetchBanners(), fetchPreviewContext()]);
     } catch (err) {
       console.error('Lỗi xóa banner:', err);
       toast.error('Không thể xóa banner.');
@@ -162,10 +253,23 @@ export default function BannerManagement() {
       setBanners((prev) =>
         prev.map((b) => (b.bannerId === id ? { ...b, isActive: !currentStatus } : b))
       );
+      if (pinnedBanner?.bannerId === id) {
+        setPinnedBanner((prev) => (prev ? { ...prev, isActive: !currentStatus } : null));
+      }
       toast.success(!currentStatus ? 'Đã bật hiển thị banner.' : 'Đã ẩn banner.');
+      void fetchPreviewContext();
     } catch (err) {
       console.error('Lỗi cập nhật trạng thái:', err);
       toast.error('Không thể cập nhật trạng thái.');
+    }
+  };
+
+  const handlePreviewBanner = (banner: Banner) => {
+    if (showPreview) {
+      setPinnedBanner(banner);
+      setPreviewScope('hero');
+    } else {
+      setModalPreviewBanner(banner);
     }
   };
 
@@ -175,98 +279,103 @@ export default function BannerManagement() {
   return (
     <div
       spellCheck={false}
-      className="p-6 space-y-6 min-h-full"
-      style={{
-        background: 'var(--background)',
-        color: 'var(--text)',
-      }}
+      className="min-h-full space-y-5 bg-background p-4 pb-28 text-text sm:p-6"
     >
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Page Header (synced with AboutAdminPage & ThemeProvider) */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
-          <h1
-            className="text-xl font-bold font-display tracking-tight flex items-center gap-2.5"
-            style={{ color: 'var(--text)' }}
-          >
-            <LayoutTemplate style={{ color: 'var(--primary)' }} size={24} />
-            Quản lý Trang chủ
+          <h1 className="flex flex-wrap items-center gap-2.5 font-display text-xl font-bold tracking-tight text-text">
+            <LayoutTemplate className="text-primary" size={24} />
+            <span>Quản lý Trang chủ</span>
+            {isDirty && (
+              <span className="rounded-full bg-warning-light px-2.5 py-0.5 text-xs font-medium text-warning">
+                • Chưa lưu
+              </span>
+            )}
           </h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Quản lý banner slider, cấu hình chuyển slide tự động, chỉnh sửa 6 khối nội dung và thêm
-            khối tùy chỉnh cho Trang chủ.
+          <p className="mt-1 text-sm text-text-secondary">
+            Chỉnh sửa banner và nội dung Trang chủ.
           </p>
         </div>
 
-        {activeTab === 'banners' && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingBanner(null);
-              setIsFormOpen(true);
-            }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-opacity hover:opacity-90 shadow-sm shrink-0"
-            style={{
-              background: 'var(--primary)',
-              color: 'var(--primary-foreground)',
-            }}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowPreview((v) => !v)}>
+            {showPreview ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+            <span>{showPreview ? 'Ẩn xem trước' : 'Xem trước'}</span>
+          </Button>
+
+          <Link
+            to="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:bg-hover"
           >
-            <Plus size={18} />
-            Thêm Banner mới
-          </button>
-        )}
+            <ExternalLink size={14} />
+            <span>Xem trang thật</span>
+          </Link>
+
+          <Button variant="outline" size="sm" onClick={handleRefreshAll}>
+            <RefreshCw size={14} className={loading || loadingSettings ? 'animate-spin' : ''} />
+            <span>Làm mới</span>
+          </Button>
+
+          {activeTab === 'banners' && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingBanner(null);
+                setIsFormOpen(true);
+              }}
+            >
+              <Plus size={15} />
+              <span>Thêm Banner mới</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Top Tab Switcher */}
-      <div
-        className="inline-flex items-center gap-1 p-1 rounded-2xl border"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
+      <div className="flex items-center gap-1 border-b border-border overflow-x-auto">
         <button
           type="button"
-          onClick={() => setActiveTab('banners')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors"
-          style={
+          onClick={() => handleTabChange('banners')}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-xl border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
             activeTab === 'banners'
-              ? {
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }
-              : {
-                  color: 'var(--text-secondary)',
-                }
-          }
+              ? 'border-primary bg-primary-light text-primary-text'
+              : 'border-transparent text-text-secondary hover:bg-hover hover:text-text'
+          }`}
         >
           <Layers size={15} />
-          Banner & Slider
+          <span>Banner &amp; Slider</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+              activeTab === 'banners'
+                ? 'bg-surface text-text-secondary'
+                : 'bg-surface-tertiary text-text-secondary'
+            }`}
+          >
+            {totalCount}
+          </span>
         </button>
+
         <button
           type="button"
-          onClick={() => setActiveTab('content')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors"
-          style={
+          onClick={() => handleTabChange('content')}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-xl border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
             activeTab === 'content'
-              ? {
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }
-              : {
-                  color: 'var(--text-secondary)',
-                }
-          }
+              ? 'border-primary bg-primary-light text-primary-text'
+              : 'border-transparent text-text-secondary hover:bg-hover hover:text-text'
+          }`}
         >
           <FileText size={15} />
-          Nội dung Trang chủ
+          <span>Nội dung Trang chủ</span>
           {homeContent.customSections.length > 0 && (
             <span
-              className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
-              style={
+              className={`rounded-full px-1.5 py-0.5 text-[11px] ${
                 activeTab === 'content'
-                  ? { background: 'rgba(255,255,255,0.2)', color: '#fff' }
-                  : { background: 'var(--primary-light)', color: 'var(--primary-text)' }
-              }
+                  ? 'bg-surface text-text-secondary'
+                  : 'bg-surface-tertiary text-text-secondary'
+              }`}
             >
               +{homeContent.customSections.length}
             </span>
@@ -274,381 +383,273 @@ export default function BannerManagement() {
         </button>
       </div>
 
-      {activeTab === 'banners' ? (
-        <>
-          {/* Dynamic Banner Slider Settings */}
-          <div
-            className="rounded-2xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-            style={{
-              background: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary-text)',
+      {/* Main Split View: Editor (left) + Live Responsive Preview (right) */}
+      <div
+        className={`grid grid-cols-1 items-start gap-5 ${
+          showPreview ? 'xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)]' : ''
+        }`}
+      >
+        <div className="min-w-0 space-y-5">
+          {activeTab === 'banners' ? (
+            <>
+              {/* Dynamic Banner Slider Settings */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary-text">
+                    <SlidersHorizontal size={17} />
+                  </div>
+                  <h2 className="text-sm font-bold text-text">Banner động</h2>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <label className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+                    <span>Số lượng</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      disabled={loadingSettings || savingSettings}
+                      value={homeContent.maxBanners}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setHomeContent((prev) => ({
+                          ...prev,
+                          maxBanners: Number.isNaN(v) ? 1 : Math.min(20, Math.max(1, v)),
+                        }));
+                      }}
+                      className="w-16 rounded-xl border border-border bg-surface-secondary px-2 py-1.5 text-center text-sm font-semibold text-text outline-none focus:border-primary"
+                    />
+                  </label>
+
+                  <label className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+                    <span>Chuyển (giây)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      disabled={loadingSettings || savingSettings}
+                      value={Math.round(homeContent.autoSlideInterval / 1000)}
+                      onChange={(e) => {
+                        const secs = Number(e.target.value);
+                        const clamped = Number.isNaN(secs)
+                          ? 0
+                          : Math.min(60, Math.max(0, Math.round(secs)));
+                        setHomeContent((prev) => ({
+                          ...prev,
+                          autoSlideInterval: clamped * 1000,
+                        }));
+                      }}
+                      className="w-16 rounded-xl border border-border bg-surface-secondary px-2 py-1.5 text-center text-sm font-semibold text-text outline-none focus:border-primary"
+                    />
+                  </label>
+
+                  <Button
+                    size="sm"
+                    disabled={loadingSettings || savingSettings}
+                    onClick={() => void handleSaveHomeSettings()}
+                  >
+                    <Save size={14} />
+                    <span>{savingSettings ? 'Đang lưu...' : 'Lưu'}</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Stats Summary Cards */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary-text">
+                    <Layers size={18} />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xl font-bold text-text">{totalCount}</div>
+                    <div className="text-xs text-text-secondary">Tổng</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-light text-success">
+                    <CheckCircle2 size={18} />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xl font-bold text-success">{activeCount}</div>
+                    <div className="text-xs text-text-secondary">Đang bật</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-secondary text-text-muted">
+                    <EyeOff size={18} />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xl font-bold text-text-secondary">
+                      {inactiveCount}
+                    </div>
+                    <div className="text-xs text-text-muted">Đang ẩn</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Filter and Search Bar */}
+              <div className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center">
+                <div className="relative flex-1 max-w-md">
+                  <Search
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+                  />
+                  <input
+                    type="text"
+                    spellCheck={false}
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Tìm banner..."
+                    className="w-full rounded-xl border border-border bg-surface-secondary py-2.5 pl-10 pr-4 text-sm text-text outline-none transition-colors focus:border-primary"
+                  />
+                </div>
+
+                <div className="flex items-center rounded-xl border border-border bg-surface-secondary p-1 text-xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ALL');
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                      statusFilter === 'ALL'
+                        ? 'bg-surface text-text shadow-sm'
+                        : 'text-text-secondary'
+                    }`}
+                  >
+                    Tất cả
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ACTIVE');
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                      statusFilter === 'ACTIVE'
+                        ? 'bg-success-light font-semibold text-success'
+                        : 'text-text-secondary'
+                    }`}
+                  >
+                    Đang bật
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('INACTIVE');
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                      statusFilter === 'INACTIVE'
+                        ? 'bg-surface text-text-secondary shadow-sm'
+                        : 'text-text-secondary'
+                    }`}
+                  >
+                    Đã ẩn
+                  </button>
+                </div>
+              </div>
+
+              {/* Table */}
+              <BannerTable
+                banners={banners}
+                loading={loading}
+                onEdit={(banner) => {
+                  setEditingBanner(banner);
+                  setIsFormOpen(true);
                 }}
-              >
-                <SlidersHorizontal size={18} />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
-                  Cấu hình Banner động (Slider)
-                </h2>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  Giới hạn số lượng banner hiển thị trên Trang chủ và thời gian tự động chuyển slide
-                  (nhập 0 giây để tắt tự động chuyển).
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <label
-                className="flex items-center gap-2 text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <span>Số lượng tối đa:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  disabled={loadingSettings || savingSettings}
-                  value={homeContent.maxBanners}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setHomeContent((prev) => ({
-                      ...prev,
-                      maxBanners: Number.isNaN(v) ? 1 : Math.min(20, Math.max(1, v)),
-                    }));
-                  }}
-                  className="w-20 rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none text-center"
-                  style={{
-                    background: 'var(--surface-secondary)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                />
-              </label>
-
-              <label
-                className="flex items-center gap-2 text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <span>Tự động chuyển (giây):</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={60}
-                  disabled={loadingSettings || savingSettings}
-                  value={Math.round(homeContent.autoSlideInterval / 1000)}
-                  onChange={(e) => {
-                    const secs = Number(e.target.value);
-                    const clamped = Number.isNaN(secs)
-                      ? 0
-                      : Math.min(60, Math.max(0, Math.round(secs)));
-                    setHomeContent((prev) => ({
-                      ...prev,
-                      autoSlideInterval: clamped * 1000,
-                    }));
-                  }}
-                  className="w-20 rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none text-center"
-                  style={{
-                    background: 'var(--surface-secondary)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                />
-              </label>
-
-              <button
-                type="button"
-                disabled={loadingSettings || savingSettings}
-                onClick={() => void handleSaveHomeSettings()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
-                style={{
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }}
-              >
-                <Save size={14} />
-                {savingSettings ? 'Đang lưu...' : 'Lưu cấu hình'}
-              </button>
-            </div>
-          </div>
-
-          {/* Stats Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div
-              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary-text)',
-                }}
-              >
-                <Layers size={22} />
-              </div>
-              <div>
-                <div className="text-2xl font-bold font-mono" style={{ color: 'var(--text)' }}>
-                  {totalCount}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Tổng số Banner
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--success-light)',
-                  color: 'var(--success)',
-                }}
-              >
-                <CheckCircle2 size={22} />
-              </div>
-              <div>
-                <div className="text-2xl font-bold font-mono" style={{ color: 'var(--success)' }}>
-                  {activeCount}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Đang hoạt động trên web
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="rounded-2xl border p-4 flex items-center gap-4 transition-colors"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <EyeOff size={22} />
-              </div>
-              <div>
-                <div
-                  className="text-2xl font-bold font-mono"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {inactiveCount}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Đang tạm ẩn
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Filter and Search Bar */}
-          <div
-            className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl border"
-            style={{
-              background: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--text-muted)' }}
+                onDelete={(id) => setDeleteConfirmId(id)}
+                onToggleStatus={handleToggleStatus}
+                onPreview={handlePreviewBanner}
               />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm kiếm theo tiêu đề, phụ đề..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl border text-xs outline-none transition-colors"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
-              />
-            </div>
 
-            {/* Status Filter & Refresh */}
-            <div className="flex items-center gap-2">
-              <div
-                className="flex items-center rounded-xl p-1 text-xs border"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('ALL');
-                    setPage(1);
-                  }}
-                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-                  style={
-                    statusFilter === 'ALL'
-                      ? {
-                          background: 'var(--surface)',
-                          color: 'var(--text)',
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                        }
-                      : {
-                          color: 'var(--text-secondary)',
-                        }
-                  }
-                >
-                  Tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('ACTIVE');
-                    setPage(1);
-                  }}
-                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-                  style={
-                    statusFilter === 'ACTIVE'
-                      ? {
-                          background: 'var(--success-light)',
-                          color: 'var(--success)',
-                          fontWeight: 600,
-                        }
-                      : {
-                          color: 'var(--text-secondary)',
-                        }
-                  }
-                >
-                  Đang bật
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('INACTIVE');
-                    setPage(1);
-                  }}
-                  className="px-3 py-1.5 rounded-lg font-medium transition-colors"
-                  style={
-                    statusFilter === 'INACTIVE'
-                      ? {
-                          background: 'var(--surface)',
-                          color: 'var(--text-secondary)',
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                        }
-                      : {
-                          color: 'var(--text-secondary)',
-                        }
-                  }
-                >
-                  Đã ẩn
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={fetchBanners}
-                className="p-2.5 rounded-xl border transition-colors hover:opacity-80"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-                title="Làm mới"
-              >
-                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-              </button>
-            </div>
-          </div>
-
-          {/* Table */}
-          <BannerTable
-            banners={banners}
-            loading={loading}
-            onEdit={(banner) => {
-              setEditingBanner(banner);
-              setIsFormOpen(true);
-            }}
-            onDelete={(id) => setDeleteConfirmId(id)}
-            onToggleStatus={handleToggleStatus}
-            onPreview={(banner) => setPreviewingBanner(banner)}
-          />
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div
-              className="flex items-center justify-between px-2 text-xs"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <div>
-                Trang{' '}
-                <span className="font-semibold" style={{ color: 'var(--text)' }}>
-                  {page}
-                </span>{' '}
-                / {totalPages} (Tổng {totalCount} banner)
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3 py-1.5 rounded-lg border transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-2 text-xs text-text-secondary">
+                  <div>
+                    Trang <span className="font-semibold text-text">{page}</span> / {totalPages}{' '}
+                    (Tổng {totalCount} banner)
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="rounded-lg border border-border bg-surface px-3 py-1.5 text-text transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Trước
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="rounded-lg border border-border bg-surface px-3 py-1.5 text-text transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Sau
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <HomeContentEditor
+              value={homeContent}
+              saving={savingSettings}
+              onChange={setHomeContent}
+              onSave={handleSaveHomeSettings}
+              onExpandedChange={setActiveSectionKey}
+            />
           )}
-        </>
-      ) : (
-        <HomeContentEditor
-          value={homeContent}
-          saving={savingSettings}
-          onChange={setHomeContent}
-          onSave={handleSaveHomeSettings}
-        />
+        </div>
+
+        {/* Live Responsive Preview Pane */}
+        {showPreview && (
+          <div className="min-w-0">
+            <HomePreviewPane
+              banners={allActiveBanners}
+              homeContent={homeContent}
+              posts={posts}
+              generalInfo={generalInfo}
+              scope={previewScope}
+              onScopeChange={setPreviewScope}
+              pinnedBanner={pinnedBanner}
+              onClearPinnedBanner={() => setPinnedBanner(null)}
+              activeSectionKey={activeTab === 'content' ? activeSectionKey : null}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Floating Unsaved Changes Bar (mirrors AboutAdminPage) */}
+      {isDirty && (
+        <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-primary bg-surface px-4 py-3 shadow-xl sm:flex-row sm:items-center">
+            <div className="text-sm font-medium text-text">Có thay đổi chưa lưu</div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={savingSettings}
+                onClick={() => {
+                  setHomeContent(savedHomeContent);
+                  toast.info('Đã hủy thay đổi.');
+                }}
+              >
+                <RotateCcw size={14} />
+                Hủy
+              </Button>
+              <Button size="sm" loading={savingSettings} onClick={handleSaveHomeSettings}>
+                {!savingSettings && <Save size={14} />}
+                {savingSettings ? 'Đang lưu...' : 'Lưu'}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Add / Edit Form Modal */}
@@ -663,33 +664,21 @@ export default function BannerManagement() {
         loading={actionLoading}
       />
 
-      {/* Standalone Preview Modal */}
-      {previewingBanner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div
-            className="relative w-full max-w-4xl border rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
-            style={{
-              background: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
+      {/* Standalone Preview Modal (used when right split-view is hidden) */}
+      {modalPreviewBanner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative max-h-[90vh] w-full max-w-4xl space-y-4 overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>
-                Xem trước Banner Trang chính
-              </h3>
+              <h3 className="text-base font-bold text-text">Xem trước Banner Trang chính</h3>
               <button
                 type="button"
-                onClick={() => setPreviewingBanner(null)}
-                className="p-1.5 rounded-lg transition-colors hover:opacity-80"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  color: 'var(--text-secondary)',
-                }}
+                onClick={() => setModalPreviewBanner(null)}
+                className="rounded-lg bg-surface-secondary p-1.5 text-text-secondary transition-colors hover:opacity-80"
               >
                 <X size={18} />
               </button>
             </div>
-            <BannerLivePreview banner={previewingBanner} />
+            <BannerLivePreview banner={modalPreviewBanner} />
           </div>
         </div>
       )}

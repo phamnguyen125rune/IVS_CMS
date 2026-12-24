@@ -1,7 +1,5 @@
-/* eslint-disable @next/next/no-img-element */
-
-import { ChangeEvent, FormEvent } from 'react';
-import { ImagePlus, Loader2, Save, X } from 'lucide-react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { ImagePlus, Loader2, Save, X, ChevronDown, Check } from 'lucide-react';
 import { UserFormValues, UserResponse, UserRoleOption } from '@/types/user.type';
 import { resolveAssetUrl } from '@/utils/asset-url';
 import { getUserInitial } from '../utils/user.utils';
@@ -30,6 +28,32 @@ export default function UserFormModal({
   onSubmit,
 }: UserFormModalProps) {
   const isEditing = Boolean(editingUser);
+
+  const [genderDropdownOpen, setGenderDropdownOpen] = useState(false);
+  const genderDropdownRef = useRef<HTMLDivElement>(null);
+
+  const genderOptions = [
+    { value: 'MALE', label: 'Nam' },
+    { value: 'FEMALE', label: 'Nữ' },
+    { value: 'OTHERS', label: 'Khác' },
+  ];
+
+  const selectedGender =
+    genderOptions.find((option) => option.value === form.gender)?.label || 'Chọn giới tính';
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (genderDropdownRef.current && !genderDropdownRef.current.contains(event.target as Node)) {
+        setGenderDropdownOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   return (
     <div
@@ -149,19 +173,68 @@ export default function UserFormModal({
             </Field>
 
             <Field label="Giới tính">
-              <select
-                value={form.gender}
-                onChange={(event) =>
-                  onChange({
-                    gender: event.target.value as UserFormValues['gender'],
-                  })
-                }
-                className={inputClass}
-              >
-                <option value="MALE">Nam</option>
-                <option value="FEMALE">Nữ</option>
-                <option value="OTHERS">Khác</option>
-              </select>
+              <div ref={genderDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setGenderDropdownOpen((prev) => !prev)}
+                  aria-label="Chọn giới tính"
+                  aria-expanded={genderDropdownOpen}
+                  className="flex h-11 w-full items-center justify-between rounded-lg border bg-transparent px-3 text-sm outline-none transition-colors"
+                  style={{
+                    borderColor: genderDropdownOpen ? 'var(--primary)' : 'var(--border-strong)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  <span>{selectedGender}</span>
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${genderDropdownOpen ? 'rotate-180' : ''}`}
+                    style={{ color: 'var(--text-secondary)' }}
+                  />
+                </button>
+
+                {genderDropdownOpen && (
+                  <div
+                    role="listbox"
+                    className="absolute left-0 top-full z-50 mt-1 w-full overflow-y-auto rounded-lg border p-1 shadow-xl"
+                    style={{
+                      borderColor: 'var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {genderOptions.map((option) => {
+                      const selected = form.gender === option.value;
+
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            onChange({
+                              gender: option.value as UserFormValues['gender'],
+                            });
+                            setGenderDropdownOpen(false);
+                          }}
+                          className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_12%,var(--surface))]"
+                          style={{
+                            background: selected
+                              ? 'color-mix(in srgb, var(--primary) 12%, var(--surface))'
+                              : undefined,
+                            color: selected ? 'var(--primary)' : 'var(--text)',
+                            fontWeight: selected ? 600 : 400,
+                          }}
+                        >
+                          {option.label}
+                          {selected && <Check size={15} style={{ color: 'var(--primary)' }} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </Field>
 
             <Field label="Ngày sinh">
@@ -219,7 +292,11 @@ export default function UserFormModal({
           <button
             type="submit"
             disabled={saving}
-            className="flex min-w-32 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-w-32 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            style={{
+              background: 'var(--primary)',
+              color: 'var(--primary-foreground)',
+            }}
           >
             {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
 
@@ -258,4 +335,4 @@ function Field({
 }
 
 const inputClass =
-  'h-11 w-full rounded-lg border bg-transparent px-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500';
+  'h-11 w-full rounded-lg border border-[var(--border-strong)] bg-transparent px-3 text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)] focus:ring-4 focus:ring-[color-mix(in_srgb,var(--primary)_15%,transparent)] disabled:border-[var(--border)] disabled:bg-[var(--surface-tertiary)] disabled:text-[var(--text-muted)]';

@@ -1,6 +1,7 @@
 'use client';
 
-import { Edit, Eye, EyeOff, GripVertical, Menu as MenuIcon, Trash2 } from 'lucide-react';
+import { Edit, Eye, EyeOff, GripVertical, Menu as MenuIcon, RotateCcw, Trash2 } from 'lucide-react';
+
 import '@/features/admin/menus/styles/MenuList.css';
 
 interface MenuItem {
@@ -18,6 +19,12 @@ interface MenuListProps {
   loading: boolean;
   draggedId: number | null;
   dragOverId: number | null;
+  hasOrderChanges: boolean;
+  savingOrder: boolean;
+
+  onSaveOrder: () => void;
+  onCancelOrder: () => void;
+
   onDragStart: (id: number) => void;
   onDragOver: (e: React.DragEvent, id: number) => void;
   onDrop: (id: number) => void;
@@ -32,6 +39,12 @@ export default function MenuList({
   loading,
   draggedId,
   dragOverId,
+  hasOrderChanges,
+  savingOrder,
+
+  onSaveOrder,
+  onCancelOrder,
+
   onDragStart,
   onDragOver,
   onDrop,
@@ -44,6 +57,28 @@ export default function MenuList({
     <div className="menu-list">
       <div className="menu-list-header">
         <h3>Danh sách Menu</h3>
+
+        <div className="menu-order-actions">
+          <button
+            type="button"
+            className="menu-cancel-order-btn"
+            onClick={onCancelOrder}
+            disabled={!hasOrderChanges || savingOrder}
+            title="Return menu"
+            aria-label="Return menu"
+          >
+            <RotateCcw size={16} />
+          </button>
+
+          <button
+            type="button"
+            className="menu-save-order-btn"
+            onClick={onSaveOrder}
+            disabled={!hasOrderChanges || savingOrder}
+          >
+            Lưu
+          </button>
+        </div>
       </div>
 
       <div className="menu-list-content">

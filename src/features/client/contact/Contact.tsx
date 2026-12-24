@@ -1,6 +1,5 @@
 'use client';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   AlertCircle,
@@ -14,6 +13,7 @@ import {
   Phone,
   Send,
   UploadCloud,
+  X,
 } from 'lucide-react';
 
 import type {
@@ -23,9 +23,13 @@ import type {
   JobApplicationCategory,
 } from '@/types/contact.type';
 
+import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { FormDetailService } from '@/services/contact.service';
+import { securityService } from '@/services/security.service';
 import { settingService } from '@/services/setting.service';
+import type { PublicSecurityPolicy } from '@/types/security.type';
 import type { GeneralInfo } from '@/types/setting.type';
+import SecurityPolicy from '@/features/client/legal/SecurityPolicy';
 import {
   createAddressMapEmbedUrl,
   extractMapUrl,
@@ -68,6 +72,16 @@ export default function Contact() {
   const [generalInfoLoading, setGeneralInfoLoading] = useState(true);
 
   const [serverError, setServerError] = useState<string | null>(null);
+  const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+
+  const showContactCaptcha = Boolean(
+    publicPolicy?.captchaEnabled && publicPolicy.captchaSiteKey && publicPolicy.captchaContactForm
+  );
+
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
+  const handleCaptchaExpire = useCallback(() => setCaptchaToken(''), []);
 
   const [activeForm, setActiveForm] = useState<'consultation' | 'recruitment'>('consultation');
   const [recruitment, setRecruitment] = useState({
@@ -82,6 +96,16 @@ export default function Contact() {
   });
   const [recruitmentErrors, setRecruitmentErrors] = useState<Record<string, string>>({});
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+
+  useEffect(() => {
+    if (!showPrivacyModal) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowPrivacyModal(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showPrivacyModal]);
 
   // ================================
   // Load categories
@@ -132,6 +156,21 @@ export default function Contact() {
 
     fetchGeneralInfo();
 
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    securityService
+      .getPublicPolicy()
+      .then((policy) => {
+        if (mounted) setPublicPolicy(policy);
+      })
+      .catch(() => {
+        if (mounted) setPublicPolicy(null);
+      });
     return () => {
       mounted = false;
     };
@@ -191,6 +230,11 @@ export default function Contact() {
       return;
     }
 
+    if (showContactCaptcha && !captchaToken) {
+      setServerError('Vui lòng hoàn thành xác minh CAPTCHA.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -201,8 +245,11 @@ export default function Contact() {
         company: form.company,
         formCategoryId: Number(form.formCategoryId),
         message: form.message,
+        ...(showContactCaptcha ? { captchaToken } : {}),
       });
 
+      setCaptchaToken('');
+      setCaptchaResetSignal((value) => value + 1);
       setSubmitted(true);
       setErrors({});
     } catch (error: unknown) {
@@ -211,6 +258,8 @@ export default function Contact() {
           ? error.message
           : 'Có lỗi xảy ra khi gửi yêu cầu. Vui lòng thử lại sau!';
 
+      setCaptchaToken('');
+      setCaptchaResetSignal((value) => value + 1);
       setServerError(message);
     } finally {
       setLoading(false);
@@ -270,6 +319,8 @@ export default function Contact() {
     setForm(initialForm);
     setErrors({});
     setServerError(null);
+    setCaptchaToken('');
+    setCaptchaResetSignal((value) => value + 1);
     setRecruitment({
       fullname: '',
       email: '',
@@ -625,6 +676,7 @@ export default function Contact() {
                     onClick={() => {
                       setActiveForm('consultation');
                       setServerError(null);
+                      setCaptchaToken('');
                     }}
                     className="rounded-lg px-3 py-2.5 text-sm font-semibold"
                     style={{
@@ -642,6 +694,7 @@ export default function Contact() {
                     onClick={() => {
                       setActiveForm('recruitment');
                       setServerError(null);
+                      setCaptchaToken('');
                     }}
                     className="rounded-lg px-3 py-2.5 text-sm font-semibold"
                     style={{
@@ -904,13 +957,18 @@ export default function Contact() {
                             style={{ color: 'var(--text-muted)' }}
                           >
                             Tôi đồng ý với{' '}
-                            <Link
-                              href="/chinh-sach-bao-mat"
-                              className="hover:underline"
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setShowPrivacyModal(true);
+                              }}
+                              className="text-[var(--primary)] hover:underline"
                               style={{ color: 'var(--primary)' }}
                             >
                               Chính sách bảo mật
-                            </Link>{' '}
+                            </button>{' '}
                             và cho phép {generalInfo?.companyName || 'CMS'} liên hệ với tôi theo
                             thông tin đã cung cấp.
                           </label>
@@ -923,6 +981,18 @@ export default function Contact() {
                           </p>
                         )}
                       </div>
+
+                      {showContactCaptcha && publicPolicy && (
+                        <div className="flex justify-center pt-1">
+                          <TurnstileWidget
+                            siteKey={publicPolicy.captchaSiteKey}
+                            onVerify={handleCaptchaVerify}
+                            onExpire={handleCaptchaExpire}
+                            onError={handleCaptchaExpire}
+                            resetSignal={captchaResetSignal}
+                          />
+                        </div>
+                      )}
 
                       {/* =================================
                       Submit
@@ -1207,7 +1277,20 @@ export default function Contact() {
                           className="mt-0.5 cursor-pointer"
                         />
                         <span>
-                          Tôi đồng ý cho công ty xử lý thông tin cá nhân phục vụ tuyển dụng.
+                          Tôi đồng ý với{' '}
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              setShowPrivacyModal(true);
+                            }}
+                            className="text-[var(--primary)] hover:underline"
+                            style={{ color: 'var(--primary)' }}
+                          >
+                            Chính sách bảo mật
+                          </button>{' '}
+                          và cho công ty xử lý thông tin cá nhân phục vụ tuyển dụng.
                         </span>
                       </label>
                       {recruitmentErrors.consent && (
@@ -1240,6 +1323,60 @@ export default function Contact() {
           </div>
         </div>
       </div>
+
+      {showPrivacyModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onMouseDown={() => setShowPrivacyModal(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="privacy-modal-title"
+            className="w-full max-w-4xl overflow-hidden rounded-2xl border shadow-2xl"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header
+              className="flex items-center justify-between border-b px-5 py-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <h2
+                id="privacy-modal-title"
+                className="font-display text-lg font-bold"
+                style={{ color: 'var(--text)' }}
+              >
+                Chính sách bảo mật
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPrivacyModal(false)}
+                className="rounded-lg p-2 transition-colors hover:bg-[var(--hover)]"
+                style={{ color: 'var(--text-secondary)' }}
+                aria-label="Đóng chính sách bảo mật"
+              >
+                <X size={18} />
+              </button>
+            </header>
+            <div className="max-h-[75vh] overflow-y-auto">
+              <SecurityPolicy />
+            </div>
+            <footer
+              className="flex justify-end border-t px-5 py-3"
+              style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setShowPrivacyModal(false)}
+                className="rounded-xl px-4 py-2 text-sm font-semibold"
+                style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
+              >
+                Đóng
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

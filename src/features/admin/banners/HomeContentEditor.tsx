@@ -66,18 +66,18 @@ const GRADIENT_OPTIONS: { value: string; label: string }[] = [
 ];
 
 const CUSTOM_BG_OPTIONS: { value: CustomSectionBg; label: string }[] = [
-  { value: 'surface', label: 'Nền trắng (Surface)' },
-  { value: 'light', label: 'Nền xám nhẹ (Secondary)' },
-  { value: 'dark', label: 'Nền tối (Dark)' },
-  { value: 'gradient', label: 'Nền xanh gradient' },
+  { value: 'surface', label: 'Nền trắng' },
+  { value: 'light', label: 'Nền xám nhẹ' },
+  { value: 'dark', label: 'Nền tối' },
+  { value: 'gradient', label: 'Gradient' },
 ];
 
 const BUILTIN_BG_OPTIONS: { value: SectionBgVariant; label: string }[] = [
-  { value: 'default', label: 'Mặc định theo giao diện' },
-  { value: 'surface', label: 'Nền trắng (Surface)' },
-  { value: 'light', label: 'Nền xám nhẹ (Secondary)' },
-  { value: 'dark', label: 'Nền tối (Dark)' },
-  { value: 'gradient', label: 'Nền xanh gradient' },
+  { value: 'default', label: 'Mặc định' },
+  { value: 'surface', label: 'Nền trắng' },
+  { value: 'light', label: 'Nền xám nhẹ' },
+  { value: 'dark', label: 'Nền tối' },
+  { value: 'gradient', label: 'Gradient' },
 ];
 
 const LAYOUT_OPTIONS: { value: CustomSectionLayout; label: string }[] = [
@@ -97,13 +97,14 @@ const DEFAULT_BUILTIN_LABELS: Record<string, string> = {
 };
 
 const inputClass =
-  'w-full min-w-0 rounded-xl border px-3 py-2 text-xs outline-none transition-colors bg-[var(--surface)] text-[var(--text)] border-[var(--border)] placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)]';
+  'w-full min-w-0 rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-colors bg-[var(--surface)] text-[var(--text)] border-[var(--border)] placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)]';
 
 interface HomeContentEditorProps {
   value: HomeContentState;
   saving: boolean;
   onChange: (next: HomeContentState) => void;
   onSave: () => Promise<void>;
+  onExpandedChange?: (key: string | null) => void;
 }
 
 export default function HomeContentEditor({
@@ -111,8 +112,13 @@ export default function HomeContentEditor({
   saving,
   onChange,
   onSave,
+  onExpandedChange,
 }: HomeContentEditorProps) {
   const [expandedKey, setExpandedKey] = useState<string | null>('about');
+  const setActiveSection = (next: string | null) => {
+    setExpandedKey(next);
+    onExpandedChange?.(next);
+  };
   const [editingLabelKey, setEditingLabelKey] = useState<string | null>(null);
   const [labelDraft, setLabelDraft] = useState('');
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -304,7 +310,7 @@ export default function HomeContentEditor({
       customSections: [...value.customSections, base],
       sectionOrder: [...value.sectionOrder, key],
     });
-    setExpandedKey(key);
+    setActiveSection(key);
   };
 
   const duplicateCustomSection = (id: string) => {
@@ -328,7 +334,7 @@ export default function HomeContentEditor({
       customSections: [...value.customSections, copy],
       sectionOrder: nextOrder,
     });
-    setExpandedKey(newKey);
+    setActiveSection(newKey);
   };
 
   const removeCustomSection = (id: string) => {
@@ -338,7 +344,7 @@ export default function HomeContentEditor({
       customSections: value.customSections.filter((s) => s.id !== id),
       sectionOrder: value.sectionOrder.filter((k) => k !== key),
     });
-    if (expandedKey === key) setExpandedKey(null);
+    if (expandedKey === key) setActiveSection(null);
   };
 
   const updateCustomSection = (id: string, patch: Partial<HomeCustomSection>) => {
@@ -367,7 +373,7 @@ export default function HomeContentEditor({
       const a = value.about;
       return (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nhãn nhỏ (Eyebrow)">
               <input
                 spellCheck={false}
@@ -406,7 +412,7 @@ export default function HomeContentEditor({
           <Field label="Đoạn mô tả 1">
             <textarea
               spellCheck={false}
-              rows={2}
+              rows={3}
               value={a.description}
               onChange={(e) => onChange({ ...value, about: { ...a, description: e.target.value } })}
               className={inputClass}
@@ -415,7 +421,7 @@ export default function HomeContentEditor({
           <Field label="Đoạn mô tả 2">
             <textarea
               spellCheck={false}
-              rows={2}
+              rows={3}
               value={a.subDescription}
               onChange={(e) =>
                 onChange({ ...value, about: { ...a, subDescription: e.target.value } })
@@ -543,7 +549,7 @@ export default function HomeContentEditor({
       const sv = value.services;
       return (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nhãn nhỏ (Eyebrow)">
               <input
                 spellCheck={false}
@@ -584,7 +590,7 @@ export default function HomeContentEditor({
           <Field label="Mô tả section">
             <textarea
               spellCheck={false}
-              rows={2}
+              rows={3}
               value={sv.description}
               onChange={(e) =>
                 onChange({ ...value, services: { ...sv, description: e.target.value } })
@@ -723,7 +729,7 @@ export default function HomeContentEditor({
       const pr = value.projects;
       return (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nhãn nhỏ (Eyebrow)">
               <input
                 spellCheck={false}
@@ -908,7 +914,7 @@ export default function HomeContentEditor({
       const tm = value.testimonials;
       return (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nhãn nhỏ (Eyebrow)">
               <input
                 spellCheck={false}
@@ -1071,7 +1077,7 @@ export default function HomeContentEditor({
       const nw = value.news;
       return (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nhãn nhỏ (Eyebrow)">
               <input
                 spellCheck={false}
@@ -1140,7 +1146,7 @@ export default function HomeContentEditor({
       const cta = value.cta;
       return (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="md:col-span-2">
               <Field label="Tiêu đề kêu gọi hành động">
                 <input
@@ -1173,7 +1179,7 @@ export default function HomeContentEditor({
           <Field label="Mô tả ngắn">
             <textarea
               spellCheck={false}
-              rows={2}
+              rows={3}
               value={cta.description}
               onChange={(e) => onChange({ ...value, cta: { ...cta, description: e.target.value } })}
               className={inputClass}
@@ -1210,7 +1216,7 @@ export default function HomeContentEditor({
 
       return (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Tên khối (trong Admin)">
               <input
                 spellCheck={false}
@@ -1286,7 +1292,7 @@ export default function HomeContentEditor({
             />
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nút chính (Tùy chọn)">
               <input
                 spellCheck={false}
@@ -1433,103 +1439,95 @@ export default function HomeContentEditor({
     <div spellCheck={false} className="space-y-4">
       {/* Toolbar */}
       <div
-        className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 p-4 rounded-2xl border"
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl border"
         style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
       >
-        <div className="min-w-0">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
-            Bố cục & Nội dung Trang chủ
-          </h2>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Kéo thả tay cầm <strong>⋮⋮</strong> để đổi vị trí (số thứ tự tự cập nhật), bấm biểu
-            tượng bút để đổi tên khối, chọn màu nền hoặc thêm khối tùy chỉnh.
-          </p>
-        </div>
+        <h2 className="text-sm font-bold shrink-0" style={{ color: 'var(--text)' }}>
+          Các khối Trang chủ
+        </h2>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => addCustomSection('split')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold hover:opacity-85"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[13px] font-semibold hover:opacity-85"
             style={{
               background: 'var(--primary-light)',
               color: 'var(--primary-text)',
               borderColor: 'var(--primary-soft)',
             }}
           >
-            <ImageIcon size={13} /> + Khối Ảnh
+            <ImageIcon size={14} /> + Ảnh
           </button>
           <button
             type="button"
             onClick={() => addCustomSection('cards')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold hover:opacity-85"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[13px] font-semibold hover:opacity-85"
             style={{
               background: 'var(--primary-light)',
               color: 'var(--primary-text)',
               borderColor: 'var(--primary-soft)',
             }}
           >
-            <LayoutGrid size={13} /> + Lưới thẻ
+            <LayoutGrid size={14} /> + Thẻ
           </button>
           <button
             type="button"
             onClick={() => addCustomSection('banner')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold hover:opacity-85"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[13px] font-semibold hover:opacity-85"
             style={{
               background: 'var(--primary-light)',
               color: 'var(--primary-text)',
               borderColor: 'var(--primary-soft)',
             }}
           >
-            <Megaphone size={13} /> + Banner CTA
+            <Megaphone size={14} /> + CTA
           </button>
 
           <button
             type="button"
             onClick={resetDefaults}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold hover:opacity-85"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[13px] font-semibold hover:opacity-85"
             style={{
               background: 'var(--surface-secondary)',
               color: 'var(--text-secondary)',
               borderColor: 'var(--border)',
             }}
           >
-            <RotateCcw size={13} /> Mặc định
+            <RotateCcw size={14} /> Mặc định
           </button>
 
           <button
             type="button"
             disabled={saving}
             onClick={() => void onSave()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
             style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
           >
-            <Save size={14} /> {saving ? 'Đang lưu...' : 'Lưu nội dung'}
+            <Save size={14} /> {saving ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
       </div>
 
       {/* Pinned #1 Hero Banner Reference */}
       <div
-        className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-dashed"
+        className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-dashed"
         style={{
           background: 'var(--surface-secondary)',
           borderColor: 'var(--border)',
           color: 'var(--text-secondary)',
         }}
       >
-        <div className="flex items-center gap-2.5 text-xs">
-          <span
-            className="inline-flex items-center justify-center w-7 h-6 rounded-lg font-mono text-[11px] font-bold"
-            style={{ background: 'var(--primary-light)', color: 'var(--primary-text)' }}
-          >
-            #1
-          </span>
-          <span className="font-semibold" style={{ color: 'var(--text)' }}>
-            Hero Banner (Cố định đầu trang)
-          </span>
-          <span className="hidden sm:inline">— Quản lý ở tab Banner &amp; Slider</span>
-        </div>
+        <span
+          className="inline-flex items-center justify-center w-8 h-7 rounded-lg font-mono text-xs font-bold shrink-0"
+          style={{ background: 'var(--primary-light)', color: 'var(--primary-text)' }}
+        >
+          #1
+        </span>
+        <span className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>
+          Hero Banner
+        </span>
+        <span className="text-xs ml-auto hidden sm:inline">Tab Banner &amp; Slider</span>
       </div>
 
       {/* Draggable Dynamic Sections */}
@@ -1647,7 +1645,7 @@ export default function HomeContentEditor({
                     <div className="flex items-center gap-1.5 flex-1 min-w-0">
                       <button
                         type="button"
-                        onClick={() => setExpandedKey(isOpen ? null : key)}
+                        onClick={() => setActiveSection(isOpen ? null : key)}
                         className="flex items-center gap-1.5 text-left min-w-0 flex-1"
                       >
                         {isOpen ? (
@@ -1799,8 +1797,8 @@ export default function HomeContentEditor({
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1 min-w-0">
-      <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+    <div className="space-y-1.5 min-w-0">
+      <label className="block text-[13px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
         {label}
       </label>
       {children}
