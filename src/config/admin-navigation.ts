@@ -64,9 +64,9 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     children: [
       {
         id: 'hr-users',
-        label: 'Quản lý Nhân sự',
+        label: 'Quản lý Tài Khoản',
         icon: Users,
-        path: '/admin/nhan-su',
+        path: '/admin/tai-khoan',
         apiLink: 'user',
         requiresPermission: true,
       },
