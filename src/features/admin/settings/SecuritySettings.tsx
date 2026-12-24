@@ -291,7 +291,6 @@ export default function SecuritySettings() {
     { label: 'Google OAuth2', ok: settings.envStatus.googleOAuthConfigured },
     { label: 'Cloudinary', ok: settings.envStatus.cloudinaryConfigured },
     { label: 'Cloudflare Turnstile Secret', ok: settings.envStatus.turnstileSecretConfigured },
-    { label: 'TOTP Encryption Key (2FA)', ok: settings.envStatus.totpEncryptionKeyConfigured },
   ];
   const readyEnvCount = envItems.filter((item) => item.ok).length;
 
@@ -667,32 +666,25 @@ export default function SecuritySettings() {
         <div className="space-y-5">
           <Section
             icon={ShieldCheck}
-            title="Cài đặt chung xác thực 2 lớp (2FA / TOTP)"
-            description="Mặc định tắt để tránh gây phiền. Khóa mã hóa TOTP_ENCRYPTION_KEY đặt trong biến môi trường .env."
+            title="Cài đặt xác thực 2 lớp qua Email (OTP 6 số)"
+            description="Khi bật, người dùng thuộc vai trò áp dụng sẽ nhập mã 6 số gửi về Gmail mỗi khi đăng nhập."
           >
-            {!settings.envStatus.totpEncryptionKeyConfigured && (
+            {!settings.envStatus.mailConfigured && (
               <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
                 <AlertTriangle size={14} className="shrink-0" />
                 <span>
-                  Chưa cấu hình <code>TOTP_ENCRYPTION_KEY</code> trong <code>.env</code>. Công tắc
-                  bật 2FA sẽ được mở ngay khi khai báo khóa mã hóa và khởi động lại máy chủ.
+                  Chưa cấu hình Gmail SMTP (<code>MAIL_USERNAME</code>, <code>MAIL_PASSWORD</code>)
+                  trong <code>.env</code>. Hãy cấu hình Gmail và khởi động lại máy chủ để bật 2FA.
                 </span>
               </div>
             )}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <ToggleRow
-                label="Bật xác thực 2 lớp toàn cục"
-                description="Khi tắt, hệ thống bỏ qua bước hỏi mã 2FA khi đăng nhập."
-                disabled={!settings.envStatus.totpEncryptionKeyConfigured && !settings.mfa.enabled}
+                label="Bật xác thực 2 lớp toàn hệ thống"
+                description="Khi tắt, hệ thống bỏ qua bước gửi và hỏi mã 6 số khi đăng nhập."
+                disabled={!settings.envStatus.mailConfigured && !settings.mfa.enabled}
                 checked={settings.mfa.enabled}
                 onChange={(checked) => updateSection('mfa', { enabled: checked })}
-              />
-              <ToggleRow
-                label="Cho phép mã khôi phục dùng một lần"
-                description="Giúp người dùng đăng nhập dự phòng nếu mất điện thoại."
-                disabled={!settings.mfa.enabled}
-                checked={settings.mfa.recoveryCodesEnabled}
-                onChange={(checked) => updateSection('mfa', { recoveryCodesEnabled: checked })}
               />
             </div>
             <div className="mt-4 grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">

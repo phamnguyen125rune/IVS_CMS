@@ -1,17 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Copy,
-  Download,
-  KeyRound,
-  Loader2,
-  RefreshCw,
-  ShieldCheck,
-  ShieldOff,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Mail, ShieldCheck, ShieldOff } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { securityService } from '@/services/security.service';
 import type { MfaSetupResponse, MfaStatus } from '@/types/security.type';
@@ -26,10 +16,14 @@ export default function ProfileMfaSection() {
   const [working, setWorking] = useState(false);
   const [setupData, setSetupData] = useState<MfaSetupResponse | null>(null);
   const [verifyCode, setVerifyCode] = useState('');
-  const [disableCode, setDisableCode] = useState('');
-  const [regenCode, setRegenCode] = useState('');
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [countdown, setCountdown] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((v) => v - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -38,7 +32,7 @@ export default function ProfileMfaSection() {
       const data = await securityService.getMfaStatus();
       setStatus(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không tải được trạng thái 2FA');
+      setErrorMsg(err instanceof Error ? err.message : 'Không tải được trạng thái xác thực 2 lớp');
     } finally {
       setLoading(false);
     }
@@ -48,60 +42,32 @@ export default function ProfileMfaSection() {
     void loadStatus();
   }, [loadStatus]);
 
-  const handleCopy = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`Đã sao chép ${label}`);
-    } catch {
-      toast.error('Không thể sao chép vào bộ nhớ tạm');
-    }
-  };
-
-  const handleDownloadRecoveryCodes = (codes: string[]) => {
-    const content = [
-      'MÃ KHÔI PHỤC XÁC THỰC 2 LỚP (2FA)',
-      'Mỗi mã chỉ sử dụng được một lần. Hãy cất giữ ở nơi an toàn.',
-      '',
-      ...codes,
-      '',
-    ].join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = '2fa-recovery-codes.txt';
-    link.click();
-    URL.revokeObjectURL(url);
-    toast.success('Đã tải xuống file mã khôi phục');
-  };
-
-  const formatSecretGroups = (secret: string) => secret.replace(/(.{4})/g, '$1 ').trim();
-
-  const handleBeginSetup = async () => {
+  const handleSendEnableOtp = async () => {
+    if (setupData && countdown > 0) return;
     setWorking(true);
     setErrorMsg(null);
-    setRecoveryCodes([]);
     try {
       const data = await securityService.setupMfa();
       setSetupData(data);
       setVerifyCode('');
+      setCountdown(60);
+      toast.success(`Đã gửi mã 6 số tới ${data.secret}`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể khởi tạo 2FA');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể gửi mã xác thực qua Email');
     } finally {
       setWorking(false);
     }
   };
 
-  const handleConfirmSetup = async (event: FormEvent) => {
+  const handleConfirmEnable = async (event: FormEvent) => {
     event.preventDefault();
     setWorking(true);
     setErrorMsg(null);
     try {
-      const res = await securityService.verifySetupMfa(verifyCode.trim());
+      await securityService.verifySetupMfa(verifyCode.trim());
       setSetupData(null);
       setVerifyCode('');
-      setRecoveryCodes(res.recoveryCodes || []);
-      toast.success('Đã bật xác thực 2 lớp (2FA)');
+      toast.success('Đã bật xác thực 2 lớp qua Email');
       await loadStatus();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Mã xác thực không hợp lệ');
@@ -110,39 +76,21 @@ export default function ProfileMfaSection() {
     }
   };
 
-  const handleDisable = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleDisable = async () => {
     setWorking(true);
     setErrorMsg(null);
     try {
-      await securityService.disableMfa(disableCode.trim());
-      setDisableCode('');
-      setRecoveryCodes([]);
-      toast.success('Đã tắt xác thực 2 lớp (2FA)');
+      await securityService.disableMfa('');
+      toast.success('Đã tắt xác thực 2 lớp');
       await loadStatus();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tắt 2FA');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể tắt xác thực 2 lớp');
     } finally {
       setWorking(false);
     }
   };
 
-  const handleRegenerateCodes = async (event: FormEvent) => {
-    event.preventDefault();
-    setWorking(true);
-    setErrorMsg(null);
-    try {
-      const res = await securityService.regenerateRecoveryCodes(regenCode.trim());
-      setRegenCode('');
-      setRecoveryCodes(res.recoveryCodes || []);
-      toast.success('Đã tạo bộ mã khôi phục mới');
-      await loadStatus();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo mã khôi phục mới');
-    } finally {
-      setWorking(false);
-    }
-  };
+  const roleRequired = status?.roleMfaMode === 'REQUIRED' && Boolean(status?.globalEnabled);
 
   return (
     <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
@@ -153,13 +101,14 @@ export default function ProfileMfaSection() {
           </div>
           <div>
             <h2 className="font-display text-base font-semibold text-text">
-              Xác thực 2 lớp (2FA / TOTP)
+              Xác thực 2 lớp qua Email
             </h2>
             <p className="text-xs text-text-secondary">
-              Dùng ứng dụng Google Authenticator, Microsoft Authenticator hoặc Authy.
+              Khi đăng nhập, hệ thống sẽ gửi mã 6 chữ số về email tài khoản của bạn.
             </p>
           </div>
         </div>
+
         {status && (
           <span
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
@@ -177,7 +126,7 @@ export default function ProfileMfaSection() {
       {loading ? (
         <div className="mt-4 flex items-center gap-2 text-sm text-text-secondary">
           <Loader2 size={15} className="animate-spin" />
-          Đang tải trạng thái 2FA...
+          Đang tải...
         </div>
       ) : (
         <div className="mt-4 space-y-4">
@@ -190,10 +139,7 @@ export default function ProfileMfaSection() {
           {status && !status.totpKeyConfigured && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              <span>
-                Máy chủ chưa cấu hình <code>TOTP_ENCRYPTION_KEY</code> trong <code>.env</code> nên
-                chưa thể thiết lập 2FA.
-              </span>
+              <span>Máy chủ chưa cấu hình Gmail SMTP để gửi mã xác thực.</span>
             </div>
           )}
 
@@ -201,7 +147,7 @@ export default function ProfileMfaSection() {
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               <span>
-                Vai trò của bạn yêu cầu bật 2FA. Hạn ân hạn:{' '}
+                Vai trò của bạn yêu cầu bật xác thực 2 lớp trước{' '}
                 <strong>{new Date(status.graceDeadline).toLocaleString('vi-VN')}</strong>.
               </span>
             </div>
@@ -211,59 +157,34 @@ export default function ProfileMfaSection() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-secondary p-4">
               <div className="text-xs text-text-secondary">
                 {status.globalEnabled
-                  ? 'Hệ thống đã sẵn sàng cho 2FA. Nhấn nút bên cạnh để tạo khóa thiết lập riêng.'
-                  : '2FA toàn cục đang tạm tắt trên hệ thống, nhưng bạn vẫn có thể thiết lập trước.'}
+                  ? 'Bật xác thực 2 lớp để nhận mã 6 số qua Gmail mỗi khi đăng nhập.'
+                  : 'Xác thực 2 lớp toàn hệ thống đang tắt. Bạn vẫn có thể bật trước cho tài khoản này.'}
               </div>
               <button
                 type="button"
-                onClick={handleBeginSetup}
+                onClick={handleSendEnableOtp}
                 disabled={working}
                 className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-60"
               >
-                {working ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
-                Thiết lập 2FA
+                {working ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
+                Bật xác thực 2 lớp
               </button>
             </div>
           )}
 
           {setupData && (
             <form
-              onSubmit={handleConfirmSetup}
+              onSubmit={handleConfirmEnable}
               className="space-y-4 rounded-lg border border-border bg-surface-secondary p-4"
             >
-              <div className="space-y-2 text-xs text-text-secondary">
-                <p className="font-semibold text-text">
-                  Bước 1: Thêm khóa thủ công hoặc mở liên kết trong ứng dụng Authenticator
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wider text-text">
-                    {formatSecretGroups(setupData.secret)}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(setupData.secret, 'khóa thiết lập')}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-text hover:bg-surface-secondary"
-                  >
-                    <Copy size={13} />
-                    Sao chép khóa
-                  </button>
-                  <a
-                    href={setupData.otpauthUri}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-primary hover:underline"
-                  >
-                    Mở ứng dụng 2FA
-                  </a>
-                </div>
-                <p>
-                  Khóa được hiển thị trực tiếp trên trình duyệt và không gửi qua dịch vụ tạo mã QR
-                  bên ngoài.
-                </p>
-              </div>
+              <p className="text-xs text-text-secondary">
+                Chúng tôi đã gửi mã 6 chữ số tới{' '}
+                <strong className="text-text">{setupData.secret}</strong>. Kiểm tra hộp thư (hoặc
+                thư rác) và nhập mã bên dưới.
+              </p>
 
               <div className="max-w-xs space-y-2">
-                <label className="block text-xs font-semibold text-text">
-                  Bước 2: Nhập mã 6 chữ số để xác nhận
-                </label>
+                <label className="block text-xs font-semibold text-text">Mã xác thực 6 số</label>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -271,6 +192,7 @@ export default function ProfileMfaSection() {
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
+                  autoFocus
                   required
                   className={`${inputClass} font-mono tracking-[0.2em]`}
                 />
@@ -283,7 +205,15 @@ export default function ProfileMfaSection() {
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-60"
                 >
                   {working && <Loader2 size={14} className="animate-spin" />}
-                  Xác nhận và bật 2FA
+                  Xác nhận
+                </button>
+                <button
+                  type="button"
+                  disabled={working || countdown > 0}
+                  onClick={handleSendEnableOtp}
+                  className="rounded-lg border border-border bg-surface px-4 py-2 text-xs font-medium text-text hover:bg-surface-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {countdown > 0 ? `Gửi lại mã (${countdown}s)` : 'Gửi lại mã'}
                 </button>
                 <button
                   type="button"
@@ -296,112 +226,24 @@ export default function ProfileMfaSection() {
             </form>
           )}
 
-          {recoveryCodes.length > 0 && (
-            <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                  Mã khôi phục 2FA (chỉ hiển thị một lần, hãy lưu ở nơi an toàn)
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(recoveryCodes.join('\n'), 'bộ mã khôi phục')}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                  >
-                    <Copy size={12} />
-                    Sao chép tất cả
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadRecoveryCodes(recoveryCodes)}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
-                  >
-                    <Download size={12} />
-                    Tải file .txt
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {recoveryCodes.map((code) => (
-                  <code
-                    key={code}
-                    className="rounded border border-emerald-200 bg-white px-2 py-1 text-center font-mono text-xs font-semibold text-slate-900"
-                  >
-                    {code}
-                  </code>
-                ))}
-              </div>
-            </div>
-          )}
-
           {status?.enabled && (
-            <div className="grid gap-4 md:grid-cols-2">
-              {status.recoveryCodesEnabled && (
-                <form
-                  onSubmit={handleRegenerateCodes}
-                  className="space-y-3 rounded-lg border border-border bg-surface-secondary p-4"
-                >
-                  <div className="text-xs">
-                    <p className="font-semibold text-text">Mã khôi phục dùng một lần</p>
-                    <p className="mt-0.5 text-text-secondary">
-                      Còn lại: <strong>{status.remainingRecoveryCodes}</strong> mã chưa sử dụng.
-                    </p>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={regenCode}
-                    onChange={(e) => setRegenCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Nhập mã TOTP 6 số"
-                    required
-                    className={inputClass}
-                  />
-                  <button
-                    type="submit"
-                    disabled={working || regenCode.length !== 6}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-text hover:bg-surface-secondary disabled:opacity-60"
-                  >
-                    <RefreshCw size={13} />
-                    Tạo lại bộ mã khôi phục
-                  </button>
-                </form>
-              )}
-
-              <form
-                onSubmit={handleDisable}
-                className="space-y-3 rounded-lg border border-border bg-surface-secondary p-4"
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-secondary p-4">
+              <div className="text-xs text-text-secondary">
+                {roleRequired
+                  ? 'Vai trò hiện tại bắt buộc bật xác thực 2 lớp nên không thể tắt.'
+                  : status.globalEnabled
+                    ? 'Tài khoản đang được bảo vệ bằng mã 6 số gửi qua email khi đăng nhập.'
+                    : 'Đã bật cho tài khoản này (sẽ áp dụng khi quản trị viên bật 2FA toàn hệ thống).'}
+              </div>
+              <button
+                type="button"
+                onClick={handleDisable}
+                disabled={working || roleRequired}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
               >
-                <div className="text-xs">
-                  <p className="font-semibold text-text">Tắt xác thực 2 lớp</p>
-                  <p className="mt-0.5 text-text-secondary">
-                    {status.roleMfaMode === 'REQUIRED' && status.globalEnabled
-                      ? 'Vai trò hiện tại bắt buộc bật 2FA nên không thể tắt.'
-                      : 'Nhập mã TOTP 6 số hoặc mã khôi phục để tắt.'}
-                  </p>
-                </div>
-                <input
-                  type="text"
-                  value={disableCode}
-                  onChange={(e) => setDisableCode(e.target.value)}
-                  placeholder="Mã TOTP hoặc XXXX-XXXX"
-                  disabled={status.roleMfaMode === 'REQUIRED' && status.globalEnabled}
-                  required
-                  className={`${inputClass} disabled:opacity-60`}
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    working ||
-                    !disableCode.trim() ||
-                    (status.roleMfaMode === 'REQUIRED' && status.globalEnabled)
-                  }
-                  className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                >
-                  <ShieldOff size={13} />
-                  Tắt 2FA
-                </button>
-              </form>
+                {working ? <Loader2 size={13} className="animate-spin" /> : <ShieldOff size={13} />}
+                Tắt 2FA
+              </button>
             </div>
           )}
         </div>

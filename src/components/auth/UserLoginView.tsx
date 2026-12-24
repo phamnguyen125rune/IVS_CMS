@@ -18,6 +18,8 @@ export default function UserLoginView() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [countdown, setCountdown] = useState(0);
   const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
   const [failedLoginCount, setFailedLoginCount] = useState(0);
   const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
@@ -53,6 +55,12 @@ export default function UserLoginView() {
     };
   }, []);
 
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((v) => v - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
+
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
@@ -78,6 +86,8 @@ export default function UserLoginView() {
       if (data?.mfaRequired && data?.mfaTicket) {
         setMfaTicket(data.mfaTicket);
         setMfaCode('');
+        setNotice('');
+        setCountdown(60);
         setMfaMode('verify');
         return;
       }
@@ -131,6 +141,30 @@ export default function UserLoginView() {
     }
   };
 
+  const handleResendMfa = async () => {
+    if (countdown > 0) return;
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/mfa/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mfaTicket }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Không thể gửi lại mã xác thực.');
+      }
+      setCountdown(60);
+      setNotice('Đã gửi lại mã 6 số về email của bạn.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể gửi lại mã xác thực.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleGoogleLogin = () => {
     sessionStorage.setItem('oauth_callback_url', callbackUrl);
     const backendUrl =
@@ -169,25 +203,37 @@ export default function UserLoginView() {
           <form onSubmit={handleVerifyMfa} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Mã xác thực 2FA hoặc mã khôi phục
+                Mã xác thực 6 số gửi qua Email
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={6}
                 value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value)}
-                placeholder="000000 hoặc XXXX-XXXX"
+                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                autoFocus
                 required
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-widest text-slate-900 outline-none focus:border-blue-500"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-[0.2em] text-slate-900 outline-none focus:border-blue-500"
               />
             </div>
             {error && <p className="text-xs text-red-600">{error}</p>}
+            {notice && <p className="text-xs text-emerald-700">{notice}</p>}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || mfaCode.length !== 6}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
               <LogIn size={16} />
               {loading ? 'Đang xác minh...' : 'Xác nhận đăng nhập'}
+            </button>
+            <button
+              type="button"
+              disabled={countdown > 0 || loading}
+              onClick={handleResendMfa}
+              className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+            >
+              {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
             </button>
           </form>
         ) : (
