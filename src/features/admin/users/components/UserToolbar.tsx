@@ -1,5 +1,5 @@
-import { Search, X } from 'lucide-react';
-import { FormEvent } from 'react';
+import { Search, X, ChevronDown, Check } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { UserRoleOption } from '@/types/user.type';
 import { UserTab } from '../hooks/useUsers';
 import { getRoleLabel } from '../utils/user.utils';
@@ -37,6 +37,32 @@ export default function UserToolbar({
     { key: 'deleted', label: `Đã xóa (${deletedCount})` },
   ];
 
+  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
+  const roleDropdownRef = useRef<HTMLDivElement>(null);
+
+  const selectedRole = roles.find((role) => String(role.roleId) === roleFilter);
+
+  const selectedRoleLabel =
+    roleFilter === 'ALL'
+      ? 'Tất cả vai trò'
+      : selectedRole
+        ? getRoleLabel(selectedRole)
+        : 'Tất cả vai trò';
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (roleDropdownRef.current && !roleDropdownRef.current.contains(event.target as Node)) {
+        setRoleDropdownOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
   return (
     <>
       <div
@@ -55,12 +81,19 @@ export default function UserToolbar({
               role="tab"
               aria-selected={active}
               onClick={() => onTabChange(tab.key)}
-              className={`min-h-10 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:px-4 ${
+              className={`min-h-10 rounded-lg border px-3 py-2 text-sm font-semibold transition-all sm:px-4 ${
                 active
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                  : 'hover:bg-slate-100'
+                  ? 'shadow-sm'
+                  : 'hover:bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] hover:border-[var(--primary)]'
               }`}
-              style={active ? undefined : { color: 'var(--text-secondary)' }}
+              style={{
+                background: active ? 'var(--primary)' : 'var(--surface)',
+                color: active ? 'var(--primary-foreground)' : 'var(--text-secondary)',
+                borderColor: active ? 'var(--primary)' : 'var(--border)',
+                boxShadow: active
+                  ? '0 2px 6px color-mix(in srgb, var(--primary) 20%, transparent)'
+                  : undefined,
+              }}
             >
               {tab.label}
             </button>
@@ -122,26 +155,75 @@ export default function UserToolbar({
           </button>
 
           {activeTab !== 'customers' && (
-            <select
-              value={roleFilter}
-              onChange={(event) => onRoleFilterChange(event.target.value)}
-              aria-label="Lọc theo vai trò"
-              title="Lọc theo vai trò"
-              className="h-10 min-w-0 flex-1 shrink-0 rounded-lg border px-3 text-sm outline-none sm:w-52 sm:flex-none"
-              style={{
-                borderColor: 'var(--border)',
-                background: 'var(--surface)',
-                color: 'var(--text-secondary)',
-              }}
+            <div
+              ref={roleDropdownRef}
+              className="relative h-10 min-w-0 flex-1 sm:w-52 sm:flex-none"
             >
-              <option value="ALL">Tất cả vai trò</option>
+              <button
+                type="button"
+                onClick={() => setRoleDropdownOpen((prev) => !prev)}
+                aria-label="Lọc theo vai trò"
+                aria-expanded={roleDropdownOpen}
+                className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm outline-none transition-colors"
+                style={{
+                  borderColor: roleDropdownOpen ? 'var(--primary)' : 'var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span className="truncate">{selectedRoleLabel}</span>
+                <ChevronDown
+                  size={16}
+                  className={`shrink-0 transition-transform ${roleDropdownOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
 
-              {roles.map((role) => (
-                <option key={role.roleId} value={role.roleId}>
-                  {getRoleLabel(role)}
-                </option>
-              ))}
-            </select>
+              {roleDropdownOpen && (
+                <div
+                  role="listbox"
+                  className="absolute right-0 top-full z-50 mt-2 max-h-64 w-full min-w-48 overflow-y-auto rounded-lg border p-1 shadow-xl"
+                  style={{
+                    borderColor: 'var(--border)',
+                    background: 'var(--surface)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  {[
+                    { value: 'ALL', label: 'Tất cả vai trò' },
+                    ...roles.map((role) => ({
+                      value: String(role.roleId),
+                      label: getRoleLabel(role),
+                    })),
+                  ].map((option) => {
+                    const selected = roleFilter === option.value;
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          onRoleFilterChange(option.value);
+                          setRoleDropdownOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_12%,var(--surface))]"
+                        style={{
+                          background: selected
+                            ? 'color-mix(in srgb, var(--primary) 12%, var(--surface))'
+                            : undefined,
+                          color: selected ? 'var(--primary)' : 'var(--text)',
+                          fontWeight: selected ? 600 : 400,
+                        }}
+                      >
+                        <span className="truncate">{option.label}</span>
+                        {selected && <Check size={15} style={{ color: 'var(--primary)' }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </form>
