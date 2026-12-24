@@ -1798,10 +1798,7 @@ export default function HomeContentEditor({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5 min-w-0">
-      <label
-        className="block text-[13px] font-semibold"
-        style={{ color: 'var(--text-secondary)' }}
-      >
+      <label className="block text-[13px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
         {label}
       </label>
       {children}

@@ -22,10 +22,7 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { Button, ConfirmDialog, Input, Modal, Textarea, useToast } from '@/components/ui';
-import type {
-  LegalDocumentHighlight,
-  LegalValuesSettings,
-} from '@/types/legal-document.type';
+import type { LegalDocumentHighlight, LegalValuesSettings } from '@/types/legal-document.type';
 
 const ICON_OPTIONS: { value: LegalDocumentHighlight['icon']; label: string }[] = [
   { value: 'Database', label: 'Dữ liệu' },
@@ -151,9 +148,7 @@ export default function LegalValuesTab({
 
   const toggleItem = (item: LegalDocumentHighlight) => {
     onChangeItems(
-      items.map((value) =>
-        value.id === item.id ? { ...value, isActive: !value.isActive } : value
-      )
+      items.map((value) => (value.id === item.id ? { ...value, isActive: !value.isActive } : value))
     );
   };
 
@@ -278,53 +273,53 @@ export default function LegalValuesTab({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    title="Lên"
-                    aria-label="Di chuyển lên"
-                    disabled={disabled || index === 0}
-                    onClick={() => moveItem(index, -1)}
-                    className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                  >
-                    <ArrowUp size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Xuống"
-                    aria-label="Di chuyển xuống"
-                    disabled={disabled || index === orderedItems.length - 1}
-                    onClick={() => moveItem(index, 1)}
-                    className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                  >
-                    <ArrowDown size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    title={item.isActive ? 'Ẩn' : 'Hiện'}
-                    disabled={disabled}
-                    onClick={() => toggleItem(item)}
-                    className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                  >
-                    {item.isActive ? <Eye size={14} /> : <EyeOff size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    title="Sửa"
-                    disabled={disabled}
-                    onClick={() => openEdit(item)}
-                    className="rounded-lg border border-border p-1.5 text-primary-text hover:bg-hover disabled:opacity-40"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Xóa"
-                    disabled={disabled}
-                    onClick={() => setDeleteId(item.id)}
-                    className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light disabled:opacity-40"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                    <button
+                      type="button"
+                      title="Lên"
+                      aria-label="Di chuyển lên"
+                      disabled={disabled || index === 0}
+                      onClick={() => moveItem(index, -1)}
+                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Xuống"
+                      aria-label="Di chuyển xuống"
+                      disabled={disabled || index === orderedItems.length - 1}
+                      onClick={() => moveItem(index, 1)}
+                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                    >
+                      <ArrowDown size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title={item.isActive ? 'Ẩn' : 'Hiện'}
+                      disabled={disabled}
+                      onClick={() => toggleItem(item)}
+                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                    >
+                      {item.isActive ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      title="Sửa"
+                      disabled={disabled}
+                      onClick={() => openEdit(item)}
+                      className="rounded-lg border border-border p-1.5 text-primary-text hover:bg-hover disabled:opacity-40"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Xóa"
+                      disabled={disabled}
+                      onClick={() => setDeleteId(item.id)}
+                      className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light disabled:opacity-40"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               );

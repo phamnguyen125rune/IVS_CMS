@@ -19,19 +19,14 @@ import { FormDetailService } from '@/services/contact.service';
 import type { JobApplication } from '@/types/contact.type';
 import dynamic from 'next/dynamic';
 
-const PdfViewer = dynamic(
-  () => import('./PdfViewer'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60">
-        <div className="rounded-lg bg-white p-4">
-          Đang tải trình xem PDF...
-        </div>
-      </div>
-    ),
-  }
-);
+const PdfViewer = dynamic(() => import('./PdfViewer'), {
+  ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60">
+      <div className="rounded-lg bg-white p-4">Đang tải trình xem PDF...</div>
+    </div>
+  ),
+});
 
 const statusConfig: Record<string, { label: string; className: string; icon: typeof AlertCircle }> =
   {
@@ -90,7 +85,7 @@ export default function JobApplications() {
   const [view, setView] = useState<JobApplication | null>(null);
   const [deleteItem, setDeleteItem] = useState<JobApplication | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [previewCv, setPreviewCv] = useState<{url: string; name: string;} | null>(null);
+  const [previewCv, setPreviewCv] = useState<{ url: string; name: string } | null>(null);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);

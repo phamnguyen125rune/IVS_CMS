@@ -23,11 +23,7 @@ interface PdfViewerProps {
   onClose: () => void;
 }
 
-export default function PdfViewer({
-  fileUrl,
-  fileName,
-  onClose,
-}: PdfViewerProps) {
+export default function PdfViewer({ fileUrl, fileName, onClose }: PdfViewerProps) {
   const [numPages, setNumPages] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
@@ -89,9 +85,7 @@ export default function PdfViewer({
           style={{ borderColor: 'var(--border)' }}
         >
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold sm:text-base">
-              {fileName || 'Xem CV'}
-            </h2>
+            <h2 className="truncate text-sm font-semibold sm:text-base">{fileName || 'Xem CV'}</h2>
           </div>
 
           <button
@@ -143,9 +137,7 @@ export default function PdfViewer({
           <button
             type="button"
             disabled={scale <= 0.6}
-            onClick={() =>
-              setScale((value) => Math.max(0.6, +(value - 0.1).toFixed(1)))
-            }
+            onClick={() => setScale((value) => Math.max(0.6, +(value - 0.1).toFixed(1)))}
             className="flex h-8 w-8 items-center justify-center rounded-lg border disabled:opacity-40"
             style={{ borderColor: 'var(--border)' }}
             title="Thu nhỏ"
@@ -153,16 +145,12 @@ export default function PdfViewer({
             <Minus size={15} />
           </button>
 
-          <span className="w-12 text-center text-xs">
-            {Math.round(scale * 100)}%
-          </span>
+          <span className="w-12 text-center text-xs">{Math.round(scale * 100)}%</span>
 
           <button
             type="button"
             disabled={scale >= 2}
-            onClick={() =>
-              setScale((value) => Math.min(2, +(value + 0.1).toFixed(1)))
-            }
+            onClick={() => setScale((value) => Math.min(2, +(value + 0.1).toFixed(1)))}
             className="flex h-8 w-8 items-center justify-center rounded-lg border disabled:opacity-40"
             style={{ borderColor: 'var(--border)' }}
             title="Phóng to"
@@ -178,11 +166,7 @@ export default function PdfViewer({
         >
           {loading && (
             <div className="flex min-h-64 flex-col items-center justify-center gap-3">
-              <Loader2
-                size={28}
-                className="animate-spin"
-                style={{ color: 'var(--primary)' }}
-              />
+              <Loader2 size={28} className="animate-spin" style={{ color: 'var(--primary)' }} />
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                 Đang tải CV...
               </p>

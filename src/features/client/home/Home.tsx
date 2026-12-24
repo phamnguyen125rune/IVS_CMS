@@ -79,11 +79,6 @@ export default function Home() {
   }, []);
 
   return (
-    <HomeView
-      banners={banners}
-      homeContent={homeContent}
-      posts={posts}
-      generalInfo={generalInfo}
-    />
+    <HomeView banners={banners} homeContent={homeContent} posts={posts} generalInfo={generalInfo} />
   );
 }
