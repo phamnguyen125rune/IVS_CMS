@@ -26,10 +26,12 @@ import {
 } from 'lucide-react';
 import { bannerService } from '@/services/banner.service';
 import { postService } from '@/services/post.service';
+import { projectService } from '@/services/project.service';
 import { settingService } from '@/services/setting.service';
 import { homeSettingService } from '@/services/home-setting.service';
 import type { Banner, StatsItem } from '@/types/banner.type';
 import type { ResPostListDTO } from '@/types/post.type';
+import type { ProjectRecord } from '@/types/project.type';
 import type { GeneralInfo } from '@/types/setting.type';
 import type { HomeContentState, HomeIconName, SectionBgVariant } from '@/types/home-setting.type';
 import { buildHomeContentState } from '@/types/home-setting.type';
@@ -114,6 +116,7 @@ export default function Home() {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [currentBannerIdx, setCurrentBannerIdx] = useState(0);
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
+  const [featuredProjects, setFeaturedProjects] = useState<ProjectRecord[]>([]);
   const [generalInfo, setGeneralInfo] = useState<GeneralInfo | null>(null);
   const [homeContent, setHomeContent] = useState<HomeContentState>(() =>
     buildHomeContentState(null)
@@ -165,6 +168,21 @@ export default function Home() {
     fetchPosts();
   }, []);
 
+  // 2b. Fetch Featured Projects from database
+  useEffect(() => {
+    const fetchFeaturedProjects = async () => {
+      try {
+        const res = await projectService.getPublicProjects({ featured: true, page: 1, size: 12 });
+        if (res?.result && res.result.length > 0) {
+          setFeaturedProjects(res.result);
+        }
+      } catch (err) {
+        console.warn('Lỗi tải dự án nổi bật trang chủ:', err);
+      }
+    };
+    fetchFeaturedProjects();
+  }, []);
+
   // 3. Fetch General Info for CTA & Branding
   useEffect(() => {
     const fetchGeneralInfo = async () => {
@@ -193,7 +211,13 @@ export default function Home() {
   }, [visibleBanners.length, homeContent.autoSlideInterval]);
 
   const testimonialItems = homeContent.testimonials.items;
-  const projectItems = homeContent.projects.items;
+  const projectItems = featuredProjects.map((p) => ({
+    title: p.title,
+    client: p.clientName || '',
+    image: p.heroImageUrl || '',
+    tag: p.category,
+    url: `/du-an/${p.slug || p.projectId}`,
+  }));
 
   // Testimonial auto-slider timer
   useEffect(() => {
@@ -603,7 +627,7 @@ export default function Home() {
           );
         }
 
-        if (sectionKey === 'projects' && homeContent.projects.isVisible) {
+        if (sectionKey === 'projects' && homeContent.projects.isVisible && projectItems.length > 0) {
           const projectsCfg = homeContent.projects;
           const bg = resolveSectionBg(projectsCfg.bgVariant, {
             background: 'var(--surface)',

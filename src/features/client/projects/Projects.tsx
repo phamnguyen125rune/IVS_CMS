@@ -2,346 +2,365 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { LocalizedLink as Link } from '@/components/navigation/LocalizedLink';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-
-const categories = [
-  'Tất cả',
-  'E-Commerce',
-  'Enterprise',
-  'FinTech',
-  'Education',
-  'Logistics',
-  'Healthcare',
-];
-
-const projects = [
-  {
-    id: 1,
-    title: 'Nền tảng Thương mại điện tử TechMart',
-    client: 'TechMart Vietnam',
-    category: 'E-Commerce',
-    year: '2024',
-    image:
-      'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=800&h=450&fit=crop&auto=format',
-    desc: 'Xây dựng nền tảng TMĐT B2C với 10M+ sản phẩm, hỗ trợ 500K người dùng đồng thời.',
-  },
-  {
-    id: 2,
-    title: 'Hệ thống WMS thông minh VN Logistics',
-    client: 'VN Logistics Group',
-    category: 'Logistics',
-    year: '2024',
-    image:
-      'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=450&fit=crop&auto=format',
-    desc: 'Giải pháp quản lý kho bãi tự động hóa, giảm 40% chi phí vận hành.',
-  },
-  {
-    id: 3,
-    title: 'LMS Doanh nghiệp EduTech Platform',
-    client: 'EduTech Vietnam',
-    category: 'Education',
-    year: '2023',
-    image:
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&h=450&fit=crop&auto=format',
-    desc: 'Nền tảng học trực tuyến phục vụ 5000 nhân viên, tích hợp AI cá nhân hóa lộ trình học.',
-  },
-  {
-    id: 4,
-    title: 'Dashboard Real-time FinTech Analytics',
-    client: 'FinTech Solutions',
-    category: 'FinTech',
-    year: '2023',
-    image:
-      'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=450&fit=crop&auto=format',
-    desc: 'Hệ thống phân tích dữ liệu tài chính thời gian thực, xử lý 1M giao dịch/ngày.',
-  },
-  {
-    id: 5,
-    title: 'Cổng thông tin khách hàng RetailVN',
-    client: 'RetailVN Corporation',
-    category: 'E-Commerce',
-    year: '2023',
-    image:
-      'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=450&fit=crop&auto=format',
-    desc: 'Portal B2B cho 2000+ nhà cung cấp, tích hợp quản lý đơn hàng và thanh toán.',
-  },
-  {
-    id: 6,
-    title: 'Hệ thống ERP sản xuất ManuCorp',
-    client: 'ManuCorp Industrial',
-    category: 'Enterprise',
-    year: '2022',
-    image:
-      'https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=800&h=450&fit=crop&auto=format',
-    desc: 'Triển khai ERP toàn diện cho nhà máy 500 công nhân, tối ưu chuỗi sản xuất.',
-  },
-  {
-    id: 7,
-    title: 'Ứng dụng chăm sóc sức khỏe MedApp',
-    client: 'MedTech Vietnam',
-    category: 'Healthcare',
-    year: '2022',
-    image:
-      'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=800&h=450&fit=crop&auto=format',
-    desc: 'App đặt lịch khám và tư vấn sức khỏe trực tuyến với 100K người dùng đăng ký.',
-  },
-  {
-    id: 8,
-    title: 'Nền tảng ngân hàng số DigitalBank',
-    client: 'Digital Banking Co.',
-    category: 'FinTech',
-    year: '2022',
-    image:
-      'https://images.unsplash.com/photo-1518186285589-2f7649de83e0?w=800&h=450&fit=crop&auto=format',
-    desc: 'Core banking system thế hệ mới, xử lý giao dịch với độ trễ dưới 50ms.',
-  },
-  {
-    id: 9,
-    title: 'Nền tảng học trực tuyến EduKid',
-    client: 'EduKid Vietnam',
-    category: 'Education',
-    year: '2021',
-    image:
-      'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&h=450&fit=crop&auto=format',
-    desc: 'Platform giáo dục K-12 với nội dung gamification, phục vụ 200K học sinh.',
-  },
-  {
-    id: 10,
-    title: 'Hệ thống quản lý bệnh viện HospitalPro',
-    client: 'BV Đa khoa Trung tâm',
-    category: 'Healthcare',
-    year: '2021',
-    image:
-      'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=800&h=450&fit=crop&auto=format',
-    desc: 'HIS toàn diện quản lý bệnh viện 500 giường với tích hợp thiết bị y tế.',
-  },
-  {
-    id: 11,
-    title: 'App vận chuyển QuickShip',
-    client: 'QuickShip Express',
-    category: 'Logistics',
-    year: '2021',
-    image:
-      'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=800&h=450&fit=crop&auto=format',
-    desc: 'Ứng dụng giao vận last-mile với định tuyến AI, tối ưu 35% chi phí giao hàng.',
-  },
-  {
-    id: 12,
-    title: 'Dashboard ESG Báo cáo Bền vững',
-    client: 'GreenCorp Holdings',
-    category: 'Enterprise',
-    year: '2020',
-    image:
-      'https://images.unsplash.com/photo-1467533003447-e295ff1b0435?w=800&h=450&fit=crop&auto=format',
-    desc: 'Nền tảng thu thập và báo cáo chỉ số ESG theo chuẩn GRI cho tập đoàn 20 công ty con.',
-  },
-  {
-    id: 13,
-    title: 'Sàn giao dịch BĐS PropTech',
-    client: 'PropTech Vietnam',
-    category: 'E-Commerce',
-    year: '2020',
-    image:
-      'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&h=450&fit=crop&auto=format',
-    desc: 'Sàn TMĐT bất động sản với 50K+ listings và tích hợp xem nhà ảo 360°.',
-  },
-  {
-    id: 14,
-    title: 'Platform Tuyển dụng AI TalentPro',
-    client: 'HR Solutions Vietnam',
-    category: 'Enterprise',
-    year: '2019',
-    image:
-      'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=800&h=450&fit=crop&auto=format',
-    desc: 'Nền tảng tuyển dụng thông minh sử dụng AI phân tích CV và matching ứng viên.',
-  },
-  {
-    id: 15,
-    title: 'IoT Smart Factory GreenMfg',
-    client: 'GreenMfg Industries',
-    category: 'Enterprise',
-    year: '2019',
-    image:
-      'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&h=450&fit=crop&auto=format',
-    desc: 'Hệ thống nhà máy thông minh với 500+ cảm biến IoT theo dõi sản xuất real-time.',
-  },
-  {
-    id: 16,
-    title: 'Hệ thống Core Banking MicroBank',
-    client: 'MicroBank Corp',
-    category: 'FinTech',
-    year: '2018',
-    image:
-      'https://images.unsplash.com/photo-1604594849809-dfedbc827105?w=800&h=450&fit=crop&auto=format',
-    desc: 'Hạ tầng ngân hàng vi mô cho 50K khách hàng, tuân thủ chuẩn PCI DSS và Basel III.',
-  },
-];
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  FolderKanban,
+  Search,
+  Star,
+  X,
+} from 'lucide-react';
+import { projectService } from '@/services/project.service';
+import { isSafeUrl } from '@/features/about/about.constants';
+import type { ProjectRecord } from '@/types/project.type';
 
 const ITEMS_PER_PAGE = 8;
 
 export default function Projects() {
-  const [activeFilter, setActiveFilter] = useState('Tất cả');
-  const [page, setPage] = useState(1);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const filtered = projects.filter((p) => activeFilter === 'Tất cả' || p.category === activeFilter);
+  // Read filters directly from URL so Menu/Banner links work seamlessly
+  const urlCategory = searchParams.get('category')?.trim() || '';
+  const urlSearch = searchParams.get('search')?.trim() || '';
+  const urlLoai = searchParams.get('loai')?.trim().toLowerCase() || '';
+  const urlFeatured = searchParams.get('featured')?.trim().toLowerCase() === 'true';
+  const rawPage = Number(searchParams.get('page'));
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
+  const activeFilter = urlCategory || 'Tất cả';
+  const isFeaturedOnly = urlFeatured || urlLoai === 'noi-bat';
 
-  const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [categories, setCategories] = useState<string[]>(['Tất cả']);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setSearchInput(urlSearch);
+  }, [urlSearch]);
+
+  const updateUrl = useCallback(
+    (next: { category?: string; search?: string; featuredOnly?: boolean; page?: number }) => {
+      const params = new URLSearchParams();
+      const targetCategory = next.category !== undefined ? next.category : activeFilter;
+      const targetSearch = next.search !== undefined ? next.search : urlSearch;
+      const targetFeatured = next.featuredOnly !== undefined ? next.featuredOnly : isFeaturedOnly;
+      const targetPage = next.page !== undefined ? next.page : 1;
+
+      if (targetCategory && targetCategory !== 'Tất cả') {
+        params.set('category', targetCategory);
+      }
+      if (targetSearch.trim()) {
+        params.set('search', targetSearch.trim());
+      }
+      if (targetFeatured) {
+        params.set('loai', 'noi-bat');
+      } else if (next.featuredOnly === undefined && urlLoai === 'hoan-thanh') {
+        params.set('loai', 'hoan-thanh');
+      }
+      if (targetPage > 1) {
+        params.set('page', String(targetPage));
+      }
+
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [activeFilter, isFeaturedOnly, pathname, router, urlLoai, urlSearch]
+  );
+
+  // Debounce search input updates to URL
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === urlSearch) return;
+    const timer = window.setTimeout(() => {
+      updateUrl({ search: trimmed, page: 1 });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, updateUrl, urlSearch]);
+
+  useEffect(() => {
+    projectService
+      .getPublicCategories()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) {
+          setCategories(['Tất cả', ...res]);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFetching(true);
+    setError('');
+
+    projectService
+      .getPublicProjects({
+        search: urlSearch || undefined,
+        category: activeFilter !== 'Tất cả' ? activeFilter : undefined,
+        featured: isFeaturedOnly ? true : undefined,
+        page,
+        size: ITEMS_PER_PAGE,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setProjects(res?.result || []);
+        setTotalPages(Math.max(1, res?.meta?.pages || 1));
+        setTotal(res?.meta?.total || 0);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProjects([]);
+        setTotal(0);
+        setTotalPages(1);
+        setError('Không thể tải danh sách dự án. Vui lòng thử lại sau.');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setInitialLoading(false);
+          setFetching(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFilter, isFeaturedOnly, page, urlSearch]);
+
+  // Ensure a category passed via URL still appears highlighted in tabs
+  const visibleCategories =
+    activeFilter !== 'Tất cả' && !categories.includes(activeFilter)
+      ? [...categories, activeFilter]
+      : categories;
 
   return (
     <div style={{ background: 'var(--background)' }}>
-      {/* =========================================================
-          Hero
-          ========================================================= */}
+      {/* Hero */}
       <section
         className="py-16 lg:py-20"
         style={{
-          background: `linear-gradient(
-            135deg,
-            var(--hero-start) 0%,
-            var(--hero-middle) 100%
-          )`,
+          background: 'linear-gradient(135deg, var(--hero-start) 0%, var(--hero-middle) 100%)',
         }}
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="mx-auto max-w-7xl px-6">
           <div
-            className="text-sm font-semibold uppercase tracking-widest mb-3"
+            className="mb-3 text-sm font-semibold uppercase tracking-widest"
             style={{ color: 'var(--primary)' }}
           >
-            Dịch vụ
+            Dự án
           </div>
 
-          <h1 className="font-display text-4xl lg:text-5xl font-bold text-white mb-4">
-            Những công trình tiêu biểu
+          <h1 className="font-display mb-4 text-4xl font-bold text-white lg:text-5xl">
+            {isFeaturedOnly ? 'Dự án nổi bật' : 'Những công trình tiêu biểu'}
           </h1>
 
-          <p className="text-lg max-w-2xl" style={{ color: 'var(--dark-text-secondary)' }}>
-            Hơn 200 dự án đã hoàn thành cho các doanh nghiệp thuộc nhiều lĩnh vực khác nhau trên
-            khắp Việt Nam và khu vực.
+          <p className="max-w-2xl text-lg" style={{ color: 'var(--dark-text-secondary)' }}>
+            Các giải pháp công nghệ đã triển khai thực tế cho doanh nghiệp thuộc nhiều lĩnh vực tại
+            Việt Nam và khu vực.
           </p>
         </div>
       </section>
 
-      {/* =========================================================
-          Main content
-          ========================================================= */}
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        {/* Filter tabs */}
-        <div className="flex flex-wrap gap-2 mb-8">
-          {categories.map((cat) => {
-            const isActive = activeFilter === cat;
+      {/* Main content */}
+      <div className="mx-auto max-w-7xl px-6 py-12">
+        {/* Search + Filter bar */}
+        <div className="mb-8 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full max-w-md">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
+              />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm theo tên dự án, khách hàng..."
+                className="w-full rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 text-sm text-text outline-none transition-colors placeholder:text-text-placeholder focus:border-primary"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    updateUrl({ search: '', page: 1 });
+                  }}
+                  title="Xóa tìm kiếm"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
 
-            return (
+            {isFeaturedOnly && (
               <button
-                key={cat}
-                onClick={() => {
-                  setActiveFilter(cat);
-                  setPage(1);
-                }}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                  isActive ? 'text-white shadow-md' : 'border hover:bg-[var(--hover)]'
-                }`}
-                style={
-                  isActive
-                    ? {
-                        background: 'var(--primary)',
-                      }
-                    : {
-                        background: 'var(--surface)',
-                        borderColor: 'var(--border)',
-                        color: 'var(--text-secondary)',
-                      }
-                }
+                type="button"
+                onClick={() => updateUrl({ featuredOnly: false, page: 1 })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-colors hover:bg-amber-500/20"
               >
-                {cat}
+                <Star size={13} fill="currentColor" />
+                Đang lọc: Dự án nổi bật
+                <X size={13} />
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          {/* Horizontal scrollable category tabs on mobile, wrapped on desktop */}
+          <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {visibleCategories.map((cat) => {
+              const isActive = activeFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => updateUrl({ category: cat, page: 1 })}
+                  className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-all ${
+                    isActive ? 'text-white shadow-md' : 'border hover:bg-[var(--hover)]'
+                  }`}
+                  style={
+                    isActive
+                      ? { background: 'var(--primary)' }
+                      : {
+                          background: 'var(--surface)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-secondary)',
+                        }
+                  }
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* =========================================================
-            Project Grid
-            ========================================================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {paginated.map((project) => (
-            <Link
-              key={project.id}
-              to={`/du-an/${project.id}`}
-              className="group rounded-2xl overflow-hidden border hover:shadow-xl transition-all duration-300 cursor-pointer block"
-              style={{
-                background: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              {/* Project image */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border p-4 text-sm"
+            style={{
+              background: 'var(--error-light)',
+              borderColor: 'var(--error)',
+              color: 'var(--error)',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {/* Project Grid — keeps old cards dimmed during filter transitions to avoid flicker */}
+        {initialLoading ? (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
               <div
-                className="relative aspect-video overflow-hidden"
-                style={{ background: 'var(--surface-tertiary)' }}
+                key={i}
+                className="h-72 animate-pulse rounded-2xl border border-border bg-surface"
+              />
+            ))}
+          </div>
+        ) : projects.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface py-16 text-center text-sm text-text-muted">
+            Chưa có dự án nào phù hợp với bộ lọc hiện tại.
+          </div>
+        ) : (
+          <div
+            className={`grid grid-cols-1 gap-5 transition-opacity duration-200 md:grid-cols-2 lg:grid-cols-4 ${
+              fetching ? 'pointer-events-none opacity-60' : 'opacity-100'
+            }`}
+          >
+            {projects.map((project) => (
+              <Link
+                key={project.projectId}
+                to={`/du-an/${project.slug || project.projectId}`}
+                className="group block cursor-pointer overflow-hidden rounded-2xl border transition-all duration-300 hover:shadow-xl"
+                style={{
+                  background: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                }}
               >
-                <img
-                  src={project.image}
-                  alt={project.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-
-                {/* Decorative image overlay - keep original */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                {/* Category badge - decorative */}
-                <span className="absolute top-3 left-3 text-xs font-semibold text-white bg-blue-600/90 backdrop-blur-sm px-2.5 py-1 rounded-full">
-                  {project.category}
-                </span>
-
-                {/* Year - decorative */}
-                <span className="absolute top-3 right-3 text-xs text-white/80 font-mono">
-                  {project.year}
-                </span>
-              </div>
-
-              {/* Project information */}
-              <div className="p-4">
-                <h3
-                  className="font-display font-semibold text-sm leading-snug mb-1 group-hover:text-[var(--primary)] transition-colors"
-                  style={{ color: 'var(--text)' }}
-                >
-                  {project.title}
-                </h3>
-
-                <p className="text-xs mb-2" style={{ color: 'var(--text-placeholder)' }}>
-                  {project.client}
-                </p>
-
-                <p
-                  className="text-xs leading-relaxed line-clamp-2"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  {project.desc}
-                </p>
-
                 <div
-                  className="mt-3 flex items-center gap-1 text-xs font-medium group-hover:gap-2 transition-all"
-                  style={{ color: 'var(--primary)' }}
+                  className="relative aspect-video overflow-hidden"
+                  style={{ background: 'var(--surface-tertiary)' }}
                 >
-                  Xem chi tiết <ArrowRight size={12} />
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+                  {isSafeUrl(project.heroImageUrl) ? (
+                    <img
+                      src={project.heroImageUrl!}
+                      alt={project.title}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-text-muted">
+                      <FolderKanban size={28} />
+                    </div>
+                  )}
 
-        {/* =========================================================
-            Pagination
-            ========================================================= */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-10">
-            {/* Previous */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+
+                  <span className="absolute left-3 top-3 rounded-full bg-blue-600/90 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+                    {project.category}
+                  </span>
+
+                  {project.year && (
+                    <span className="absolute right-3 top-3 font-mono text-xs text-white/80">
+                      {project.year}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  <h3
+                    className="font-display mb-1 text-sm font-semibold leading-snug transition-colors group-hover:text-[var(--primary)]"
+                    style={{ color: 'var(--text)' }}
+                  >
+                    {project.title}
+                  </h3>
+
+                  {project.clientName && (
+                    <p className="mb-2 text-xs" style={{ color: 'var(--text-placeholder)' }}>
+                      {project.clientName}
+                    </p>
+                  )}
+
+                  {project.summary && (
+                    <p
+                      className="line-clamp-2 text-xs leading-relaxed"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {project.summary}
+                    </p>
+                  )}
+
+                  <div
+                    className="mt-3 flex items-center gap-1 text-xs font-medium transition-all group-hover:gap-2"
+                    style={{ color: 'var(--primary)' }}
+                  >
+                    Xem chi tiết <ArrowRight size={12} />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!initialLoading && totalPages > 1 && (
+          <div className="mt-10 flex items-center justify-center gap-2">
             <button
-              onClick={() => setPage(Math.max(1, page - 1))}
+              type="button"
+              onClick={() => updateUrl({ page: Math.max(1, page - 1) })}
               disabled={page === 1}
-              className="w-9 h-9 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border transition-colors hover:bg-[var(--hover)] disabled:opacity-30"
               style={{
                 borderColor: 'var(--border)',
                 color: 'var(--text-secondary)',
@@ -351,23 +370,20 @@ export default function Projects() {
               <ChevronLeft size={16} />
             </button>
 
-            {/* Page numbers */}
             {Array.from({ length: totalPages }).map((_, i) => {
               const pageNumber = i + 1;
               const isActive = page === pageNumber;
-
               return (
                 <button
                   key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
-                  className={`w-9 h-9 rounded-xl text-sm font-medium transition-all ${
+                  type="button"
+                  onClick={() => updateUrl({ page: pageNumber })}
+                  className={`h-9 w-9 rounded-xl text-sm font-medium transition-all ${
                     isActive ? 'text-white' : 'border hover:bg-[var(--hover)]'
                   }`}
                   style={
                     isActive
-                      ? {
-                          background: 'var(--primary)',
-                        }
+                      ? { background: 'var(--primary)' }
                       : {
                           background: 'var(--surface)',
                           borderColor: 'var(--border)',
@@ -380,11 +396,11 @@ export default function Projects() {
               );
             })}
 
-            {/* Next */}
             <button
-              onClick={() => setPage(Math.min(totalPages, page + 1))}
+              type="button"
+              onClick={() => updateUrl({ page: Math.min(totalPages, page + 1) })}
               disabled={page === totalPages}
-              className="w-9 h-9 rounded-xl border flex items-center justify-center disabled:opacity-30 hover:bg-[var(--hover)] transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border transition-colors hover:bg-[var(--hover)] disabled:opacity-30"
               style={{
                 borderColor: 'var(--border)',
                 color: 'var(--text-secondary)',
@@ -396,17 +412,15 @@ export default function Projects() {
           </div>
         )}
 
-        {/* Pagination info */}
-        <p className="text-center text-xs mt-3" style={{ color: 'var(--text-placeholder)' }}>
-          Hiển thị{' '}
-          {filtered.length > 0
-            ? `${(page - 1) * ITEMS_PER_PAGE + 1}–${Math.min(
-                page * ITEMS_PER_PAGE,
-                filtered.length
-              )}`
-            : '0'}{' '}
-          trong {filtered.length} dự án
-        </p>
+        {!initialLoading && (
+          <p className="mt-3 text-center text-xs" style={{ color: 'var(--text-placeholder)' }}>
+            Hiển thị{' '}
+            {total > 0
+              ? `${(page - 1) * ITEMS_PER_PAGE + 1}–${Math.min(page * ITEMS_PER_PAGE, total)}`
+              : '0'}{' '}
+            trong {total} dự án
+          </p>
+        )}
       </div>
     </div>
   );
