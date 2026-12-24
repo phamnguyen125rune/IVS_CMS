@@ -190,6 +190,53 @@
   outline-offset: 1px;
 }
 
+.menu-save-order-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 6px;
+  background-color: var(--primary);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.menu-save-order-btn:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.menu-save-order-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menu-order-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menu-cancel-order-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu-cancel-order-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.menu-cancel-order-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 @media (max-width: 768px) {
   .menu-item {
     gap: 8px;

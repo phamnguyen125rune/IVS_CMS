@@ -85,7 +85,7 @@ export function NotificationDialog({
       <div
         role={type === 'error' ? 'alert' : 'status'}
         aria-live={type === 'error' ? 'assertive' : 'polite'}
-        className="py-2 text-lg leading-relaxed text-text-secondary"
+        className="py-2 text-lg leading-relaxed text-text-secondary whitespace-pre-line"
       >
         {message}
       </div>

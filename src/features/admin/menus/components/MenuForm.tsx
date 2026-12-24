@@ -29,6 +29,7 @@ interface MenuFormProps {
   availableParents: MenuItem[];
   saving: boolean;
   onChange: (form: MenuFormData) => void;
+  onTitleChange: (value: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
 }
@@ -39,6 +40,7 @@ export default function MenuForm({
   availableParents,
   saving,
   onChange,
+  onTitleChange,
   onSubmit,
   onCancel,
 }: MenuFormProps) {
@@ -48,7 +50,15 @@ export default function MenuForm({
 
   const level2Menus = availableParents.filter((menu) => menu.level === 2);
 
-  const filteredLevel2Menus = level2Menus.filter((menu) => menu.parentId === selectedLevel1Id);
+  const effectiveLevel1Id =
+    selectedLevel1Id ??
+    (form.level === 2
+      ? form.parentId
+      : form.level === 3
+        ? (level2Menus.find((menu) => menu.menuId === form.parentId)?.parentId ?? null)
+        : null);
+
+  const filteredLevel2Menus = level2Menus.filter((menu) => menu.parentId === effectiveLevel1Id);
 
   const handleLevelChange = (value: string) => {
     const newLevel = Number(value);
@@ -96,17 +106,18 @@ export default function MenuForm({
     });
   };
 
-  const handleTitleChange = (value: string) => {
-    onChange({
-      ...form,
-      title: value,
-    });
-  };
-
   const handleUrlChange = (value: string) => {
+    const normalizedUrl = value
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9/-]/g, '')
+      .replace(/\/+/g, '/');
+
     onChange({
       ...form,
-      url: value,
+      url: normalizedUrl.startsWith('/') ? normalizedUrl : `/${normalizedUrl}`,
     });
   };
 
@@ -144,7 +155,7 @@ export default function MenuForm({
               id="menu-title"
               type="text"
               value={form.title}
-              onChange={(e) => handleTitleChange(e.target.value)}
+              onChange={(e) => onTitleChange(e.target.value)}
               placeholder="Nhập tên menu..."
             />
           </div>
@@ -181,7 +192,7 @@ export default function MenuForm({
 
             <select
               id="menu-parent-level-1"
-              value={selectedLevel1Id ?? ''}
+              value={effectiveLevel1Id ?? ''}
               onChange={(e) => handleLevel1Change(e.target.value)}
               disabled={form.level === 1}
             >
@@ -200,9 +211,9 @@ export default function MenuForm({
 
             <select
               id="menu-parent-level-2"
-              value={form.level === 3 && form.parentId !== null ? form.parentId : ''}
+              value={form.level === 3 ? (form.parentId ?? '') : ''}
               onChange={(e) => handleLevel2Change(e.target.value)}
-              disabled={form.level !== 3 || selectedLevel1Id === null}
+              disabled={form.level !== 3 || effectiveLevel1Id === null}
             >
               <option value="">-- Chọn menu cấp 2 --</option>
 
