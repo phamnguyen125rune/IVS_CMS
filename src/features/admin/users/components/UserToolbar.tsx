@@ -1,4 +1,3 @@
-
 import { Search, X, ChevronDown, Check } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { UserRoleOption } from '@/types/user.type';
@@ -41,9 +40,7 @@ export default function UserToolbar({
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const roleDropdownRef = useRef<HTMLDivElement>(null);
 
-  const selectedRole = roles.find(
-    (role) => String(role.roleId) === roleFilter
-  );
+  const selectedRole = roles.find((role) => String(role.roleId) === roleFilter);
 
   const selectedRoleLabel =
     roleFilter === 'ALL'
@@ -54,10 +51,7 @@ export default function UserToolbar({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        roleDropdownRef.current &&
-        !roleDropdownRef.current.contains(event.target as Node)
-      ) {
+      if (roleDropdownRef.current && !roleDropdownRef.current.contains(event.target as Node)) {
         setRoleDropdownOpen(false);
       }
     }
@@ -93,12 +87,8 @@ export default function UserToolbar({
                   : 'hover:bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] hover:border-[var(--primary)]'
               }`}
               style={{
-                background: active
-                  ? 'var(--primary)'
-                  : 'var(--surface)',
-                color: active
-                  ? 'var(--primary-foreground)'
-                  : 'var(--text-secondary)',
+                background: active ? 'var(--primary)' : 'var(--surface)',
+                color: active ? 'var(--primary-foreground)' : 'var(--text-secondary)',
                 borderColor: active ? 'var(--primary)' : 'var(--border)',
                 boxShadow: active
                   ? '0 2px 6px color-mix(in srgb, var(--primary) 20%, transparent)'
@@ -227,12 +217,7 @@ export default function UserToolbar({
                         }}
                       >
                         <span className="truncate">{option.label}</span>
-                        {selected && (
-                          <Check
-                            size={15}
-                            style={{ color: 'var(--primary)' }}
-                          />
-                        )}
+                        {selected && <Check size={15} style={{ color: 'var(--primary)' }} />}
                       </button>
                     );
                   })}

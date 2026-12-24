@@ -43,10 +43,7 @@ export default function UserFormModal({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        genderDropdownRef.current &&
-        !genderDropdownRef.current.contains(event.target as Node)
-      ) {
+      if (genderDropdownRef.current && !genderDropdownRef.current.contains(event.target as Node)) {
         setGenderDropdownOpen(false);
       }
     }
@@ -231,9 +228,7 @@ export default function UserFormModal({
                           }}
                         >
                           {option.label}
-                          {selected && (
-                            <Check size={15} style={{ color: 'var(--primary)' }} />
-                          )}
+                          {selected && <Check size={15} style={{ color: 'var(--primary)' }} />}
                         </button>
                       );
                     })}
