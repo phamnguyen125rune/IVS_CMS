@@ -93,12 +93,28 @@ export default async function SinglePostPage({ params }: PageProps) {
   let recentPosts: ResPostListDTO[] = [];
   try {
     const recruitmentCategoryId = RECRUITMENT_POST_SECTION.categoryId;
-    const recentData = post.category?.id
-      ? await postService.getPublicPosts({ categoryId: post.category.id }, 1, 6)
-      : recruitmentCategoryId
+    if (post.category?.id) {
+      const sameCategoryData = await postService.getPublicPosts(
+        { categoryId: post.category.id },
+        1,
+        6
+      );
+      recentPosts = sameCategoryData.result || [];
+
+      if (recentPosts.filter((item) => item.id !== post.id).length < 5) {
+        const extraData = recruitmentCategoryId
+          ? await postService.getPublicPostsExcludingCategory({}, recruitmentCategoryId, 1, 6)
+          : await postService.getPublicPosts({}, 1, 6);
+        const existingIds = new Set(recentPosts.map((item) => item.id));
+        const extraPosts = (extraData.result || []).filter((item) => !existingIds.has(item.id));
+        recentPosts = [...recentPosts, ...extraPosts];
+      }
+    } else {
+      const recentData = recruitmentCategoryId
         ? await postService.getPublicPostsExcludingCategory({}, recruitmentCategoryId, 1, 6)
         : await postService.getPublicPosts({}, 1, 6);
-    recentPosts = recentData.result || [];
+      recentPosts = recentData.result || [];
+    }
   } catch {
     recentPosts = [];
   }
