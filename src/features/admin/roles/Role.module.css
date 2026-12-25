@@ -1,5 +1,5 @@
 /* =========================================================
-   CONTAINER
+   CONTAINER & HEADER ACTION
 ========================================================= */
 
 .container {
@@ -13,7 +13,7 @@
   gap: 8px;
   padding: 12px 18px;
   color: var(--primary-foreground);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid color-mix(in srgb, var(--primary-foreground) 18%, transparent);
   border-radius: 12px;
   background: var(--primary);
   font-size: 14px;
@@ -225,25 +225,18 @@
   transition:
     background 0.2s ease,
     border-color 0.2s ease,
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    filter 0.2s ease;
 }
 
-.addMemberHeaderBtn {
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.addMemberHeaderBtn:hover {
-  background: var(--hover);
-}
-
+.addMemberHeaderBtn,
 .resetBtn {
   color: var(--text-secondary);
   border: 1px solid var(--border);
   background: var(--surface);
 }
 
+.addMemberHeaderBtn:hover,
 .resetBtn:hover {
   background: var(--hover);
 }
@@ -252,7 +245,7 @@
   color: var(--primary-foreground);
   border: 1px solid var(--primary);
   background: var(--primary);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 .saveBtn:hover {
@@ -266,7 +259,7 @@
 }
 
 /* =========================================================
-   SEARCH
+   SEARCH & RESULTS
 ========================================================= */
 
 .searchSection {
@@ -321,10 +314,6 @@
 .searchBtn:hover {
   background: var(--primary-hover);
 }
-
-/* =========================================================
-   SEARCH RESULTS
-========================================================= */
 
 .searchResults {
   margin: 0 24px 20px;
@@ -382,7 +371,7 @@
 }
 
 /* =========================================================
-   TABLE
+   TABLE & ACTIONS
 ========================================================= */
 
 .tableWrapper {
@@ -393,6 +382,21 @@
   width: 100%;
   min-width: 1100px;
   border-collapse: collapse;
+}
+
+.membersTable {
+  min-width: 720px;
+}
+
+.sttCol {
+  width: 72px;
+  text-align: center;
+}
+
+.sttColumn {
+  width: 80px;
+  min-width: 80px;
+  text-align: center !important;
 }
 
 .table thead tr {
@@ -432,6 +436,33 @@
   font-weight: 600;
 }
 
+.tableActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewDetailBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.viewDetailBtn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
 .removeMemberBtn {
   display: inline-flex;
   align-items: center;
@@ -458,7 +489,7 @@
 }
 
 /* =========================================================
-   EMPTY STATE
+   EMPTY STATE, STATUS, ALERTS
 ========================================================= */
 
 .selectRoleEmpty {
@@ -485,8 +516,159 @@
   font-size: 14px;
 }
 
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.loading {
+  padding: 40px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.errorBox {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  color: var(--error);
+  border: 1px solid var(--error-light);
+  border-radius: 10px;
+  background: var(--error-light);
+  font-size: 14px;
+}
+
 /* =========================================================
-   MODAL OVERLAY
+   PAGINATION
+========================================================= */
+
+.paginationToolbar,
+.paginationFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.paginationToolbar {
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.paginationFooter {
+  border-top: 1px solid var(--border);
+}
+
+.paginationRows {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.paginationSelect {
+  min-width: 64px;
+  padding: 7px 10px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  outline: none;
+  cursor: pointer;
+}
+
+.paginationSelect:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.paginationInfo {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.paginationControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.paginationPage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paginationButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.paginationButton:hover:not(:disabled):not(.paginationButtonActive) {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+.paginationButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.paginationButtonActive {
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+  background: var(--primary);
+  font-weight: 700;
+}
+
+.paginationDots {
+  padding: 0 3px;
+  color: var(--text-muted);
+}
+
+.memberPagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 24px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.pageSizeLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   MODALS
 ========================================================= */
 
 .modalOverlay {
@@ -500,10 +682,6 @@
   background: rgba(15, 23, 42, 0.58);
   backdrop-filter: blur(5px);
 }
-
-/* =========================================================
-   NORMAL ROLE MODAL
-========================================================= */
 
 .modal,
 .deleteModal {
@@ -535,20 +713,26 @@
   font-size: 20px;
 }
 
-.closeBtn {
+.closeBtn,
+.closeModalBtn {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   color: var(--text-muted);
   border: none;
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
 }
 
-.closeBtn:hover {
+.closeBtn:hover,
+.closeModalBtn:hover {
   color: var(--text);
   background: var(--surface-tertiary);
 }
@@ -649,20 +833,20 @@
 }
 
 .confirmDeleteBtn:hover {
-  background: var(--error);
+  filter: brightness(0.92);
 }
 
 /* =========================================================
    ADD MEMBER MODAL
-   QUAN TRỌNG:
-   PHẦN NÀY PHẢI NẰM NGOÀI @media
 ========================================================= */
 
 .addMemberModal {
   display: flex;
   flex-direction: column;
   width: min(100%, 1000px);
+  height: min(90vh, 760px);
   max-height: 90vh;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 18px;
@@ -671,10 +855,6 @@
     0 24px 64px rgba(15, 23, 42, 0.25),
     0 8px 24px rgba(15, 23, 42, 0.08);
 }
-
-/* =========================================================
-   ADD MEMBER - HEADER
-========================================================= */
 
 .addMemberModal .modalHeader {
   flex-shrink: 0;
@@ -701,61 +881,35 @@
   color: var(--primary);
 }
 
-/* =========================================================
-   ADD MEMBER - CLOSE
-========================================================= */
-
-.closeModalBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  color: var(--text-muted);
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    background 0.2s ease;
-}
-
-.closeModalBtn:hover {
-  color: var(--text);
-  background: var(--surface-tertiary);
-}
-
-/* =========================================================
-   ADD MEMBER - TWO COLUMNS
-========================================================= */
-
 .addMemberContent {
+  flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 460px;
-  max-height: 60vh;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 
-/* =========================================================
-   LEFT PANEL
-========================================================= */
-
-.availableMembersPanel {
+.availableMembersPanel,
+.selectedMembersPanel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.availableMembersPanel {
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
 
-/* =========================================================
-   PANEL TITLE
-========================================================= */
+.selectedMembersPanel {
+  background: var(--surface-secondary);
+}
 
 .panelTitle {
   flex-shrink: 0;
@@ -767,10 +921,6 @@
   font-weight: 700;
 }
 
-/* =========================================================
-   ADD MEMBER SEARCH
-========================================================= */
-
 .addMemberSearch {
   display: flex;
   gap: 8px;
@@ -778,10 +928,6 @@
   padding: 16px;
   border-bottom: 1px solid var(--border-light);
   background: var(--surface);
-}
-
-.addMemberSearch .searchInputWrapper {
-  min-width: 0;
 }
 
 .addMemberSearch .searchInput {
@@ -794,31 +940,21 @@
 }
 
 .addMemberSearch .searchBtn {
-  flex-shrink: 0;
   padding: 10px 14px;
 }
 
-/* =========================================================
-   LEFT - USER LIST
-========================================================= */
-
-.availableMembersList {
+.availableMembersList,
+.selectedMembersList {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  overscroll-behavior: contain;
+  padding: 10px;
 }
-
-/* Scrollbar */
 
 .availableMembersList::-webkit-scrollbar,
 .selectedMembersList::-webkit-scrollbar {
   width: 6px;
-}
-
-.availableMembersList::-webkit-scrollbar-track,
-.selectedMembersList::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 .availableMembersList::-webkit-scrollbar-thumb,
@@ -826,15 +962,6 @@
   border-radius: 999px;
   background: var(--border-strong);
 }
-
-.availableMembersList::-webkit-scrollbar-thumb:hover,
-.selectedMembersList::-webkit-scrollbar-thumb:hover {
-  background: var(--text-placeholder);
-}
-
-/* =========================================================
-   AVAILABLE USER
-========================================================= */
 
 .availableUserItem {
   display: block;
@@ -863,30 +990,31 @@
   transform: translateY(-1px);
 }
 
-.availableUserEmployeeCode {
+.availableUserEmployeeCode,
+.memberEmployeeCode {
   margin-bottom: 3px;
   color: var(--primary);
   font-size: 12px;
   font-weight: 700;
 }
 
-.availableUserName {
+.availableUserName,
+.memberFullName {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
 }
 
-.availableUserRole {
-  margin-top: 5px;
+.availableUserRole,
+.memberEmail {
+  margin-top: 4px;
   color: var(--text-muted);
   font-size: 12px;
+  word-break: break-word;
 }
 
-/* =========================================================
-   LEFT - EMPTY SEARCH
-========================================================= */
-
-.emptySearchResult {
+.emptySearchResult,
+.emptyMemberList {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -896,33 +1024,6 @@
   font-size: 13px;
   text-align: center;
 }
-
-/* =========================================================
-   RIGHT PANEL
-========================================================= */
-
-.selectedMembersPanel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: var(--surface-secondary);
-}
-
-/* =========================================================
-   RIGHT - MEMBER LIST
-========================================================= */
-
-.selectedMembersList {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 10px;
-}
-
-/* =========================================================
-   SELECTED MEMBER ITEM
-========================================================= */
 
 .selectedMemberItem {
   display: flex;
@@ -935,43 +1036,11 @@
   border-radius: 10px;
   background: var(--surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
 }
 
 .selectedMemberItem:last-child {
   margin-bottom: 0;
 }
-
-.selectedMemberItem:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
-}
-
-.memberEmployeeCode {
-  margin-bottom: 3px;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.memberFullName {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.memberEmail {
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-  word-break: break-word;
-}
-
-/* =========================================================
-   CANCEL PENDING MEMBER
-========================================================= */
 
 .cancelAddBtn {
   display: inline-flex;
@@ -987,9 +1056,6 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
 }
 
 .cancelAddBtn:hover {
@@ -997,32 +1063,78 @@
   background: var(--error-light);
 }
 
-/* =========================================================
-   RIGHT - EMPTY
-========================================================= */
-
-.emptyMemberList {
-  display: flex;
+.memberCountBadge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 180px;
-  padding: 24px;
-  color: var(--text-placeholder);
-  font-size: 13px;
-  text-align: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 7px;
+  color: var(--primary);
+  border-radius: 20px;
+  background: var(--primary-light);
+  font-size: 12px;
+  font-weight: 700;
 }
 
-/* =========================================================
-   ADD MEMBER FOOTER
-========================================================= */
+.pendingSelectedMemberItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.pendingSelectedMemberItem:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+}
+
+.pendingMemberInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.pendingMemberLabel {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 3px 8px;
+  color: var(--primary);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.removePendingMemberBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  color: var(--error);
+  border: 1px solid var(--error-light);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.removePendingMemberBtn:hover {
+  border-color: var(--error);
+  background: var(--error-light);
+}
 
 .addMemberModal .modalFooter {
   flex-shrink: 0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
   padding: 16px 20px;
-  background: var(--surface-secondary);
   border-radius: 0 0 18px 18px;
 }
 
@@ -1039,83 +1151,16 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.2);
-  transition:
-    background 0.2s ease,
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 .completeBtn:hover {
   background: var(--primary-hover);
-  box-shadow: 0 7px 18px rgba(37, 99, 235, 0.25);
   transform: translateY(-1px);
 }
 
-.completeBtn:active {
-  transform: translateY(0);
-}
-
 /* =========================================================
-   TABLE ACTIONS
-========================================================= */
-
-.tableActions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.viewDetailBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.viewDetailBtn:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-light);
-}
-
-/* =========================================================
-   STATUS
-========================================================= */
-
-.statusDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.loading {
-  padding: 40px;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.errorBox {
-  margin-bottom: 20px;
-  padding: 14px 16px;
-  color: var(--error);
-  border: 1px solid var(--error-light);
-  border-radius: 10px;
-  background: var(--error-light);
-  font-size: 14px;
-}
-
-/* =========================================================
-   RESPONSIVE - GENERAL
+   RESPONSIVE
 ========================================================= */
 
 @media (max-width: 1050px) {
@@ -1130,28 +1175,24 @@
   }
 }
 
-/* =========================================================
-   RESPONSIVE - TABLET / MOBILE
-========================================================= */
-
 @media (max-width: 800px) {
   .addMemberModal {
     max-width: 700px;
+    height: 90vh;
   }
 
   .addMemberContent {
-    grid-template-columns: 1fr;
-    max-height: 65vh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .availableMembersPanel,
+  .selectedMembersPanel {
+    border-right: none;
   }
 
   .availableMembersPanel {
-    min-height: 300px;
-    border-right: none;
     border-bottom: 1px solid var(--border);
-  }
-
-  .selectedMembersPanel {
-    min-height: 300px;
   }
 }
 
@@ -1174,14 +1215,14 @@
 
   .searchSection {
     flex-direction: column;
+    padding: 18px;
   }
 
   .searchBtn {
     width: 100%;
   }
 
-  .memberPanelHeader,
-  .searchSection {
+  .memberPanelHeader {
     padding: 18px;
   }
 
@@ -1202,10 +1243,6 @@
     padding: 16px;
   }
 
-  .addMemberContent {
-    max-height: 68vh;
-  }
-
   .addMemberSearch {
     flex-direction: column;
   }
@@ -1223,20 +1260,24 @@
   }
 }
 
-/* =========================================================
-   VERY SMALL MOBILE
-========================================================= */
-
 @media (max-width: 600px) {
   .modalOverlay {
     padding: 12px;
   }
 
-  .addMemberModal {
-    max-height: 94vh;
+  .pendingSelectedMemberItem {
+    padding: 11px;
   }
 
-  .addMemberContent {
-    max-height: 68vh;
+  .paginationToolbar,
+  .paginationFooter,
+  .memberPagination {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 14px 16px;
+  }
+
+  .paginationControls {
+    max-width: 100%;
   }
 }

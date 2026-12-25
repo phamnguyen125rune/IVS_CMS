@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { RefreshCw, Save, Search, Trash2, UserPlus } from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, RefreshCw, Save, Search, Trash2, UserPlus } from 'lucide-react';
 
 import { RolePermissions, RoleUser2 } from '@/types';
 
 import styles from '../Role.module.css';
+
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
 
 interface MemberPanelProps {
   role: RolePermissions;
@@ -32,8 +34,8 @@ export default function MemberPanel({
 }: MemberPanelProps) {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
-
-  console.log('MemberPanel currentUserId:', currentUserId);
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
 
   const filteredMembers = useMemo(() => {
     const keyword = appliedSearch.trim().toLowerCase();
@@ -44,13 +46,26 @@ export default function MemberPanel({
 
     return members.filter((member) => {
       return (
-        String(member.userId ?? '').includes(keyword) ||
         member.employeeCode?.toLowerCase().includes(keyword) ||
         member.fullName?.toLowerCase().includes(keyword) ||
         member.email?.toLowerCase().includes(keyword)
       );
     });
   }, [members, appliedSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMembers.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const pagedMembers = filteredMembers.slice(startIndex, startIndex + pageSize);
+  const rangeStart = filteredMembers.length === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + pageSize, filteredMembers.length);
+  const showActions = role.roleId !== 0;
+
+  function applySearch(event?: FormEvent) {
+    event?.preventDefault();
+    setAppliedSearch(searchKeyword);
+    setPage(1);
+  }
 
   return (
     <section className={styles.memberPanel}>
@@ -67,7 +82,7 @@ export default function MemberPanel({
         </div>
 
         <div className={styles.actions}>
-          {role.roleId !== 0 && (
+          {showActions && (
             <>
               <button type="button" className={styles.addMemberHeaderBtn} onClick={onAddMember}>
                 <UserPlus size={16} />
@@ -95,7 +110,7 @@ export default function MemberPanel({
       </div>
 
       {/* SEARCH */}
-      <form className={styles.searchSection}>
+      <form className={styles.searchSection} onSubmit={applySearch}>
         <div className={styles.searchInputWrapper}>
           <Search size={18} className={styles.searchIcon} />
 
@@ -108,34 +123,30 @@ export default function MemberPanel({
           />
         </div>
 
-        <button
-          type="button"
-          className={styles.searchBtn}
-          onClick={() => setAppliedSearch(searchKeyword)}
-        >
+        <button type="submit" className={styles.searchBtn}>
           <Search size={16} />
           Tìm kiếm
         </button>
       </form>
 
-      {/* TABLE */}
+      {/* GRID DATA */}
       <div className={styles.tableWrapper}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${styles.membersTable}`}>
           <thead>
             <tr>
-              <th>User ID</th>
+              <th className={styles.sttCol}>STT</th>
               <th>Employee ID</th>
               <th>Họ và tên</th>
               <th>Email</th>
-              {role.roleId !== 0 && <th>Thao tác</th>}
+              {showActions && <th>Thao tác</th>}
             </tr>
           </thead>
 
           <tbody>
-            {filteredMembers.length > 0 ? (
-              filteredMembers.map((user) => (
+            {pagedMembers.length > 0 ? (
+              pagedMembers.map((user, index) => (
                 <tr key={user.userId}>
-                  <td>{user.userId}</td>
+                  <td className={styles.sttCol}>{startIndex + index + 1}</td>
 
                   <td>{user.employeeCode}</td>
 
@@ -145,29 +156,85 @@ export default function MemberPanel({
 
                   <td>{user.email}</td>
 
-                  <td>
-                    {role.roleId !== 0 && user.userId !== currentUserId && (
-                      <button
-                        type="button"
-                        className={styles.removeMemberBtn}
-                        onClick={() => onRemoveMember(user.userId)}
-                      >
-                        <Trash2 size={15} />
-                        Bỏ khỏi nhóm
-                      </button>
-                    )}
-                  </td>
+                  {showActions && (
+                    <td>
+                      {user.userId !== currentUserId && (
+                        <button
+                          type="button"
+                          className={styles.removeMemberBtn}
+                          onClick={() => onRemoveMember(user.userId)}
+                        >
+                          <Trash2 size={15} />
+                          Bỏ khỏi nhóm
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={5} className={styles.emptyCell}>
+                <td colSpan={showActions ? 5 : 4} className={styles.emptyCell}>
                   không tồn tại nhân viên.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* PAGINATION */}
+      <div className={styles.memberPagination}>
+        <label className={styles.pageSizeLabel}>
+          <span>Số dòng/trang:</span>
+
+          <select
+            className={styles.pageSizeSelect}
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+          >
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <span className={styles.pageRange}>
+          {rangeStart} - {rangeEnd} của {filteredMembers.length}
+        </span>
+
+        <div className={styles.pageButtons}>
+          <button
+            type="button"
+            className={styles.pageBtn}
+            onClick={() => setPage(Math.max(1, currentPage - 1))}
+            disabled={currentPage <= 1}
+            aria-label="Trang trước"
+            title="Trang trước"
+          >
+            <ChevronLeft size={16} />
+          </button>
+
+          <span className={styles.pageNumber}>
+            {currentPage} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            className={styles.pageBtn}
+            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+            disabled={currentPage >= totalPages}
+            aria-label="Trang sau"
+            title="Trang sau"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
     </section>
   );
