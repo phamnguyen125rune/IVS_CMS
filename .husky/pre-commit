@@ -1,6 +1,14 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-npm run format
-npm run lint
-npm run build
+# Only format and lint staged files to avoid touching unrelated code
+STAGED_FORMAT=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(js|jsx|ts|tsx|css|json|md)$' || true)
+if [ -n "$STAGED_FORMAT" ]; then
+  echo "$STAGED_FORMAT" | tr '\n' '\0' | xargs -0 npx prettier --write --ignore-unknown
+  echo "$STAGED_FORMAT" | tr '\n' '\0' | xargs -0 git add --
+fi
+
+STAGED_LINT=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(js|jsx|ts|tsx)$' || true)
+if [ -n "$STAGED_LINT" ]; then
+  echo "$STAGED_LINT" | tr '\n' '\0' | xargs -0 npx eslint
+fi

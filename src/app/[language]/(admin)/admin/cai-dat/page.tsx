@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 
-import Settings from '@/components/mock-cms/admin/settings/Settings';
+import Settings from '@/features/admin/settings/Settings';
 
 export default function SettingsPage() {
   return (

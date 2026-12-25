@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Verify full production build (includes TypeScript check & fresh .next/types) before push
+npm run build

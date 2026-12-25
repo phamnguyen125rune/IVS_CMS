@@ -2,7 +2,13 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import type { AuthResponse } from '@/types';
-import { apiFetch, ApiError } from '@/utils/api-client';
+import {
+  buildForwardedHeaders,
+  forwardBackendAuthCookies,
+  getOrCreateDeviceId,
+  setSessionCookies,
+} from '@/utils/auth-cookies';
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
 
 export async function POST(request: Request) {
   try {
@@ -12,26 +18,50 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Thiếu mã xác thực Google' }, { status: 400 });
     }
 
-    const authData = await apiFetch<AuthResponse>('/api/v1/auth/oauth/exchange', {
-      method: 'POST',
-      body: JSON.stringify({ code }),
-    });
-
     const cookieStore = await cookies();
-    cookieStore.set('session_token', authData.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 8640000,
-    });
-    cookieStore.delete('must_change_password');
+    const deviceId = getOrCreateDeviceId(request, cookieStore);
+    const backendUrl = getBackendApiBaseUrl();
 
-    return NextResponse.json({ user: authData.user });
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
+    const backendRes = await fetch(`${backendUrl}/api/v1/auth/oauth/exchange`, {
+      method: 'POST',
+      headers: buildForwardedHeaders(request, deviceId),
+      body: JSON.stringify({ code }),
+      cache: 'no-store',
+    });
+
+    const payload = await backendRes.json().catch(() => ({}));
+    if (!backendRes.ok) {
+      return NextResponse.json(
+        { message: payload?.message || 'Đăng nhập Google thất bại.' },
+        { status: backendRes.status }
+      );
     }
+
+    const authData = payload as AuthResponse;
+    if (authData.mfaRequired || authData.mfaSetupRequired) {
+      return NextResponse.json({
+        mfaRequired: Boolean(authData.mfaRequired),
+        mfaSetupRequired: Boolean(authData.mfaSetupRequired),
+        mfaTicket: authData.mfaTicket,
+      });
+    }
+
+    if (!authData.access_token) {
+      return NextResponse.json(
+        { message: 'Phản hồi đăng nhập Google không hợp lệ' },
+        { status: 500 }
+      );
+    }
+
+    setSessionCookies(cookieStore, authData.access_token, authData.expires_in, 'lax', false);
+    forwardBackendAuthCookies(backendRes, cookieStore);
+
+    return NextResponse.json({
+      user: authData.user,
+      mfaSetupRecommended: Boolean(authData.mfaSetupRecommended),
+      mfaGraceDeadline: authData.mfaGraceDeadline ?? null,
+    });
+  } catch {
     return NextResponse.json({ message: 'Đăng nhập Google thất bại.' }, { status: 500 });
   }
 }

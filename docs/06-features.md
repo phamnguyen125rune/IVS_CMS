@@ -23,7 +23,7 @@ Tài liệu này liên kết từng yêu cầu từ team nội dung đến vị 
 | **Quản lý nội dung (CRUD bài viết)**     | `src/app/[language]/(admin)/posts/page.tsx`                      | PENDING      |
 |                                          | `src/app/[language]/(admin)/posts/[id]/edit/page.tsx`            | PENDING      |
 |                                          | `src/types/index.ts` — `Post`, `ContentStatus`                   | PLACEHOLDER  |
-| **Trình soạn thảo phong phú**            | `src/components/editor/RichTextEditor.tsx`                       | PENDING      |
+| **Trình soạn thảo phong phú**            | `src/features/admin/posts/components/RichTextEditor.tsx`         | DONE         |
 |                                          | Thư viện: CKEditor / TinyMCE / Quill                             | PENDING      |
 |                                          | NOTE: Bắt buộc dùng `dynamic(() => import(...), { ssr: false })` | —            |
 | **Trạng thái bài viết (Workflow)**       | `src/types/index.ts` — `ContentStatus` enum                      | PLACEHOLDER  |
@@ -73,13 +73,13 @@ Tài liệu này liên kết từng yêu cầu từ team nội dung đến vị 
 
 Các biến môi trường cần thiết (khai báo trong `.env.local`):
 
-| Biến                          | Mục đích                 | Ví dụ                   |
-| ----------------------------- | ------------------------ | ----------------------- |
-| `JAVA_API_URL`                | Địa chỉ Java Spring Boot | `http://localhost:8080` |
-| `STORAGE_TYPE`                | Chiến lược lưu file      | `local` hoặc `s3`       |
-| `S3_BUCKET_NAME`              | Tên S3 bucket            | `cms-media-bucket`      |
-| `S3_REGION`                   | AWS region               | `ap-southeast-1`        |
-| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Google Maps embed        | `AIza...`               |
+| Biến                          | Mục đích            | Ví dụ                   |
+| ----------------------------- | ------------------- | ----------------------- |
+| `BACKEND_API_URL`             | Origin của backend  | `http://localhost:8080` |
+| `STORAGE_TYPE`                | Chiến lược lưu file | `local` hoặc `s3`       |
+| `S3_BUCKET_NAME`              | Tên S3 bucket       | `cms-media-bucket`      |
+| `S3_REGION`                   | AWS region          | `ap-southeast-1`        |
+| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Google Maps embed   | `AIza...`               |
 
 ---
 

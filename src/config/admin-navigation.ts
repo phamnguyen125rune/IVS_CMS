@@ -4,12 +4,14 @@ import {
   CheckSquare,
   CircleUserRound,
   FileText,
+  FolderKanban,
   FolderTree,
   Globe,
   GroupIcon,
   Handshake,
   History,
   Image as ImageIcon,
+  Info,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
@@ -28,6 +30,7 @@ export interface AdminNavItem {
   label: string;
   icon: LucideIcon;
   path: string;
+  tab?: string;
   apiLink: string;
   /** true = yêu cầu kiểm tra quyền VIEW với backend; false = route mặc định cho user đã vào admin */
   requiresPermission: boolean;
@@ -63,9 +66,9 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     children: [
       {
         id: 'hr-users',
-        label: 'Quản lý Nhân sự',
+        label: 'Quản lý Tài Khoản',
         icon: Users,
-        path: '/admin/nhan-su',
+        path: '/admin/tai-khoan',
         apiLink: 'user',
         requiresPermission: true,
       },
@@ -135,6 +138,21 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     ],
   },
   {
+    id: 'projects',
+    label: 'Dự án',
+    icon: FolderKanban,
+    children: [
+      {
+        id: 'projects-list',
+        label: 'Quản lý Dự án',
+        icon: FolderKanban,
+        path: '/admin/du-an',
+        apiLink: 'project',
+        requiresPermission: true,
+      },
+    ],
+  },
+  {
     id: 'partners',
     label: 'Đối tác',
     icon: Handshake,
@@ -155,12 +173,58 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     icon: Mail,
     children: [
       {
-        id: 'contacts-forms',
-        label: 'Quản lý Biểu mẫu',
-        icon: Mail,
-        path: '/admin/bieu-mau',
+        id: 'contacts-templates',
+        label: 'Quản lý mẫu đơn',
+        icon: LayoutTemplate,
+        path: '/admin/danh-sach-mau-don',
         apiLink: 'contact',
         requiresPermission: true,
+      },
+      {
+        id: 'contacts-consultation',
+        label: 'Quản lý đơn tư vấn',
+        icon: Mail,
+        children: [
+          {
+            id: 'contacts-forms',
+            label: 'Danh sách đơn tư vấn',
+            icon: Mail,
+            path: '/admin/bieu-mau',
+            apiLink: 'contact',
+            requiresPermission: true,
+          },
+          {
+            id: 'contacts-categories',
+            label: 'Danh mục đơn tư vấn',
+            icon: FolderTree,
+            path: '/admin/danh-muc-bieu-mau',
+            apiLink: 'contact',
+            requiresPermission: true,
+          },
+        ],
+      },
+      {
+        id: 'contacts-recruitment',
+        label: 'Quản lý đơn ứng tuyển',
+        icon: Users,
+        children: [
+          {
+            id: 'contacts-applications',
+            label: 'Danh sách đơn ứng tuyển',
+            icon: Mail,
+            path: '/admin/danh-sach-don-ung-tuyen',
+            apiLink: 'contact',
+            requiresPermission: true,
+          },
+          {
+            id: 'contacts-application-categories',
+            label: 'Danh mục đơn ứng tuyển',
+            icon: FolderTree,
+            path: '/admin/danh-muc-don-ung-tuyen',
+            apiLink: 'contact',
+            requiresPermission: true,
+          },
+        ],
       },
     ],
   },
@@ -190,10 +254,34 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
           },
           {
             id: 'settings-banner',
-            label: 'Quản lý Banner',
+            label: 'Quản lý Trang chủ',
             icon: LayoutTemplate,
             path: '/admin/banner',
             apiLink: 'banner',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-about',
+            label: 'Quản lý Trang Giới thiệu',
+            icon: Info,
+            path: '/admin/about',
+            apiLink: 'about',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-privacy-policy',
+            label: 'Quản lý Chính sách bảo mật',
+            icon: ShieldCheck,
+            path: '/admin/chinh-sach-bao-mat',
+            apiLink: 'privacy-policy',
+            requiresPermission: true,
+          },
+          {
+            id: 'settings-terms-of-use',
+            label: 'Quản lý Điều khoản sử dụng',
+            icon: FileText,
+            path: '/admin/dieu-khoan-su-dung',
+            apiLink: 'terms-of-use',
             requiresPermission: true,
           },
           {
@@ -231,7 +319,8 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
             label: 'Quản lý Bảo mật',
             icon: Shield,
             path: '/admin/cai-dat?tab=security',
-            apiLink: 'setting',
+            apiLink: 'security',
+            requiresPermission: true,
           },
           {
             id: 'settings-logs',
@@ -256,22 +345,25 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
 
 function flattenSidebarTree(
   nodes: AdminSidebarNode[],
-  seenPaths = new Set<string>()
+  seenKeys = new Set<string>()
 ): AdminNavItem[] {
   const items: AdminNavItem[] = [];
   for (const node of nodes) {
     if (node.children) {
-      items.push(...flattenSidebarTree(node.children, seenPaths));
+      items.push(...flattenSidebarTree(node.children, seenKeys));
       continue;
     }
     if (!node.path) continue;
-    const basePath = node.path.split('?')[0];
-    if (seenPaths.has(basePath)) continue;
-    seenPaths.add(basePath);
+    const [basePath, queryString] = node.path.split('?');
+    const tab = queryString ? new URLSearchParams(queryString).get('tab') || undefined : undefined;
+    const dedupeKey = tab ? `${basePath}?tab=${tab}` : basePath;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
     items.push({
       label: node.label,
       icon: node.icon,
       path: basePath,
+      tab,
       apiLink: node.apiLink ?? node.id,
       requiresPermission: Boolean(node.requiresPermission),
     });

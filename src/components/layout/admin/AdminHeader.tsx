@@ -63,8 +63,8 @@ export default function AdminHeader({ language, sidebarOpen, onToggleSidebar }: 
   const initial = displayName.charAt(0).toUpperCase() || 'U';
 
   return (
-    <header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-4 lg:px-8">
-      <div className="flex items-center gap-4">
+    <header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-3 sm:px-4 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         <button
           type="button"
           onClick={onToggleSidebar}
@@ -89,7 +89,7 @@ export default function AdminHeader({ language, sidebarOpen, onToggleSidebar }: 
 
         <Link
           href={localizePath('/admin/ho-so', language)}
-          className="flex items-center gap-3 border-l border-border pl-4 transition-opacity hover:opacity-85"
+          className="flex shrink-0 items-center gap-2 border-l border-border pl-3 transition-opacity hover:opacity-85 sm:gap-3 sm:pl-4"
           title="Xem hồ sơ cá nhân"
         >
           <div className="hidden text-right sm:block">

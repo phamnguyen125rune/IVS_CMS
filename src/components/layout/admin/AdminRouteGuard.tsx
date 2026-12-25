@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { usePathname, useParams, useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { usePathname, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { localizePath } from '@/components/navigation/LocalizedLink';
 import {
   ADMIN_NAV_ITEMS,
@@ -10,12 +10,14 @@ import {
 } from '@/config/admin-navigation';
 import { permissionService } from '@/services/permission.service';
 
-export default function AdminRouteGuard({ children }: { children: React.ReactNode }) {
+function AdminRouteGuardContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const params = useParams();
   const router = useRouter();
 
   const language = typeof params?.language === 'string' ? params.language : 'vi';
+  const currentTab = searchParams.get('tab') || '';
 
   const [checking, setChecking] = useState(true);
 
@@ -55,10 +57,15 @@ export default function AdminRouteGuard({ children }: { children: React.ReactNod
         const adminBasePath = localizePath('/admin', language);
         const isAdminSubRoute = pathname.startsWith(`${adminBasePath}/`);
 
-        const currentRoute = ADMIN_NAV_ITEMS.find((route) => {
+        const matchedByPath = ADMIN_NAV_ITEMS.filter((route) => {
           const href = localizePath(route.path, language);
           return pathname === href || pathname.startsWith(`${href}/`);
         });
+        const effectiveTab = currentTab || 'general';
+        const currentRoute =
+          matchedByPath.find((route) => route.tab && route.tab === effectiveTab) ??
+          matchedByPath.find((route) => !route.tab) ??
+          matchedByPath[0];
 
         // Route ngoài /admin/* (vd: /users) hoặc chính /admin (server redirect sang /admin/tong-quan)
         if (!currentRoute) {
@@ -110,7 +117,7 @@ export default function AdminRouteGuard({ children }: { children: React.ReactNod
     return () => {
       cancelled = true;
     };
-  }, [pathname, language, router]);
+  }, [pathname, currentTab, language, router]);
 
   if (checking) {
     return (
@@ -119,4 +126,16 @@ export default function AdminRouteGuard({ children }: { children: React.ReactNod
   }
 
   return <>{children}</>;
+}
+
+export default function AdminRouteGuard({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">Đang kiểm tra quyền...</div>
+      }
+    >
+      <AdminRouteGuardContent>{children}</AdminRouteGuardContent>
+    </Suspense>
+  );
 }
