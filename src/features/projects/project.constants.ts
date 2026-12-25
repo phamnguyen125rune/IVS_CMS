@@ -169,14 +169,12 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
   challenges: [
     {
       id: 'chal-1',
-      title: 'Dữ liệu phân tán nhiều nơi',
-      description: 'Thông tin trước đây được lưu trữ rời rạc trên nhiều file và công cụ khác nhau, gây khó khăn khi tổng hợp báo cáo.',
+      text: 'Dữ liệu phân tán nhiều nơi: Thông tin trước đây được lưu trữ rời rạc trên nhiều file và công cụ khác nhau, gây khó khăn khi tổng hợp báo cáo.',
       isActive: true,
     },
     {
       id: 'chal-2',
-      title: 'Quy trình phê duyệt thủ công',
-      description: 'Các bước kiểm duyệt mất nhiều thời gian chờ đợi và khó theo dõi trạng thái xử lý theo thời gian thực.',
+      text: 'Quy trình phê duyệt thủ công: Các bước kiểm duyệt mất nhiều thời gian chờ đợi và khó theo dõi trạng thái xử lý theo thời gian thực.',
       isActive: true,
     },
   ],
@@ -184,33 +182,31 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
   solutions: [
     {
       id: 'sol-1',
-      title: 'Tập trung hóa dữ liệu',
-      description: 'Xây dựng cơ sở dữ liệu thống nhất với phân quyền chi tiết theo từng vai trò và phòng ban.',
+      text: 'Tập trung hóa dữ liệu: Xây dựng cơ sở dữ liệu thống nhất với phân quyền chi tiết theo từng vai trò và phòng ban.',
       isActive: true,
     },
     {
       id: 'sol-2',
-      title: 'Tự động hóa quy trình',
-      description: 'Thiết lập luồng xử lý thông minh kèm thông báo tức thời, rút ngắn thời gian hoàn thành công việc.',
+      text: 'Tự động hóa quy trình: Thiết lập luồng xử lý thông minh kèm thông báo tức thời, rút ngắn thời gian hoàn thành công việc.',
       isActive: true,
     },
   ],
   gallery: [
     {
       id: 'gal-1',
-      url: 'https://placehold.co/800x500/0f172a/f8fafc?text=Man+hinh+tong+quan',
+      imageUrl: 'https://placehold.co/800x500/0f172a/f8fafc?text=Man+hinh+tong+quan',
       caption: 'Màn hình tổng quan (Dashboard) theo dõi chỉ số',
       isActive: true,
     },
     {
       id: 'gal-2',
-      url: 'https://placehold.co/800x500/1e293b/f8fafc?text=Quan+ly+quy+trinh',
+      imageUrl: 'https://placehold.co/800x500/1e293b/f8fafc?text=Quan+ly+quy+trinh',
       caption: 'Giao diện quản lý quy trình và báo cáo',
       isActive: true,
     },
     {
       id: 'gal-3',
-      url: 'https://placehold.co/800x500/334155/f8fafc?text=Giao+dien+Mobile',
+      imageUrl: 'https://placehold.co/800x500/334155/f8fafc?text=Giao+dien+Mobile',
       caption: 'Phiên bản tối ưu trên thiết bị di động',
       isActive: true,
     },
@@ -219,8 +215,8 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
     quote:
       'Hệ thống mới giúp đội ngũ của chúng tôi tiết kiệm đáng kể thời gian vận hành hàng ngày và có cái nhìn rõ ràng hơn về số liệu kinh doanh.',
     author: 'Nguyễn Văn A',
-    role: 'Giám đốc Vận hành · Công ty ABC',
-    isActive: true,
+    role: 'Giám đốc Vận hành',
+    company: 'Công ty ABC',
   },
   technologies: ['Next.js', 'TypeScript', 'Spring Boot', 'PostgreSQL'],
 };
@@ -289,28 +285,28 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
     const metaItems =
       Array.isArray(parsed.metaItems) && parsed.metaItems.length > 0
         ? parsed.metaItems
-            .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-            .map((item, idx) => ({
-              key: item.key || 'custom',
-              label: typeof item.label === 'string' ? item.label : `Thông số ${idx + 1}`,
-              value: typeof item.value === 'string' ? item.value : '',
-              iconKey: item.iconKey || 'Briefcase',
-              colorTheme: item.colorTheme || 'blue',
-              isActive: item.isActive !== false,
-            }))
+          .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
+          .map((item, idx) => ({
+            key: item.key || 'custom',
+            label: typeof item.label === 'string' ? item.label : `Thông số ${idx + 1}`,
+            value: typeof item.value === 'string' ? item.value : '',
+            iconKey: item.iconKey || 'Briefcase',
+            colorTheme: item.colorTheme || 'blue',
+            isActive: item.isActive !== false,
+          }))
         : structuredClone(DEFAULT_PROJECT_CONTENT.metaItems);
 
     const results = Array.isArray(parsed.results)
       ? parsed.results
-          .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-          .map((item, idx) => ({
-            id: typeof item.id === 'string' && item.id ? item.id : `res-${idx}`,
-            metric: typeof item.metric === 'string' ? item.metric : '',
-            label: typeof item.label === 'string' ? item.label : '',
-            iconKey: item.iconKey,
-            colorTheme: item.colorTheme,
-            isActive: item.isActive !== false,
-          }))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id ? item.id : `res-${idx}`,
+          metric: typeof item.metric === 'string' ? item.metric : '',
+          label: typeof item.label === 'string' ? item.label : '',
+          iconKey: item.iconKey,
+          colorTheme: item.colorTheme,
+          isActive: item.isActive !== false,
+        }))
       : [];
 
     const overviewParagraphs = Array.isArray(parsed.overviewParagraphs)
@@ -320,48 +316,48 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
     const normalizeBullets = (list: unknown, prefix: string) =>
       Array.isArray(list)
         ? list
-            .filter((item): item is { id?: string; text?: string; isActive?: boolean } =>
-              Boolean(item && typeof item === 'object')
-            )
-            .map((item, idx) => ({
-              id: typeof item.id === 'string' && item.id ? item.id : `${prefix}-${idx}`,
-              text: typeof item.text === 'string' ? item.text : '',
-              isActive: item.isActive !== false,
-            }))
+          .filter((item): item is { id?: string; text?: string; isActive?: boolean } =>
+            Boolean(item && typeof item === 'object')
+          )
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `${prefix}-${idx}`,
+            text: typeof item.text === 'string' ? item.text : '',
+            isActive: item.isActive !== false,
+          }))
         : [];
 
     const gallery = Array.isArray(parsed.gallery)
       ? parsed.gallery
-          .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-          .map((item, idx) => ({
-            id: typeof item.id === 'string' && item.id ? item.id : `img-${idx}`,
-            imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
-            caption: typeof item.caption === 'string' ? item.caption : '',
-            isActive: item.isActive !== false,
-          }))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id ? item.id : `img-${idx}`,
+          imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
+          caption: typeof item.caption === 'string' ? item.caption : '',
+          isActive: item.isActive !== false,
+        }))
       : [];
 
     const rawTestimonial = parsed.testimonial;
     const testimonial =
       rawTestimonial && typeof rawTestimonial === 'object'
         ? {
-            quote: typeof rawTestimonial.quote === 'string' ? rawTestimonial.quote : '',
-            author: typeof rawTestimonial.author === 'string' ? rawTestimonial.author : '',
-            role: typeof rawTestimonial.role === 'string' ? rawTestimonial.role : '',
-            company: typeof rawTestimonial.company === 'string' ? rawTestimonial.company : '',
-            avatarUrl: typeof rawTestimonial.avatarUrl === 'string' ? rawTestimonial.avatarUrl : '',
-          }
+          quote: typeof rawTestimonial.quote === 'string' ? rawTestimonial.quote : '',
+          author: typeof rawTestimonial.author === 'string' ? rawTestimonial.author : '',
+          role: typeof rawTestimonial.role === 'string' ? rawTestimonial.role : '',
+          company: typeof rawTestimonial.company === 'string' ? rawTestimonial.company : '',
+          avatarUrl: typeof rawTestimonial.avatarUrl === 'string' ? rawTestimonial.avatarUrl : '',
+        }
         : null;
 
     const technologies = Array.isArray(parsed.technologies)
       ? Array.from(
-          new Set(
-            parsed.technologies
-              .filter((t): t is string => typeof t === 'string')
-              .map((t) => t.trim())
-              .filter(Boolean)
-          )
+        new Set(
+          parsed.technologies
+            .filter((t): t is string => typeof t === 'string')
+            .map((t) => t.trim())
+            .filter(Boolean)
         )
+      )
       : [];
 
     return {
