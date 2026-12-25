@@ -64,6 +64,20 @@ function formatDate(value?: string) {
   });
 }
 
+function isPdfCv(fileName?: string | null, fileUrl?: string | null) {
+  if (fileName) return /\.pdf$/i.test(fileName);
+  if (!fileUrl) return false;
+  try {
+    return /\.pdf$/i.test(new URL(fileUrl).pathname);
+  } catch {
+    return /\.pdf(?:$|[?#])/i.test(fileUrl);
+  }
+}
+
+function getCvEndpoint(applicationId: number, download = false) {
+  return `/api/v1/job-applications/${applicationId}/cv${download ? '?download=true' : ''}`;
+}
+
 export default function JobApplications() {
   const toast = useToast();
   const [items, setItems] = useState<JobApplication[]>([]);
@@ -86,6 +100,73 @@ export default function JobApplications() {
   const [deleteItem, setDeleteItem] = useState<JobApplication | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [previewCv, setPreviewCv] = useState<{ url: string; name: string } | null>(null);
+
+  useEffect(() => {
+    const url = previewCv?.url;
+    return () => {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    };
+  }, [previewCv]);
+
+  const fetchCvBlob = async (applicationId: number, download: boolean) => {
+    const response = await fetch(getCvEndpoint(applicationId, download), {
+      credentials: 'same-origin',
+    });
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (!response.ok || !contentType.includes('application/pdf')) {
+      throw new Error('Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.');
+    }
+
+    const data = await response.arrayBuffer();
+    const bytes = new Uint8Array(data);
+    const signature = [0x25, 0x50, 0x44, 0x46, 0x2d];
+    const searchLimit = Math.min(bytes.length, 1024);
+    let hasPdfHeader = false;
+    for (let offset = 0; offset <= searchLimit - signature.length; offset++) {
+      if (signature.every((byte, index) => bytes[offset + index] === byte)) {
+        hasPdfHeader = true;
+        break;
+      }
+    }
+    if (!hasPdfHeader) {
+      throw new Error('Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.');
+    }
+    return new Blob([data], { type: 'application/pdf' });
+  };
+
+  const openCvPreview = async (application: JobApplication) => {
+    if (!isPdfCv(application.cvFileName, application.cvUrl)) {
+      toast.error('Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.');
+      return;
+    }
+    try {
+      const file = await fetchCvBlob(application.applicationId, false);
+      setPreviewCv({
+        url: URL.createObjectURL(file),
+        name: application.cvFileName || 'CV ứng viên.pdf',
+      });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Không thể xem CV.');
+    }
+  };
+
+  const downloadCv = async (application: JobApplication) => {
+    if (!isPdfCv(application.cvFileName, application.cvUrl)) {
+      toast.error('Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.');
+      return;
+    }
+    try {
+      const file = await fetchCvBlob(application.applicationId, true);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = application.cvFileName || 'CV ứng viên.pdf';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Không thể tải CV.');
+    }
+  };
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -465,18 +546,24 @@ export default function JobApplications() {
                           {item.cvUrl && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setPreviewCv({
-                                  url: item.cvUrl!,
-                                  name: item.cvFileName || 'CV ứng viên',
-                                })
-                              }
+                              disabled={!isPdfCv(item.cvFileName, item.cvUrl)}
+                              onClick={() => {
+                                void openCvPreview(item);
+                              }}
                               className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
                               style={{
-                                background: 'var(--success-light)',
-                                color: 'var(--success)',
+                                background: isPdfCv(item.cvFileName, item.cvUrl)
+                                  ? 'var(--success-light)'
+                                  : 'var(--surface-secondary)',
+                                color: isPdfCv(item.cvFileName, item.cvUrl)
+                                  ? 'var(--success)'
+                                  : 'var(--text-muted)',
                               }}
-                              title="Xem CV"
+                              title={
+                                isPdfCv(item.cvFileName, item.cvUrl)
+                                  ? 'Xem CV PDF'
+                                  : 'Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.'
+                              }
                             >
                               <FileText size={14} />
                             </button>
@@ -711,29 +798,37 @@ export default function JobApplications() {
                       <FileText size={20} style={{ color: 'var(--primary)' }} />
                       <span className="text-sm">{view.cvFileName || 'CV ứng viên'}</span>
                     </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewCv({
-                            url: view.cvUrl!,
-                            name: view.cvFileName || 'CV ứng viên',
-                          })
-                        }
-                        className="rounded-lg px-3 py-2 text-xs font-semibold"
-                        style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-                      >
-                        Xem CV
-                      </button>
-                      <a
-                        href={view.cvUrl}
-                        download={view.cvFileName || undefined}
-                        className="rounded-lg border px-3 py-2 text-xs font-semibold"
-                        style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-                      >
-                        Tải xuống
-                      </a>
-                    </div>
+                    {isPdfCv(view.cvFileName, view.cvUrl) ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void openCvPreview(view);
+                          }}
+                          className="rounded-lg px-3 py-2 text-xs font-semibold"
+                          style={{
+                            background: 'var(--primary)',
+                            color: 'var(--primary-foreground)',
+                          }}
+                        >
+                          Xem CV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void downloadCv(view);
+                          }}
+                          className="rounded-lg border px-3 py-2 text-xs font-semibold"
+                          style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+                        >
+                          Tải xuống
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="basis-full text-xs text-red-600" role="alert">
+                        Chỉ hỗ trợ xem và tải xuống CV định dạng PDF.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="text-sm" style={{ color: 'var(--text-muted)' }}>

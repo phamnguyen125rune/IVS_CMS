@@ -704,7 +704,7 @@ export default function FormTemplateManagement() {
                         className="mb-1.5 block text-xs font-medium"
                         style={{ color: 'var(--text-muted)' }}
                       >
-                        Tải CV (PDF, DOC, DOCX - tối đa 5MB) <span className="text-red-500">*</span>
+                        Tải CV (PDF - tối đa 5MB) <span className="text-red-500">*</span>
                       </label>
                       <div
                         className="rounded-xl border border-dashed p-6 text-center"
