@@ -1,63 +1,38 @@
 'use client';
 
-import {
-  Users,
-  FileText,
-  Eye,
-  TrendingUp,
-  TrendingDown,
-  Clock,
-  MoreHorizontal,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Users, FileText, Clock, MessageSquare, MoreHorizontal } from 'lucide-react';
+import AnalyticsDashboard from '@/components/admin/analytics/AnalyticsDashboard';
 
 export default function Dashboard() {
+  const [stats, setStats] = useState<{
+    totalEmployees: number;
+    totalPosts: number;
+    pendingPosts: number;
+    pendingComments: number;
+  } | null>(null);
+
   const metrics = [
     {
       label: 'Tổng số nhân viên',
-      value: '124',
-      change: '+12.5%',
-      up: true,
+      value: stats ? stats.totalEmployees.toLocaleString() : '—',
       icon: Users,
-      color: 'text-blue-600',
-      bg: 'bg-blue-50',
     },
     {
       label: 'Tổng số bài viết',
-      value: '842',
-      change: '+5.2%',
-      up: true,
+      value: stats ? stats.totalPosts.toLocaleString() : '—',
       icon: FileText,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50',
     },
     {
-      label: 'Số lượt xem',
-      value: '145.2K',
-      change: '-2.4%',
-      up: false,
-      icon: Eye,
-      color: 'text-violet-600',
-      bg: 'bg-violet-50',
-    },
-    {
-      label: 'Số bài chờ duyệt',
-      value: '28',
-      change: '+4.1%',
-      up: true,
+      label: 'Bài viết chờ duyệt',
+      value: stats ? stats.pendingPosts.toLocaleString() : '—',
       icon: Clock,
-      color: 'text-amber-600',
-      bg: 'bg-amber-50',
     },
-  ];
-
-  const chartData = [
-    { name: 'T2', value: 40 },
-    { name: 'T3', value: 65 },
-    { name: 'T4', value: 45 },
-    { name: 'T5', value: 80 },
-    { name: 'T6', value: 55 },
-    { name: 'T7', value: 90 },
-    { name: 'CN', value: 75 },
+    {
+      label: 'Bình luận chờ duyệt',
+      value: stats ? stats.pendingComments.toLocaleString() : '—',
+      icon: MessageSquare,
+    },
   ];
 
   const activities = [
@@ -110,142 +85,22 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {/* 4 Top Metric Cards */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric, i) => (
-          <div
-            key={i}
-            className="rounded-2xl border p-6 shadow-sm"
-            style={{
-              background: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <div className="flex items-start justify-between">
-              <div className={`rounded-xl p-3 ${metric.bg} ${metric.color}`}>
-                <metric.icon size={24} />
-              </div>
-
-              <div
-                className={`flex items-center gap-1 text-sm font-semibold ${
-                  metric.up ? 'text-emerald-600' : 'text-rose-500'
-                }`}
-              >
-                {metric.change}
-
-                {metric.up ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <h3 className="text-3xl font-bold" style={{ color: 'var(--text)' }}>
-                {metric.value}
-              </h3>
-
-              <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-                {metric.label}
-              </p>
-            </div>
+      {/* Internal System KPIs */}
+      <div className="grid grid-cols-2 divide-y divide-border rounded-xl border border-border bg-surface lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        {metrics.map((m) => (
+          <div key={m.label} className="p-4">
+            <p className="text-xs font-medium text-text-muted">{m.label}</p>
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-text">{m.value}</p>
           </div>
         ))}
       </div>
 
-      {/* Middle Bar Chart Section */}
-      <div
-        className="rounded-2xl border p-6 shadow-sm"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-start">
-          <div>
-            <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
-              Lưu lượng truy cập tuần qua
-            </h2>
+      {/* GA4 Traffic Analytics */}
+      <AnalyticsDashboard embedded onSystemStats={setStats} />
 
-            <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-              Số lượt truy cập website phân bổ theo các ngày trong tuần.
-            </p>
-
-            {/* Legend */}
-            <div className="mt-4 flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-blue-100" />
-                <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Tổng lượt truy cập
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-blue-600" />
-                <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Người dùng mới
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-slate-100"
-            style={{
-              background: 'var(--surface-secondary)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Xuất báo cáo
-          </button>
-        </div>
-
-        {/* CSS-based Bar Chart */}
-        <div className="mt-4 flex h-64 items-end justify-between gap-2 px-2">
-          {chartData.map((d, i) => (
-            <div key={i} className="group flex w-full flex-col items-center">
-              <div className="relative flex h-52 w-full justify-center">
-                <div
-                  className="relative w-full max-w-[4rem] cursor-pointer rounded-t-xl bg-blue-100 transition-all duration-500 group-hover:bg-blue-200"
-                  style={{
-                    height: `${d.value}%`,
-                    bottom: 0,
-                    position: 'absolute',
-                  }}
-                >
-                  {/* Tooltip */}
-                  <div className="pointer-events-none absolute -top-14 left-1/2 z-10 flex min-w-max -translate-x-1/2 flex-col items-center gap-0.5 rounded-lg bg-slate-800 px-3 py-2 text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
-                    <span className="text-xs font-medium">
-                      Tổng: <strong className="text-sm">{d.value}k</strong> lượt
-                    </span>
-
-                    <span className="text-[10px] text-slate-300">
-                      Mới: {Math.round(d.value * 0.7)}k lượt
-                    </span>
-
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800" />
-                  </div>
-
-                  <div
-                    className="absolute bottom-0 left-0 right-0 rounded-t-xl bg-blue-600 transition-all"
-                    style={{ height: `${d.value * 0.7}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4 text-sm font-medium text-slate-500 transition-colors group-hover:text-blue-600">
-                {d.name}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom Recent Activity Data Table */}
       <div
         className="overflow-hidden rounded-2xl border shadow-sm"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
+        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
       >
         <div
           className="flex items-center justify-between border-b p-6"
