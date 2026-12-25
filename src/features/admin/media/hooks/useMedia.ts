@@ -1,53 +1,135 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
 import { useToast } from '@/components/ui';
 import { apiFetch } from '@/utils/api-client';
-import { Media, MediaResponse } from '@/types/media.type';
+import { Media } from '@/types/media.type';
 import { isVideo } from '@/features/admin/media/utils/media-file';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_DELETE_VIDEO = 2;
+const DEFAULT_PAGE_SIZE = 5;
+const ALLOWED_PAGE_SIZES = [5, 10, 20, 50, 100];
+
+interface MediaPaginationMeta {
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+}
+
+interface PaginatedMediaResponse {
+  result: Media[];
+  meta: MediaPaginationMeta;
+}
+
+interface MediaApiResponse {
+  result?: Media[];
+  data?: Media[];
+  meta?: Partial<MediaPaginationMeta>;
+}
 
 export function useMedia() {
   const toast = useToast();
+
   const [mediaList, setMediaList] = useState<Media[]>([]);
   const [search, setSearch] = useState('');
   const [fileFilter, setFileFilter] = useState('all');
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
 
-  const loadMedia = async (keyword = search, filter = fileFilter) => {
-    try {
+  const loadMedia = useCallback(
+    async (
+      keyword = search,
+      filter = fileFilter,
+      requestedPage = page,
+      requestedSize = pageSize
+    ) => {
       setLoading(true);
 
-      const params = new URLSearchParams();
+      try {
+        const safePage = Math.max(1, requestedPage);
+        const safeSize = ALLOWED_PAGE_SIZES.includes(requestedSize)
+          ? requestedSize
+          : DEFAULT_PAGE_SIZE;
 
-      if (keyword.trim()) params.set('keyword', keyword.trim());
-      if (filter && filter !== 'all') params.set('fileType', filter);
+        const params = new URLSearchParams();
 
-      const query = params.toString();
-      const url = `/api/v1/media${query ? `?${query}` : ''}`;
+        if (keyword.trim()) {
+          params.set('keyword', keyword.trim());
+        }
 
-      const data = await apiFetch<MediaResponse>(url);
+        params.set('fileType', filter || 'all');
+        params.set('page', String(safePage));
+        params.set('size', String(safeSize));
 
-      if (Array.isArray(data)) {
-        setMediaList(data);
-      } else if (Array.isArray(data.result)) {
-        setMediaList(data.result);
-      } else if (Array.isArray(data.data)) {
-        setMediaList(data.data);
-      } else {
-        setMediaList([]);
+        const data = await apiFetch<PaginatedMediaResponse | MediaApiResponse>(
+          `/api/v1/media?${params.toString()}`
+        );
+
+        const response = data as MediaApiResponse;
+        const items = Array.isArray(response.result)
+          ? response.result
+          : Array.isArray(response.data)
+            ? response.data
+            : [];
+
+        const meta = response.meta;
+
+        const responsePage = typeof meta?.page === 'number' ? meta.page : safePage;
+
+        const responseSize = typeof meta?.size === 'number' ? meta.size : safeSize;
+
+        const responseTotal = typeof meta?.total === 'number' ? meta.total : items.length;
+
+        const responsePages =
+          typeof meta?.pages === 'number' ? meta.pages : Math.ceil(responseTotal / responseSize);
+
+        setMediaList(items);
+        setSearch(keyword);
+        setFileFilter(filter);
+        setPage(responsePage);
+        setPageSizeState(responseSize);
+        setTotal(responseTotal);
+        setTotalPages(responsePages);
+      } catch (error) {
+        console.error('Failed to load media:', error);
+        toast.error(
+          error instanceof Error
+            ? `Không thể tải danh sách Media: ${error.message}`
+            : 'Không thể tải danh sách Media.'
+        );
+      } finally {
+        setLoading(false);
       }
+    },
+    [search, fileFilter, page, pageSize, toast]
+  );
 
-      setSearch(keyword);
-      setFileFilter(filter);
-    } finally {
-      setLoading(false);
-    }
+  const changePage = async (nextPage: number) => {
+    if (loading) return;
+    if (nextPage < 1 || nextPage > totalPages) return;
+
+    await loadMedia(search, fileFilter, nextPage, pageSize);
+  };
+
+  const changePageSize = async (nextSize: number) => {
+    if (!ALLOWED_PAGE_SIZES.includes(nextSize)) return;
+
+    await loadMedia(search, fileFilter, 1, nextSize);
+  };
+
+  const searchAndFilter = async (keyword: string, filter: string) => {
+    await loadMedia(keyword, filter, 1, pageSize);
   };
 
   const uploadFiles = async (files: File[]) => {
@@ -64,7 +146,9 @@ export function useMedia() {
 
     if (oversizedFiles.length > 0 && validFiles.length === 0) {
       toast.warning(
-        `Các file sau vượt quá giới hạn 10MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
+        `Các file sau vượt quá giới hạn 10MB:\n\n${oversizedFiles
+          .map((file) => file.name)
+          .join('\n')}`
       );
     }
 
@@ -83,11 +167,14 @@ export function useMedia() {
         });
       }
 
-      await loadMedia(search, fileFilter);
+      // File mới thường nằm ở đầu danh sách.
+      await loadMedia(search, fileFilter, 1, pageSize);
+
       const skippedFilesMessage =
         oversizedFiles.length > 0
           ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn 10MB.`
           : '';
+
       toast.success(`Đã tải lên ${validFiles.length} file thành công.${skippedFilesMessage}`);
     } catch (error) {
       console.error(error);
@@ -106,7 +193,7 @@ export function useMedia() {
     if (ids.length === 0) return;
 
     const videoIds = ids.filter((id) =>
-      mediaList.some((item: Media) => item.mediaId === id && isVideo(item))
+      mediaList.some((item) => item.mediaId === id && isVideo(item))
     );
 
     if (videoIds.length > MAX_DELETE_VIDEO) {
@@ -123,27 +210,16 @@ export function useMedia() {
     const idsToDelete = [...pendingDeleteIds];
 
     setDeleting(true);
-    if (idsToDelete.length > 1) setLoading(true);
-
-    console.log('========== START DELETE MEDIA ==========');
-    console.log('Media IDs:', idsToDelete);
 
     try {
       for (const id of idsToDelete) {
-        console.log(`STEP 1 - Sending DELETE request: ${id}`);
-
         await apiFetch(`/api/v1/media/${id}`, {
           method: 'DELETE',
         });
-
-        console.log(`STEP 2 - DELETE request successful: ${id}`);
       }
 
-      console.log('STEP 3 - Reloading media list');
-
-      await loadMedia(search, fileFilter);
-
-      console.log('STEP 4 - DELETE ALL SUCCESS');
+      // Backend sẽ trả về trang hợp lệ nếu trang hiện tại đã trống.
+      await loadMedia(search, fileFilter, page, pageSize);
 
       toast.success(
         idsToDelete.length === 1
@@ -151,19 +227,14 @@ export function useMedia() {
           : `Đã xóa ${idsToDelete.length} file thành công!`
       );
     } catch (error) {
-      console.error('========== DELETE MEDIA FAILED ==========');
-      console.error('Media IDs:', idsToDelete);
-      console.error('Error:', error);
+      console.error('Delete media failed:', error);
 
       toast.error(
         error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại'
       );
     } finally {
-      setLoading(false);
       setDeleting(false);
       setPendingDeleteIds(null);
-
-      console.log('========== END DELETE MEDIA ==========');
     }
   };
 
@@ -176,29 +247,34 @@ export function useMedia() {
       const link = document.createElement('a');
       link.href = `/api/v1/media/${item.mediaId}/download`;
       link.download = item.fileName;
+
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     });
   };
 
-  const searchAndFilter = async (keyword: string, filter: string) => {
-    await loadMedia(keyword, filter);
-  };
-
   useEffect(() => {
-    loadMedia('', 'all');
+    void loadMedia('', 'all', 1, DEFAULT_PAGE_SIZE);
+    // Chỉ tải dữ liệu ban đầu một lần.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return {
     mediaList,
     search,
     fileFilter,
+    page,
+    pageSize,
+    total,
+    totalPages,
     loading,
     uploading,
     deleting,
     pendingDeleteCount: pendingDeleteIds?.length ?? 0,
     loadMedia,
+    changePage,
+    changePageSize,
     uploadFiles,
     deleteMedia,
     deleteMultipleMedia,

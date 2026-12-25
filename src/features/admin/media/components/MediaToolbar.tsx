@@ -83,20 +83,19 @@ export default function MediaToolbar({
           )}
         </div>
 
-        <select
-          value={fileFilter}
-          onChange={(e) => onFilterChange(e.target.value as MediaFilter)}
-          className="media-toolbar__filter"
-          aria-label="Lọc loại file"
-        >
-          <option value="all">Tất cả loại file</option>
-
-          <option value="image">Hình ảnh</option>
-
-          <option value="gif">GIF</option>
-
-          <option value="video">Video</option>
-        </select>
+        <div className="media-toolbar__filter-wrapper">
+          <select
+            value={fileFilter}
+            onChange={(e) => onFilterChange(e.target.value as MediaFilter)}
+            className="media-toolbar__filter"
+            aria-label="Lọc loại file"
+          >
+            <option value="all">Tất cả loại file</option>
+            <option value="image">Hình ảnh</option>
+            <option value="gif">GIF</option>
+            <option value="video">Video</option>
+          </select>
+        </div>
       </div>
 
       <div className="media-toolbar__view-mode">
