@@ -14,7 +14,7 @@ interface PostCommentsProps {
   allowComments?: boolean;
 }
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 const MAX_VISUAL_DEPTH = 3;
 
 export default function PostComments({ postId, allowComments = true }: PostCommentsProps) {
