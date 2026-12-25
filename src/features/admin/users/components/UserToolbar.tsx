@@ -32,7 +32,7 @@ export default function UserToolbar({
   onRoleFilterChange,
 }: UserToolbarProps) {
   const tabs: { key: UserTab; label: string }[] = [
-    { key: 'users', label: 'Người dùng' },
+    { key: 'users', label: 'Nhân viên' },
     { key: 'customers', label: 'Khách hàng' },
     { key: 'deleted', label: `Đã xóa (${deletedCount})` },
   ];

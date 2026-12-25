@@ -14,7 +14,7 @@ export default function AdminFooter() {
             color: 'var(--text-muted)',
           }}
         >
-          © 2026 CMS. Bảo lưu mọi quyền.
+          © 2026 CMS. Bảo lưu mọi quyền hehehehehehehe .
         </p>
 
         <p
