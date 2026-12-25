@@ -125,10 +125,10 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
         requiresPermission: true,
       },
       {
-        id: 'content-analytics',
-        label: 'Thống kê GA4',
+        id: 'content-post-analytics',
+        label: 'Thống kê bài viết',
         icon: BarChart3,
-        path: '/admin/analytics',
+        path: '/admin/thong-ke-bai-viet',
         apiLink: 'analytics',
         requiresPermission: true,
       },

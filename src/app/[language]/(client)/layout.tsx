@@ -1,3 +1,4 @@
+import Script from 'next/script';
 import ClientFooter from '@/components/layout/client/ClientFooter';
 import ClientNavbar from '@/components/layout/client/ClientNavbar';
 import { settingService } from '@/services/setting.service';
@@ -12,6 +13,7 @@ interface ClientLayoutProps {
 
 export default async function ClientLayout({ children, params }: ClientLayoutProps) {
   const { language } = await params;
+  const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
   let initialGeneralInfo: GeneralInfo | null = null;
   try {
@@ -28,6 +30,23 @@ export default async function ClientLayout({ children, params }: ClientLayoutPro
       <main className="flex-1">{children}</main>
 
       <ClientFooter language={language} initialGeneralInfo={initialGeneralInfo} />
+
+      {gaId && (
+        <>
+          <Script
+            src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+            strategy="afterInteractive"
+          />
+          <Script id="ga4-init" strategy="afterInteractive">
+            {`
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', '${gaId}');
+            `}
+          </Script>
+        </>
+      )}
     </div>
   );
 }

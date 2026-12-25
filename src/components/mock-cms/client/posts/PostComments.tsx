@@ -14,7 +14,7 @@ interface PostCommentsProps {
   allowComments?: boolean;
 }
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 const MAX_VISUAL_DEPTH = 3;
 
 export default function PostComments({ postId, allowComments = true }: PostCommentsProps) {
@@ -38,7 +38,12 @@ export default function PostComments({ postId, allowComments = true }: PostComme
         setLoadingMore(true);
       }
       try {
-        const data = await commentService.getPostComments(postId, 'approved', targetPage, PAGE_SIZE);
+        const data = await commentService.getPostComments(
+          postId,
+          'approved',
+          targetPage,
+          PAGE_SIZE
+        );
         const list = Array.isArray(data) ? data : [];
         setComments((prev) => (append ? [...prev, ...list] : list));
         setPage(targetPage);

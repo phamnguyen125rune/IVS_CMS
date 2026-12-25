@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+
+import Modal from '@/components/ui/Modal';
 
 import type { AnalyticsRange, PostAnalyticsResponse } from '@/types/analytics.type';
 
@@ -62,29 +64,14 @@ export default function PostAnalyticsDrawer({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-xl flex-col border-l border-border bg-surface shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-border p-5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs text-text-muted">
-              <BarChart3 size={14} className="text-blue-600" />
-              <span>Thống kê bài viết #{postId}</span>
-            </div>
-            <h2 className="mt-1 truncate text-base font-bold text-text">
-              {postTitle || data?.slug || 'Chi tiết bài viết'}
-            </h2>
-            {data?.slug && <p className="mt-0.5 truncate text-xs text-text-muted">/{data.slug}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-secondary hover:text-text"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+    <Modal
+      open={Boolean(postId)}
+      onClose={onClose}
+      title={postTitle || data?.slug || `Chi tiết thống kê bài viết #${postId}`}
+      size="md"
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5">
             {(['7d', '30d', '90d'] as AnalyticsRange[]).map((r) => (
               <button
@@ -108,7 +95,7 @@ export default function PostAnalyticsDrawer({
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
           {loading && !data ? (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -123,27 +110,44 @@ export default function PostAnalyticsDrawer({
             </div>
           ) : data ? (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-border bg-surface-secondary p-4">
-                  <p className="text-xs text-text-muted">Lượt xem (GA4)</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-teal-600">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="rounded-lg border border-border bg-surface-secondary p-3">
+                  <p className="text-[11px] text-text-muted">Lượt xem</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-text">
                     {data.gaTotals.pageViews.toLocaleString()}
                   </p>
                 </div>
-                <div className="rounded-xl border border-border bg-surface-secondary p-4">
-                  <p className="text-xs text-text-muted">Người dùng (GA4)</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-blue-600">
+                <div className="rounded-lg border border-border bg-surface-secondary p-3">
+                  <p className="text-[11px] text-text-muted">Người dùng</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-text">
                     {data.gaTotals.activeUsers.toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-surface-secondary p-3">
+                  <p className="text-[11px] text-text-muted">Phiên</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-text">
+                    {(data.gaTotals.sessions ?? 0).toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-surface-secondary p-3">
+                  <p className="text-[11px] text-text-muted">TG đọc TB</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-text">
+                    {(() => {
+                      const sec = data.gaTotals.averageEngagementTime ?? 0;
+                      const m = Math.floor(sec / 60);
+                      const s = Math.floor(sec % 60);
+                      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                    })()}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border p-4">
-                <h3 className="mb-3 text-sm font-semibold text-text">Lượt xem theo ngày</h3>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-xs font-semibold text-text">Lượt xem theo ngày</h3>
                 {data.series.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-text-muted">Chưa có dữ liệu theo ngày.</p>
+                  <p className="py-4 text-center text-xs text-text-muted">Chưa có dữ liệu theo ngày.</p>
                 ) : (
-                  <div className="flex h-36 items-end gap-1.5">
+                  <div className="flex h-28 items-end gap-1.5">
                     {data.series.map((point) => (
                       <div key={point.date} className="group flex flex-1 flex-col items-center gap-1">
                         <div className="relative flex w-full flex-1 items-end">
@@ -194,6 +198,6 @@ export default function PostAnalyticsDrawer({
           ) : null}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

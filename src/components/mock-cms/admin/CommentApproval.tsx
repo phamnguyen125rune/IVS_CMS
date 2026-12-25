@@ -357,8 +357,8 @@ export default function CommentApproval() {
           className="rounded-lg border px-3 py-2.5 transition-colors"
           style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-12">
-            <div className="flex items-center gap-2 lg:col-span-4">
+          <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-12">
+            <div className="flex min-w-0 items-center gap-2 lg:col-span-3">
               <input
                 type="checkbox"
                 checked={selectedIds.includes(item.commentId)}
@@ -382,8 +382,8 @@ export default function CommentApproval() {
               </div>
             </div>
 
-            <div className="min-w-0 lg:col-span-5">
-              <p className="whitespace-pre-wrap text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            <div className="min-w-0 overflow-hidden lg:col-span-6">
+              <p className="break-words whitespace-pre-wrap text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {displayText}
               </p>
               {isLong && (
@@ -398,10 +398,7 @@ export default function CommentApproval() {
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-1 lg:col-span-3">
-              <time className="mr-1 shrink-0 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                {formatPostDateTime(item.createdAt)}
-              </time>
+            <div className="flex shrink-0 items-center justify-end gap-1 lg:col-span-3">
               {item.status !== 'approved' && (
                 <button
                   type="button"
@@ -477,9 +474,10 @@ export default function CommentApproval() {
             </div>
           )}
 
-          <div className="mt-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            ID #{item.commentId}
-            {item.updatedAt ? ` · Cập nhật: ${formatPostDateTime(item.updatedAt)}` : ''}
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <span>ID #{item.commentId}</span>
+            <span>Tạo: {formatPostDateTime(item.createdAt)}</span>
+            {item.updatedAt && <span>Cập nhật: {formatPostDateTime(item.updatedAt)}</span>}
           </div>
 
           {replyTarget?.commentId === item.commentId && (
