@@ -17,9 +17,7 @@ export default function PostAnalyticsPage() {
         </p>
       </header>
 
-      <PostAnalyticsReportSection
-        onSelectPost={(id, title) => setDrawerPost({ id, title })}
-      />
+      <PostAnalyticsReportSection onSelectPost={(id, title) => setDrawerPost({ id, title })} />
 
       <PostAnalyticsDrawer
         postId={drawerPost?.id ?? null}

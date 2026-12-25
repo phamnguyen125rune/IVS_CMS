@@ -60,7 +60,9 @@ export default function PostAnalyticsDrawer({
   const maxViews = Math.max(1, ...(data?.series.map((s) => s.pageViews) || [1]));
   const totalChannelSessions = Math.max(
     1,
-    ...(data?.channels.reduce((sum, c) => sum + c.sessions, 0) ? [data.channels.reduce((sum, c) => sum + c.sessions, 0)] : [1])
+    ...(data?.channels.reduce((sum, c) => sum + c.sessions, 0)
+      ? [data.channels.reduce((sum, c) => sum + c.sessions, 0)]
+      : [1])
   );
 
   return (
@@ -145,15 +147,22 @@ export default function PostAnalyticsDrawer({
               <div className="rounded-lg border border-border p-3">
                 <h3 className="mb-2 text-xs font-semibold text-text">Lượt xem theo ngày</h3>
                 {data.series.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-text-muted">Chưa có dữ liệu theo ngày.</p>
+                  <p className="py-4 text-center text-xs text-text-muted">
+                    Chưa có dữ liệu theo ngày.
+                  </p>
                 ) : (
                   <div className="flex h-28 items-end gap-1.5">
                     {data.series.map((point) => (
-                      <div key={point.date} className="group flex flex-1 flex-col items-center gap-1">
+                      <div
+                        key={point.date}
+                        className="group flex flex-1 flex-col items-center gap-1"
+                      >
                         <div className="relative flex w-full flex-1 items-end">
                           <div
                             className="w-full rounded-t bg-teal-500/80 transition-all group-hover:bg-teal-500"
-                            style={{ height: `${Math.max(6, (point.pageViews / maxViews) * 100)}%` }}
+                            style={{
+                              height: `${Math.max(6, (point.pageViews / maxViews) * 100)}%`,
+                            }}
                             title={`${point.date}: ${point.pageViews} lượt xem`}
                           />
                         </div>

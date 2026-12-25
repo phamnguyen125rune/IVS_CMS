@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   AlertCircle,
@@ -96,6 +96,7 @@ export default function Contact() {
   });
   const [recruitmentErrors, setRecruitmentErrors] = useState<Record<string, string>>({});
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const cvInputRef = useRef<HTMLInputElement>(null);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   useEffect(() => {
@@ -333,6 +334,7 @@ export default function Contact() {
     });
     setRecruitmentErrors({});
     setCvFile(null);
+    if (cvInputRef.current) cvInputRef.current.value = '';
   };
 
   const setRecruitmentField = (key: keyof typeof recruitment, value: string | boolean) => {
@@ -342,26 +344,26 @@ export default function Contact() {
     }
   };
 
-  const selectCvFile = (file?: File) => {
-    setRecruitmentErrors((prev) => ({ ...prev, cv: '' }));
+  const selectCvFile = (file?: File, input?: HTMLInputElement | null) => {
     if (!file) return;
-    const allowedTypes = [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
-    const allowedExtensions = /\.(pdf|doc|docx)$/i.test(file.name);
-    if (!allowedTypes.includes(file.type) && !allowedExtensions) {
+    const hasPdfExtension = /\.pdf$/i.test(file.name);
+    const hasPdfMimeType = !file.type || file.type.toLowerCase() === 'application/pdf';
+    if (!hasPdfExtension || !hasPdfMimeType) {
       setRecruitmentErrors((prev) => ({
         ...prev,
-        cv: 'CV chỉ hỗ trợ định dạng PDF, DOC hoặc DOCX.',
+        cv: 'Chỉ cho phép tải lên file định dạng PDF (.pdf).',
       }));
       setCvFile(null);
+      if (input) input.value = '';
+      if (cvInputRef.current) cvInputRef.current.value = '';
       return;
     }
+    setRecruitmentErrors((prev) => ({ ...prev, cv: '' }));
     if (file.size > 5 * 1024 * 1024) {
       setRecruitmentErrors((prev) => ({ ...prev, cv: 'Dung lượng CV không được vượt quá 5MB.' }));
       setCvFile(null);
+      if (input) input.value = '';
+      if (cvInputRef.current) cvInputRef.current.value = '';
       return;
     }
     setCvFile(file);
@@ -380,6 +382,12 @@ export default function Contact() {
       nextErrors.phone = 'Số điện thoại không hợp lệ';
     if (!recruitment.position) nextErrors.position = 'Vui lòng chọn vị trí ứng tuyển';
     if (!cvFile) nextErrors.cv = 'Vui lòng tải lên CV';
+    else if (
+      !/\.pdf$/i.test(cvFile.name) ||
+      (cvFile.type && cvFile.type.toLowerCase() !== 'application/pdf')
+    ) {
+      nextErrors.cv = 'Chỉ cho phép tải lên file định dạng PDF (.pdf).';
+    }
     if (!recruitment.consent) nextErrors.consent = 'Bạn cần đồng ý để gửi hồ sơ';
     if (Object.keys(nextErrors).length > 0) {
       setRecruitmentErrors(nextErrors);
@@ -1192,8 +1200,7 @@ export default function Contact() {
                           className="mb-1.5 block text-xs font-medium"
                           style={{ color: 'var(--text-muted)' }}
                         >
-                          Tải CV (PDF, DOC, DOCX - tối đa 5MB){' '}
-                          <span className="text-red-500">*</span>
+                          Tải CV (PDF - tối đa 5MB) <span className="text-red-500">*</span>
                         </label>
                         <label
                           className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center"
@@ -1205,13 +1212,17 @@ export default function Contact() {
                             event.preventDefault();
                             selectCvFile(event.dataTransfer.files?.[0]);
                           }}
+                          onDragOver={(event) => event.preventDefault()}
                         >
                           <input
+                            ref={cvInputRef}
                             name="cv"
                             type="file"
-                            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            accept=".pdf,application/pdf"
                             className="hidden"
-                            onChange={(event) => selectCvFile(event.target.files?.[0])}
+                            onChange={(event) =>
+                              selectCvFile(event.target.files?.[0], event.currentTarget)
+                            }
                           />
                           {cvFile ? (
                             <>
@@ -1230,7 +1241,7 @@ export default function Contact() {
                                 className="mt-2 text-sm"
                                 style={{ color: 'var(--text-secondary)' }}
                               >
-                                Kéo thả hoặc nhấn để chọn CV
+                                Kéo thả hoặc nhấn để chọn file PDF
                               </span>
                             </>
                           )}

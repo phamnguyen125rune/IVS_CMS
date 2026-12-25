@@ -221,7 +221,9 @@ export const DEFAULT_PROJECT_CONTENT: ProjectContentData = {
   technologies: ['Next.js', 'TypeScript', 'Spring Boot', 'PostgreSQL'],
 };
 
-export function normalizeProjectSectionOrder(order?: ProjectSectionKey[] | null): ProjectSectionKey[] {
+export function normalizeProjectSectionOrder(
+  order?: ProjectSectionKey[] | null
+): ProjectSectionKey[] {
   const valid = new Set<ProjectSectionKey>(PROJECT_SECTION_KEYS);
   const result: ProjectSectionKey[] = [];
 
@@ -267,9 +269,9 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
       return structuredClone(DEFAULT_PROJECT_CONTENT);
     }
 
-    const rawSettings = (parsed.settings && typeof parsed.settings === 'object'
-      ? parsed.settings
-      : {}) as Partial<ProjectContentData['settings']>;
+    const rawSettings = (
+      parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}
+    ) as Partial<ProjectContentData['settings']>;
 
     const mergedSettings: ProjectContentData['settings'] = {
       ...DEFAULT_PROJECT_CONTENT.settings,
@@ -285,28 +287,32 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
     const metaItems =
       Array.isArray(parsed.metaItems) && parsed.metaItems.length > 0
         ? parsed.metaItems
-          .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-          .map((item, idx) => ({
-            key: item.key || 'custom',
-            label: typeof item.label === 'string' ? item.label : `Thông số ${idx + 1}`,
-            value: typeof item.value === 'string' ? item.value : '',
-            iconKey: item.iconKey || 'Briefcase',
-            colorTheme: item.colorTheme || 'blue',
-            isActive: item.isActive !== false,
-          }))
+            .filter((item): item is NonNullable<typeof item> =>
+              Boolean(item && typeof item === 'object')
+            )
+            .map((item, idx) => ({
+              key: item.key || 'custom',
+              label: typeof item.label === 'string' ? item.label : `Thông số ${idx + 1}`,
+              value: typeof item.value === 'string' ? item.value : '',
+              iconKey: item.iconKey || 'Briefcase',
+              colorTheme: item.colorTheme || 'blue',
+              isActive: item.isActive !== false,
+            }))
         : structuredClone(DEFAULT_PROJECT_CONTENT.metaItems);
 
     const results = Array.isArray(parsed.results)
       ? parsed.results
-        .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-        .map((item, idx) => ({
-          id: typeof item.id === 'string' && item.id ? item.id : `res-${idx}`,
-          metric: typeof item.metric === 'string' ? item.metric : '',
-          label: typeof item.label === 'string' ? item.label : '',
-          iconKey: item.iconKey,
-          colorTheme: item.colorTheme,
-          isActive: item.isActive !== false,
-        }))
+          .filter((item): item is NonNullable<typeof item> =>
+            Boolean(item && typeof item === 'object')
+          )
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `res-${idx}`,
+            metric: typeof item.metric === 'string' ? item.metric : '',
+            label: typeof item.label === 'string' ? item.label : '',
+            iconKey: item.iconKey,
+            colorTheme: item.colorTheme,
+            isActive: item.isActive !== false,
+          }))
       : [];
 
     const overviewParagraphs = Array.isArray(parsed.overviewParagraphs)
@@ -316,48 +322,50 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
     const normalizeBullets = (list: unknown, prefix: string) =>
       Array.isArray(list)
         ? list
-          .filter((item): item is { id?: string; text?: string; isActive?: boolean } =>
-            Boolean(item && typeof item === 'object')
-          )
-          .map((item, idx) => ({
-            id: typeof item.id === 'string' && item.id ? item.id : `${prefix}-${idx}`,
-            text: typeof item.text === 'string' ? item.text : '',
-            isActive: item.isActive !== false,
-          }))
+            .filter((item): item is { id?: string; text?: string; isActive?: boolean } =>
+              Boolean(item && typeof item === 'object')
+            )
+            .map((item, idx) => ({
+              id: typeof item.id === 'string' && item.id ? item.id : `${prefix}-${idx}`,
+              text: typeof item.text === 'string' ? item.text : '',
+              isActive: item.isActive !== false,
+            }))
         : [];
 
     const gallery = Array.isArray(parsed.gallery)
       ? parsed.gallery
-        .filter((item): item is NonNullable<typeof item> => Boolean(item && typeof item === 'object'))
-        .map((item, idx) => ({
-          id: typeof item.id === 'string' && item.id ? item.id : `img-${idx}`,
-          imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
-          caption: typeof item.caption === 'string' ? item.caption : '',
-          isActive: item.isActive !== false,
-        }))
+          .filter((item): item is NonNullable<typeof item> =>
+            Boolean(item && typeof item === 'object')
+          )
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `img-${idx}`,
+            imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
+            caption: typeof item.caption === 'string' ? item.caption : '',
+            isActive: item.isActive !== false,
+          }))
       : [];
 
     const rawTestimonial = parsed.testimonial;
     const testimonial =
       rawTestimonial && typeof rawTestimonial === 'object'
         ? {
-          quote: typeof rawTestimonial.quote === 'string' ? rawTestimonial.quote : '',
-          author: typeof rawTestimonial.author === 'string' ? rawTestimonial.author : '',
-          role: typeof rawTestimonial.role === 'string' ? rawTestimonial.role : '',
-          company: typeof rawTestimonial.company === 'string' ? rawTestimonial.company : '',
-          avatarUrl: typeof rawTestimonial.avatarUrl === 'string' ? rawTestimonial.avatarUrl : '',
-        }
+            quote: typeof rawTestimonial.quote === 'string' ? rawTestimonial.quote : '',
+            author: typeof rawTestimonial.author === 'string' ? rawTestimonial.author : '',
+            role: typeof rawTestimonial.role === 'string' ? rawTestimonial.role : '',
+            company: typeof rawTestimonial.company === 'string' ? rawTestimonial.company : '',
+            avatarUrl: typeof rawTestimonial.avatarUrl === 'string' ? rawTestimonial.avatarUrl : '',
+          }
         : null;
 
     const technologies = Array.isArray(parsed.technologies)
       ? Array.from(
-        new Set(
-          parsed.technologies
-            .filter((t): t is string => typeof t === 'string')
-            .map((t) => t.trim())
-            .filter(Boolean)
+          new Set(
+            parsed.technologies
+              .filter((t): t is string => typeof t === 'string')
+              .map((t) => t.trim())
+              .filter(Boolean)
+          )
         )
-      )
       : [];
 
     return {
@@ -366,7 +374,8 @@ export function parseProjectContent(contentJson?: string | null): ProjectContent
           ? parsed.schemaVersion
           : CURRENT_PROJECT_SCHEMA_VERSION,
       settings: mergedSettings,
-      metaItems: metaItems.length > 0 ? metaItems : structuredClone(DEFAULT_PROJECT_CONTENT.metaItems),
+      metaItems:
+        metaItems.length > 0 ? metaItems : structuredClone(DEFAULT_PROJECT_CONTENT.metaItems),
       results,
       overviewParagraphs,
       richContentHtml: typeof parsed.richContentHtml === 'string' ? parsed.richContentHtml : '',
