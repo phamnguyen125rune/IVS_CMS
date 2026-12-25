@@ -22,6 +22,10 @@ export default function MediaPage() {
     loading,
     uploading,
     deleting,
+    page,
+    pageSize,
+    total,
+    totalPages,
     pendingDeleteCount,
     uploadFiles,
     deleteMedia,
@@ -30,12 +34,12 @@ export default function MediaPage() {
     cancelDelete,
     downloadMultipleMedia,
     searchAndFilter,
+    changePage,
+    changePageSize,
   } = useMedia();
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-
   const [fileFilter, setFileFilter] = useState<MediaFilter>('all');
-
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
 
   const groupedMedia = useMemo(() => {
@@ -64,13 +68,10 @@ export default function MediaPage() {
     const link = document.createElement('a');
 
     link.href = `/api/v1/media/${item.mediaId}/download`;
-
     link.download = item.fileName;
 
     document.body.appendChild(link);
-
     link.click();
-
     document.body.removeChild(link);
   };
 
@@ -80,13 +81,12 @@ export default function MediaPage() {
 
   const handleFilterChange = (value: MediaFilter) => {
     setFileFilter(value);
-
     searchAndFilter(search, value);
   };
 
   return (
     <div className="media-page">
-      <MediaHeader count={mediaList.length} />
+      <MediaHeader count={total} />
 
       <MediaUploadZone uploading={uploading} onUpload={uploadFiles} />
 
@@ -106,6 +106,13 @@ export default function MediaPage() {
       ) : viewMode === 'grid' ? (
         <MediaGrid
           groups={groupedMedia}
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={changePage}
+          onPageSizeChange={changePageSize}
+          paginationDisabled={loading}
           onPreview={setPreviewFile}
           onDownload={handleDownload}
           onDelete={deleteMedia}
@@ -113,6 +120,13 @@ export default function MediaPage() {
       ) : (
         <MediaList
           mediaList={mediaList}
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={changePage}
+          onPageSizeChange={changePageSize}
+          paginationDisabled={loading}
           onPreview={setPreviewFile}
           onDownload={handleDownload}
           onDelete={deleteMedia}
@@ -128,6 +142,7 @@ export default function MediaPage() {
           onDownload={handleDownload}
         />
       )}
+
       <ConfirmDialog
         open={pendingDeleteCount > 0}
         onClose={cancelDelete}

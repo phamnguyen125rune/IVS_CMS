@@ -24,12 +24,21 @@ export default function MediaUploadZone({ uploading, onUpload }: MediaUploadZone
         ref={inputRef}
         type="file"
         multiple
-        accept="*/*"
+        accept="
+          .jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,
+          .mp4,.webm,.mov,.m4v,.avi,.mkv,
+          image/jpeg,image/png,image/gif,image/webp,image/bmp,image/avif,
+          video/mp4,video/webm,video/quicktime,video/x-m4v,
+          video/x-msvideo,video/x-matroska
+        "
         className="media-upload-zone__input"
         onChange={(e) => {
           if (e.target.files) {
             handleFiles(e.target.files);
           }
+
+          // Cho phép chọn lại cùng một file
+          e.target.value = '';
         }}
       />
 
@@ -63,7 +72,7 @@ export default function MediaUploadZone({ uploading, onUpload }: MediaUploadZone
         </p>
 
         <p className="media-upload-zone__description">
-          Hỗ trợ hình ảnh, GIF, video (MP4, WebM, MOV...) tối đa 10MB
+          Hỗ trợ hình ảnh, GIF và video (MP4, WebM, MOV...) tối đa 10MB
         </p>
 
         {uploading && <p className="media-upload-zone__status">Đang tải file lên...</p>}
