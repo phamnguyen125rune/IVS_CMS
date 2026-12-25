@@ -1,17 +1,24 @@
-import { NextResponse } from 'next/server';
-import { authService } from '@/services/auth.service';
 import { cookies } from 'next/headers';
-import { ApiError } from '@/utils/api-client';
+import { NextResponse } from 'next/server';
+
+import type { AuthResponse } from '@/types';
+import {
+  buildForwardedHeaders,
+  forwardBackendAuthCookies,
+  getOrCreateDeviceId,
+  setSessionCookies,
+} from '@/utils/auth-cookies';
+import { getBackendApiBaseUrl } from '@/utils/backend-url';
 
 const DEFAULT_USER_PASSWORD = '123456';
 
 export async function POST(request: Request) {
-  let loginId = '';
-  let password = '';
   try {
     const body = await request.json();
-    loginId = body.loginId;
-    password = body.password;
+    const loginId = typeof body?.loginId === 'string' ? body.loginId : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const captchaToken = typeof body?.captchaToken === 'string' ? body.captchaToken : undefined;
+
     if (!loginId || !password) {
       return NextResponse.json(
         { message: 'Tên đăng nhập và mật khẩu không được để trống' },
@@ -19,39 +26,59 @@ export async function POST(request: Request) {
       );
     }
 
-    const authData = await authService.login(loginId, password);
-
     const cookieStore = await cookies();
-    cookieStore.set('session_token', authData.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/',
-      maxAge: 8640000,
+    const deviceId = getOrCreateDeviceId(request, cookieStore);
+    const backendUrl = getBackendApiBaseUrl();
+
+    const backendRes = await fetch(`${backendUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: buildForwardedHeaders(request, deviceId),
+      body: JSON.stringify({
+        loginId,
+        password,
+        ...(captchaToken ? { captchaToken } : {}),
+      }),
+      cache: 'no-store',
     });
 
-    const mustChangePassword = password === DEFAULT_USER_PASSWORD;
-    if (mustChangePassword) {
-      cookieStore.set('must_change_password', 'true', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/',
-        maxAge: 8640000,
-      });
-    } else {
-      cookieStore.delete('must_change_password');
+    const payload = await backendRes.json().catch(() => ({}));
+    if (!backendRes.ok) {
+      return NextResponse.json(
+        { message: payload?.message || 'Đăng nhập không thành công' },
+        { status: backendRes.status }
+      );
     }
+
+    const authData = payload as AuthResponse;
+    if (authData.mfaRequired || authData.mfaSetupRequired) {
+      return NextResponse.json({
+        mfaRequired: Boolean(authData.mfaRequired),
+        mfaSetupRequired: Boolean(authData.mfaSetupRequired),
+        mfaTicket: authData.mfaTicket,
+      });
+    }
+
+    if (!authData.access_token) {
+      return NextResponse.json({ message: 'Phản hồi đăng nhập không hợp lệ' }, { status: 500 });
+    }
+
+    const mustChangePassword = password === DEFAULT_USER_PASSWORD;
+    setSessionCookies(
+      cookieStore,
+      authData.access_token,
+      authData.expires_in,
+      'lax',
+      mustChangePassword
+    );
+    forwardBackendAuthCookies(backendRes, cookieStore);
 
     return NextResponse.json({
       user: authData.user,
-      accessToken: authData.access_token,
       mustChangePassword,
+      mfaSetupRecommended: Boolean(authData.mfaSetupRecommended),
+      mfaGraceDeadline: authData.mfaGraceDeadline ?? null,
     });
   } catch (err: unknown) {
-    if (err instanceof ApiError) {
-      return NextResponse.json({ message: err.message }, { status: err.status });
-    }
     const message = err instanceof Error ? err.message : 'Có lỗi kết nối đến máy chủ';
     return NextResponse.json({ message }, { status: 500 });
   }

@@ -1,4 +1,4 @@
-import Menu from '@/components/mock-cms/admin/Menu';
+import Menu from '@/features/admin/menus/MenuPage';
 
 export default function MenuPage() {
   return <Menu />;

@@ -1,6 +1,9 @@
 export interface AuditLog {
   logId: number;
   userId: number | null;
+  deviceId?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
   entityType: string;
   entityId: number | null;
   action: string;
