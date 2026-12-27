@@ -117,8 +117,8 @@ export function useMedia() {
     setPendingDeleteIds(ids);
   };
 
-  const confirmDelete = async () => {
-    if (!pendingDeleteIds?.length || deleting) return;
+  const confirmDelete = async (): Promise<boolean> => {
+    if (!pendingDeleteIds?.length || deleting) return false;
 
     const idsToDelete = [...pendingDeleteIds];
 
@@ -150,6 +150,7 @@ export function useMedia() {
           ? 'Xóa file thành công!'
           : `Đã xóa ${idsToDelete.length} file thành công!`
       );
+      return true;
     } catch (error) {
       console.error('========== DELETE MEDIA FAILED ==========');
       console.error('Media IDs:', idsToDelete);
@@ -158,6 +159,7 @@ export function useMedia() {
       toast.error(
         error instanceof Error ? `Xóa file thất bại: ${error.message}` : 'Xóa file thất bại'
       );
+      return false;
     } finally {
       setLoading(false);
       setDeleting(false);

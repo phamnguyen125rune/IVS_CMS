@@ -1,91 +1,121 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import {
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  CornerUpLeft,
-  Eye,
-  FileText,
-  Loader2,
-  Reply,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { ConfirmDialog, useToast } from '@/components/ui';
-import { FormDetailService } from '@/services/contact.service';
-import type { JobApplication } from '@/types/contact.type';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
+import { AlertCircle, CheckCircle, Clock, Eye, FileText, Reply, RotateCcw } from 'lucide-react';
+
+import {
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  ListTabs,
+  type ListDataGridColumn,
+  type ListExtraAction,
+  type ListSearchField,
+} from '@/components/admin/list-management';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  Input,
+  Modal,
+  Skeleton,
+  SkeletonGroup,
+  useToast,
+  type BadgeVariant,
+} from '@/components/ui';
+import { FormDetailService } from '@/services/contact.service';
+import type { JobApplication, JobApplicationCategory } from '@/types/contact.type';
+import { formatDate } from '@/utils/format';
 
 const PdfViewer = dynamic(() => import('./PdfViewer'), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60">
-      <div className="rounded-lg bg-white p-4">Đang tải trình xem PDF...</div>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60">
+      <div className="rounded-lg bg-surface p-4 text-sm text-text">Đang tải trình xem PDF...</div>
     </div>
   ),
 });
 
-const statusConfig: Record<string, { label: string; className: string; icon: typeof AlertCircle }> =
-  {
-    new: {
-      label: 'Mới',
-      className: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-      icon: AlertCircle,
-    },
-    read: {
-      label: 'Đã xem',
-      className: 'bg-slate-900 text-white',
-      icon: Eye,
-    },
-    replied: {
-      label: 'Đã phản hồi',
-      className: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-      icon: CheckCircle,
-    },
-  };
+type ApplicationTab = 'applications' | 'categories';
+
+const BULK_CONCURRENCY = 10;
+
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; variant: BadgeVariant; icon: typeof AlertCircle }
+> = {
+  new: { label: 'Mới', variant: 'primary', icon: AlertCircle },
+  read: { label: 'Đã xem', variant: 'default', icon: Eye },
+  replied: { label: 'Đã phản hồi', variant: 'success', icon: CheckCircle },
+};
+
+const EMPTY_APP_FILTERS = {
+  search: '',
+  status: 'ALL',
+  fromDate: '',
+  toDate: '',
+};
+
+const EMPTY_CATEGORY_FILTERS = {
+  name: '',
+};
 
 function getStatus(application: JobApplication) {
   return application.status?.toLowerCase() || 'new';
 }
 
-function formatDate(value?: string) {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-export default function JobApplications() {
+export default function JobApplications({
+  initialTab = 'applications',
+}: {
+  initialTab?: ApplicationTab;
+}) {
   const toast = useToast();
+  const categoryFormId = useId();
+
+  const [activeTab, setActiveTab] = useState<ApplicationTab>(initialTab);
   const [items, setItems] = useState<JobApplication[]>([]);
+  const [categories, setCategories] = useState<JobApplicationCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [fromDateInput, setFromDateInput] = useState('');
-  const [toDateInput, setToDateInput] = useState('');
-  const [appliedFromDate, setAppliedFromDate] = useState('');
-  const [appliedToDate, setAppliedToDate] = useState('');
-  const [dateError, setDateError] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const [appFilterValues, setAppFilterValues] = useState<Record<string, string>>(EMPTY_APP_FILTERS);
+  const [appliedAppFilters, setAppliedAppFilters] =
+    useState<Record<string, string>>(EMPTY_APP_FILTERS);
   const [page, setPage] = useState(1);
-  const [pageInput, setPageInput] = useState('1');
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+
+  const [categoryFilterValues, setCategoryFilterValues] =
+    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [appliedCategoryFilters, setAppliedCategoryFilters] =
+    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [categoryPage, setCategoryPage] = useState(1);
+  const [categoryPageSize, setCategoryPageSize] = useState(10);
+
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
   const [view, setView] = useState<JobApplication | null>(null);
-  const [deleteItem, setDeleteItem] = useState<JobApplication | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [previewCv, setPreviewCv] = useState<{ url: string; name: string } | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const [categoryModal, setCategoryModal] = useState<{
+    mode: 'create' | 'edit';
+    item?: JobApplicationCategory;
+  } | null>(null);
+  const [categoryName, setCategoryName] = useState('');
+
+  const isApplicationsTab = activeTab === 'applications';
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -94,104 +124,157 @@ export default function JobApplications() {
       const response = await FormDetailService.getJobApplications({
         page,
         size: pageSize,
-        search: appliedSearch,
-        status: statusFilter,
-        fromDate: appliedFromDate,
-        toDate: appliedToDate,
+        search: appliedAppFilters.search ?? '',
+        status: appliedAppFilters.status ?? 'ALL',
+        fromDate: appliedAppFilters.fromDate ?? '',
+        toDate: appliedAppFilters.toDate ?? '',
       });
       const data = response.data;
       setItems(data?.result ?? []);
       setTotal(data?.meta?.total ?? 0);
       setTotalPages(Math.max(1, data?.meta?.pages ?? 1));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Không thể tải danh sách đơn ứng tuyển.';
-      setError(message);
+      setError(err instanceof Error ? err.message : 'Không thể tải danh sách đơn ứng tuyển.');
       setItems([]);
       setTotal(0);
       setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, appliedSearch, statusFilter, appliedFromDate, appliedToDate]);
+  }, [page, pageSize, appliedAppFilters]);
 
   useEffect(() => {
     void fetchItems();
   }, [fetchItems]);
 
+  const fetchCategories = useCallback(async () => {
+    setCategoriesLoading(true);
+    setCategoriesError(null);
+    try {
+      const res = await FormDetailService.getJobApplicationCategories();
+      setCategories(res.data ?? []);
+    } catch (err: unknown) {
+      setCategoriesError(
+        err instanceof Error ? err.message : 'Không thể tải danh mục đơn ứng tuyển.'
+      );
+      setCategories([]);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    setPageInput(String(page));
-  }, [page]);
+    void fetchCategories();
+  }, [fetchCategories]);
 
-  const applyFilters = () => {
-    if (fromDateInput && toDateInput && fromDateInput > toDateInput) {
-      setDateError('Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.');
-      return;
+  const filteredCategories = useMemo(() => {
+    const keyword = (appliedCategoryFilters.name ?? '').trim().toLowerCase();
+    return categories.filter((cat) => !keyword || cat.categoryName.toLowerCase().includes(keyword));
+  }, [appliedCategoryFilters, categories]);
+
+  const categoryTotalPages = Math.max(1, Math.ceil(filteredCategories.length / categoryPageSize));
+  const paginatedCategories = useMemo(() => {
+    const start = (categoryPage - 1) * categoryPageSize;
+    return filteredCategories.slice(start, start + categoryPageSize);
+  }, [filteredCategories, categoryPage, categoryPageSize]);
+
+  useEffect(() => {
+    if (categoryPage > categoryTotalPages) setCategoryPage(categoryTotalPages);
+  }, [categoryPage, categoryTotalPages]);
+
+  const newCount = items.filter((item) => getStatus(item) === 'new').length;
+
+  useAdminPageHeader({
+    title: 'Quản lý đơn ứng tuyển',
+    description: isApplicationsTab
+      ? `${newCount} đơn ứng tuyển mới chờ xử lý`
+      : 'Danh sách danh mục đơn ứng tuyển',
+  });
+
+  const visibleAppIds = new Set(items.map((item) => item.applicationId));
+  const visibleCategoryIds = new Set(paginatedCategories.map((item) => item.categoryId));
+  const visibleIds = isApplicationsTab ? visibleAppIds : visibleCategoryIds;
+  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
+  const selectedApps = items.filter((item) => validSelectedIds.includes(item.applicationId));
+  const selectedCategories = paginatedCategories.filter((item) =>
+    validSelectedIds.includes(item.categoryId)
+  );
+
+  function clearSelection() {
+    setSelectedIds([]);
+  }
+
+  function handleTabChange(nextTab: string) {
+    clearSelection();
+    setActiveTab(nextTab as ApplicationTab);
+  }
+
+  function handleToggleRow(rowKey: string | number) {
+    const id = Number(rowKey);
+    setSelectedIds((current) => {
+      const active = current.filter((item) => visibleIds.has(item));
+      return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+    });
+  }
+
+  function handleTogglePage(checked: boolean) {
+    if (isApplicationsTab) {
+      setSelectedIds(checked ? items.map((item) => item.applicationId) : []);
+    } else {
+      setSelectedIds(checked ? paginatedCategories.map((item) => item.categoryId) : []);
     }
-    setDateError('');
-    setAppliedSearch(searchInput.trim());
-    setAppliedFromDate(fromDateInput);
-    setAppliedToDate(toDateInput);
-    setPage(1);
-    setPageInput('1');
-  };
-
-  const clearFilters = () => {
-    setSearchInput('');
-    setAppliedSearch('');
-    setFromDateInput('');
-    setToDateInput('');
-    setAppliedFromDate('');
-    setAppliedToDate('');
-    setDateError('');
-    setStatusFilter('ALL');
-    setPage(1);
-    setPageInput('1');
-  };
-
-  const handleSearchSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    applyFilters();
-  };
-
-  const handleStatusFilter = (status: string) => {
-    setStatusFilter(status);
-    setPage(1);
-    setPageInput('1');
-  };
-
-  const handleGoToPage = () => {
-    const requestedPage = Number(pageInput);
-    if (!pageInput.trim() || !Number.isInteger(requestedPage)) {
-      setPageInput(String(page));
-      return;
-    }
-    setPage(Math.min(totalPages, Math.max(1, requestedPage)));
-  };
+  }
 
   const openDetail = async (item: JobApplication) => {
+    setView(item);
+    setDetailLoading(true);
     try {
       const response = await FormDetailService.getJobApplicationById(item.applicationId);
       setView(response.data ?? item);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể tải chi tiết đơn ứng tuyển.');
+    } finally {
+      setDetailLoading(false);
     }
   };
 
-  const updateReplyStatus = async (application: JobApplication) => {
-    const nextStatus = getStatus(application) === 'replied' ? 'read' : 'replied';
+  const handleBulkStatus = async (nextStatus: 'replied' | 'read', targets: JobApplication[]) => {
+    if (actionLoading) {
+      toast.warning('Đang xử lý thao tác khác. Vui lòng đợi.');
+      return;
+    }
+    if (targets.length === 0) {
+      toast.warning('Vui lòng chọn ít nhất một đơn ứng tuyển.');
+      return;
+    }
+
     setActionLoading(true);
     try {
-      const response = await FormDetailService.updateJobApplicationStatus(
-        application.applicationId,
-        nextStatus,
-        nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
-      );
-      if (view?.applicationId === application.applicationId && response.data)
-        setView(response.data);
-      toast.success(
-        nextStatus === 'replied' ? 'Đã cập nhật thành Đã phản hồi.' : 'Đã chuyển về Đã xem.'
-      );
-      await fetchItems();
+      const results = await runInBatches(targets, async (item) => {
+        const response = await FormDetailService.updateJobApplicationStatus(
+          item.applicationId,
+          nextStatus,
+          nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
+        );
+        if (view?.applicationId === item.applicationId && response.data) {
+          setView(response.data);
+        }
+      });
+
+      const succeeded = results.filter((result) => result.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+
+      if (succeeded > 0) {
+        await fetchItems();
+        clearSelection();
+      }
+
+      const label = nextStatus === 'replied' ? 'Đã phản hồi' : 'Chưa phản hồi';
+      if (failed === 0) {
+        toast.success(`Đã cập nhật ${succeeded} đơn ứng tuyển thành ${label}.`);
+      } else {
+        toast.error(`Đã cập nhật ${succeeded} đơn; ${failed} đơn thất bại.`);
+      }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.');
     } finally {
@@ -199,611 +282,641 @@ export default function JobApplications() {
     }
   };
 
-  const remove = async () => {
-    if (!deleteItem) return;
+  const handleRequestPreviewCv = () => {
+    if (selectedApps.length !== 1) {
+      toast.warning('Vui lòng chọn đúng một đơn ứng tuyển để xem CV.');
+      return;
+    }
+    const target = selectedApps[0];
+    if (!target.cvUrl) {
+      toast.warning('Đơn ứng tuyển này chưa có file CV.');
+      return;
+    }
+    setPreviewCv({ url: target.cvUrl, name: target.cvFileName || 'CV ứng viên' });
+  };
+
+  const handleSaveCategory = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedName = categoryName.trim();
+    if (!trimmedName) {
+      toast.error('Vui lòng nhập tên danh mục.');
+      return;
+    }
+
     setActionLoading(true);
     try {
-      await FormDetailService.deleteJobApplication(deleteItem.applicationId);
-      setDeleteItem(null);
-      toast.success('Đã xóa đơn ứng tuyển.');
-      await fetchItems();
+      if (categoryModal?.mode === 'edit' && categoryModal.item) {
+        await FormDetailService.updateJobApplicationCategory(
+          categoryModal.item.categoryId,
+          trimmedName
+        );
+        toast.success('Đã cập nhật danh mục đơn ứng tuyển.');
+      } else {
+        await FormDetailService.createJobApplicationCategory(trimmedName);
+        toast.success('Đã thêm danh mục đơn ứng tuyển.');
+      }
+      setCategoryModal(null);
+      await fetchCategories();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Không thể xóa đơn ứng tuyển.');
+      toast.error(err instanceof Error ? err.message : 'Không thể lưu danh mục đơn ứng tuyển.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  return (
-    <div
-      className="min-h-full space-y-5 p-6"
-      style={{ background: 'var(--background)', color: 'var(--text)' }}
-    >
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-xl font-bold" style={{ color: 'var(--text)' }}>
-            Danh sách đơn ứng tuyển
-          </h1>
-          <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {items.filter((item) => getStatus(item) === 'new').length} đơn ứng tuyển mới chờ xử lý
-          </p>
+  const handleConfirmBulkDelete = async () => {
+    if (validSelectedIds.length === 0 || actionLoading) return;
+    setActionLoading(true);
+    try {
+      const results = await runInBatches(validSelectedIds, async (id) => {
+        if (isApplicationsTab) {
+          await FormDetailService.deleteJobApplication(id);
+        } else {
+          await FormDetailService.deleteJobApplicationCategory(id);
+        }
+      });
+
+      const succeededIds = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : []
+      );
+      const failed = results.length - succeededIds.length;
+      const targetLabel = isApplicationsTab ? 'đơn ứng tuyển' : 'danh mục đơn ứng tuyển';
+
+      if (succeededIds.length > 0) {
+        if (isApplicationsTab) await fetchItems();
+        else await fetchCategories();
+        setSelectedIds((current) =>
+          current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
+        );
+      }
+      setBulkDeleteOpen(false);
+
+      if (failed === 0) {
+        toast.success(`Đã xóa ${succeededIds.length} ${targetLabel}.`);
+      } else if (succeededIds.length === 0) {
+        toast.error(`Không thể xóa ${failed} ${targetLabel} đã chọn.`);
+      } else {
+        toast.error(`Đã xóa ${succeededIds.length} ${targetLabel}; ${failed} mục thất bại.`);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Xóa thất bại.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const appColumns: ListDataGridColumn<JobApplication>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-14',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'candidate',
+      header: 'Ứng viên',
+      align: 'left',
+      className: 'min-w-[220px]',
+      render: (item) => (
+        <div className="min-w-0">
+          <div className="truncate font-medium text-text" title={item.fullName || undefined}>
+            {item.fullName || 'Không có tên'}
+          </div>
+          <div className="truncate text-xs text-text-muted">
+            {item.email || '—'} · {item.phoneNumber || '—'}
+          </div>
         </div>
+      ),
+    },
+    {
+      key: 'applicationCode',
+      header: 'Mã đơn / Vị trí',
+      align: 'left',
+      className: 'min-w-[200px]',
+      render: (item) => (
+        <div className="min-w-0">
+          <div
+            className="truncate font-medium text-text-secondary"
+            title={item.applicationCode || undefined}
+          >
+            {item.applicationCode || '—'}
+          </div>
+          <div
+            className="mt-0.5 truncate text-xs text-text-muted"
+            title={item.position || undefined}
+          >
+            {item.position || '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      align: 'center',
+      className: 'w-36',
+      nowrap: true,
+      render: (item) => {
+        const config = STATUS_CONFIG[getStatus(item)] ?? STATUS_CONFIG.new;
+        const StatusIcon = config.icon;
+        return (
+          <Badge variant={config.variant} className="gap-1">
+            <StatusIcon className="h-3 w-3" aria-hidden="true" />
+            {config.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: 'createdAt',
+      header: 'Thời gian',
+      align: 'center',
+      className: 'w-44',
+      nowrap: true,
+      render: (item) => (
+        <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {formatDate(item.createdAt)}
+        </span>
+      ),
+    },
+  ];
+
+  const categoryColumns: ListDataGridColumn<JobApplicationCategory>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-16',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'categoryName',
+      header: 'Tên danh mục',
+      align: 'left',
+      className: 'min-w-[240px]',
+      render: (item) => (
+        <span className="block truncate font-medium text-text" title={item.categoryName}>
+          {item.categoryName}
+        </span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Ngày tạo',
+      align: 'center',
+      className: 'w-44',
+      nowrap: true,
+      render: (item) => (
+        <span className="text-xs text-text-secondary">
+          {formatDate(item.createdAt ?? undefined)}
+        </span>
+      ),
+    },
+    {
+      key: 'updatedAt',
+      header: 'Ngày cập nhật',
+      align: 'center',
+      className: 'w-44',
+      nowrap: true,
+      render: (item) => (
+        <span className="text-xs text-text-secondary">
+          {formatDate(item.updatedAt ?? undefined)}
+        </span>
+      ),
+    },
+  ];
+
+  const appFilterFields: ListSearchField[] = [
+    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email...' },
+    {
+      name: 'status',
+      label: 'Trạng thái',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả trạng thái' },
+        { value: 'new', label: 'Mới' },
+        { value: 'read', label: 'Đã xem' },
+        { value: 'replied', label: 'Đã phản hồi' },
+      ],
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: appFilterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: appFilterValues.fromDate || undefined,
+    },
+  ];
+
+  const categoryFilterFields: ListSearchField[] = [
+    { name: 'name', label: 'Tên danh mục', type: 'text', placeholder: 'Tìm kiếm theo tên...' },
+  ];
+
+  const extraActions: ListExtraAction[] = isApplicationsTab
+    ? [
+        {
+          key: 'view-cv',
+          label: 'Xem CV',
+          icon: FileText,
+          onClick: handleRequestPreviewCv,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.info,
+        },
+        {
+          key: 'mark-replied',
+          label: 'Đã phản hồi',
+          icon: Reply,
+          onClick: () => {
+            const targets = selectedApps.filter((item) => getStatus(item) !== 'replied');
+            if (selectedApps.length > 0 && targets.length === 0) {
+              toast.warning('Tất cả đơn đã chọn đang ở trạng thái Đã phản hồi.');
+              return;
+            }
+            void handleBulkStatus('replied', targets);
+          },
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.success,
+        },
+        {
+          key: 'mark-read',
+          label: 'Chưa phản hồi',
+          icon: RotateCcw,
+          onClick: () => {
+            const targets = selectedApps.filter((item) => getStatus(item) === 'replied');
+            if (selectedApps.length > 0 && targets.length === 0) {
+              toast.warning('Chỉ có thể chuyển về chưa phản hồi với các đơn Đã phản hồi.');
+              return;
+            }
+            void handleBulkStatus('read', targets);
+          },
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.warningLight,
+        },
+      ]
+    : [];
+
+  const currentError = isApplicationsTab ? error : categoriesError;
+
+  return (
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={validSelectedIds.length}
+          onCreate={
+            !isApplicationsTab
+              ? () => {
+                  setCategoryName('');
+                  setCategoryModal({ mode: 'create' });
+                }
+              : undefined
+          }
+          onView={isApplicationsTab ? () => void openDetail(selectedApps[0]) : undefined}
+          onEdit={
+            !isApplicationsTab
+              ? () => {
+                  setCategoryName(selectedCategories[0].categoryName);
+                  setCategoryModal({ mode: 'edit', item: selectedCategories[0] });
+                }
+              : undefined
+          }
+          onDelete={() => setBulkDeleteOpen(true)}
+          canCreate={!isApplicationsTab}
+          canView={isApplicationsTab && selectedApps.length === 1}
+          canEdit={!isApplicationsTab && selectedCategories.length === 1}
+          canDelete={validSelectedIds.length > 0}
+          extraActions={extraActions}
+        />
       </div>
 
-      <form
-        onSubmit={handleSearchSubmit}
-        className="flex flex-wrap items-center gap-2.5 rounded-xl border p-3"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <div className="relative min-w-[220px] flex-1">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2"
-            style={{ color: 'var(--text-muted)' }}
-          />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Tìm theo tên, email..."
-            className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm"
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
-          />
-        </div>
-        <label
-          className="flex items-center gap-2 text-xs"
-          style={{ color: 'var(--text-secondary)' }}
+      {currentError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-light bg-error-light px-4 py-3 text-sm text-error"
         >
-          Từ ngày
-          <input
-            type="date"
-            value={fromDateInput}
-            max={toDateInput || undefined}
-            onChange={(event) => {
-              setFromDateInput(event.target.value);
-              setDateError('');
-            }}
-            className="rounded-lg border px-2 py-2 text-sm"
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
-          />
-        </label>
-        <label
-          className="flex items-center gap-2 text-xs"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          Đến ngày
-          <input
-            type="date"
-            value={toDateInput}
-            min={fromDateInput || undefined}
-            onChange={(event) => {
-              setToDateInput(event.target.value);
-              setDateError('');
-            }}
-            className="rounded-lg border px-2 py-2 text-sm"
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              borderColor: 'var(--border)',
-            }}
-          />
-        </label>
-        <button
-          type="submit"
-          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold"
-          style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-        >
-          <Search size={15} /> Tìm kiếm
-        </button>
-        {(searchInput.trim() ||
-          fromDateInput ||
-          toDateInput ||
-          appliedSearch ||
-          appliedFromDate ||
-          appliedToDate) && (
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {currentError}
+          </span>
           <button
             type="button"
-            onClick={clearFilters}
-            className="rounded-lg border px-3 py-2 text-xs font-medium"
-            style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            onClick={() => void (isApplicationsTab ? fetchItems() : fetchCategories())}
+            className="shrink-0 font-semibold underline transition-opacity hover:opacity-80"
           >
-            Xóa lọc
+            Thử lại
           </button>
-        )}
-        {dateError && (
-          <p className="basis-full text-xs text-red-600" role="alert">
-            {dateError}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-1">
-          {[
-            { value: 'ALL', label: 'Tất cả' },
-            { value: 'new', label: 'Mới' },
-            { value: 'read', label: 'Đã xem' },
-            { value: 'replied', label: 'Đã phản hồi' },
-          ].map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => handleStatusFilter(item.value)}
-              className="rounded-lg px-3 py-2 text-xs font-medium transition-colors"
-              style={
-                statusFilter === item.value
-                  ? { background: 'var(--primary)', color: 'var(--primary-foreground)' }
-                  : { color: 'var(--text-secondary)' }
-              }
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
-      </form>
+      )}
 
-      <div
-        className="overflow-hidden rounded-xl border"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr
-                className="border-b"
-                style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}
-              >
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Ứng viên
-                </th>
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Mã đơn / Vị trí
-                </th>
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Trạng thái
-                </th>
-                <th
-                  className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Thời gian
-                </th>
-                <th
-                  className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Hành động
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-14">
-                    <div
-                      className="flex flex-col items-center justify-center gap-3"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      <Loader2 size={24} className="animate-spin" />
-                      <span className="text-sm">Đang tải danh sách đơn ứng tuyển...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-sm text-red-600">
-                    {error}
-                  </td>
-                </tr>
-              ) : items.length ? (
-                items.map((item) => {
-                  const config = statusConfig[getStatus(item)] ?? statusConfig.new;
-                  const StatusIcon = config.icon;
-                  return (
-                    <tr
-                      key={item.applicationId}
-                      className="border-t transition-colors"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="font-medium" style={{ color: 'var(--text)' }}>
-                          {item.fullName || 'Không có tên'}
-                        </div>
-                        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          {item.email || '—'} · {item.phoneNumber || '—'}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="max-w-xs truncate font-medium"
-                          style={{ color: 'var(--text-secondary)' }}
-                          title={item.applicationCode}
-                        >
-                          {item.applicationCode || '—'}
-                        </div>
-                        <div
-                          className="mt-1 max-w-xs truncate text-xs"
-                          style={{ color: 'var(--text-muted)' }}
-                          title={item.position}
-                        >
-                          {item.position || '—'}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}
-                        >
-                          <StatusIcon size={12} />
-                          {config.label}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div
-                          className="flex items-center gap-1.5 whitespace-nowrap text-xs"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          <Clock size={11} />
-                          {formatDate(item.createdAt)}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          {item.cvUrl && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPreviewCv({
-                                  url: item.cvUrl!,
-                                  name: item.cvFileName || 'CV ứng viên',
-                                })
-                              }
-                              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-                              style={{
-                                background: 'var(--success-light)',
-                                color: 'var(--success)',
-                              }}
-                              title="Xem CV"
-                            >
-                              <FileText size={14} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => void openDetail(item)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-                            style={{ background: 'var(--info-light)', color: 'var(--primary)' }}
-                            title="Xem chi tiết"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={actionLoading}
-                            onClick={() => void updateReplyStatus(item)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50"
-                            style={{ background: 'var(--success-light)', color: 'var(--success)' }}
-                            title={getStatus(item) === 'replied' ? 'Đã phản hồi' : 'Phản hồi'}
-                          >
-                            <CornerUpLeft size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteItem(item)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-                            style={{ background: 'var(--error-light)', color: 'var(--error)' }}
-                            title="Xóa"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-12 text-center text-sm"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    Không có đơn ứng tuyển nào.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+      <ListSearchFilters
+        fields={isApplicationsTab ? appFilterFields : categoryFilterFields}
+        values={isApplicationsTab ? appFilterValues : categoryFilterValues}
+        tabs={
+          <ListTabs
+            label="Phân loại quản lý đơn ứng tuyển"
+            activeTab={activeTab}
+            onChange={handleTabChange}
+            tabs={[
+              { key: 'applications', label: 'Danh sách đơn', count: total },
+              { key: 'categories', label: 'Danh mục đơn', count: categories.length },
+            ]}
+          />
+        }
+        onChange={(name, value) => {
+          if (isApplicationsTab) setAppFilterValues((prev) => ({ ...prev, [name]: value }));
+          else setCategoryFilterValues((prev) => ({ ...prev, [name]: value }));
+        }}
+        onSearch={() => {
+          clearSelection();
+          if (isApplicationsTab) {
+            if (
+              appFilterValues.fromDate &&
+              appFilterValues.toDate &&
+              appFilterValues.fromDate > appFilterValues.toDate
+            ) {
+              toast.warning('Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.');
+              return;
+            }
+            setAppliedAppFilters({ ...appFilterValues });
+            setPage(1);
+          } else {
+            setAppliedCategoryFilters({ ...categoryFilterValues });
+            setCategoryPage(1);
+          }
+        }}
+        onReset={() => {
+          clearSelection();
+          if (isApplicationsTab) {
+            setAppFilterValues(EMPTY_APP_FILTERS);
+            setAppliedAppFilters(EMPTY_APP_FILTERS);
+            setPage(1);
+          } else {
+            setCategoryFilterValues(EMPTY_CATEGORY_FILTERS);
+            setAppliedCategoryFilters(EMPTY_CATEGORY_FILTERS);
+            setCategoryPage(1);
+          }
+        }}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
+        compactFieldName={isApplicationsTab ? 'search' : 'name'}
+        compactPlaceholder={isApplicationsTab ? 'Tìm theo tên, email...' : 'Tìm kiếm theo tên...'}
+      />
 
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3"
-          style={{ borderColor: 'var(--border-light)' }}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Trang {page} / {totalPages} · {total} hồ sơ
-            </span>
-            <label
-              className="flex items-center gap-2 text-xs"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Hiển thị
-              <select
-                value={pageSize}
-                onChange={(event) => {
-                  setPageSize(Number(event.target.value));
-                  setPage(1);
-                  setPageInput('1');
-                }}
-                className="rounded-lg border px-2 py-1.5 text-sm"
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                {[10, 20, 50, 100, 300, 500].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-              / trang
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-              className="rounded-lg border px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-            >
-              Trước
-            </button>
-            <form
-              className="flex items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                handleGoToPage();
-              }}
-            >
-              <label htmlFor="application-page-number" className="text-xs">
-                Trang
-              </label>
-              <input
-                id="application-page-number"
-                type="number"
-                min={1}
-                max={totalPages}
-                value={pageInput}
-                onChange={(event) => setPageInput(event.target.value)}
-                onBlur={() => {
-                  const requested = Number(pageInput);
-                  if (!pageInput.trim() || !Number.isInteger(requested)) setPageInput(String(page));
-                  else setPageInput(String(Math.min(totalPages, Math.max(1, requested))));
-                }}
-                className="w-16 rounded-lg border px-2 py-1.5 text-sm"
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  borderColor: 'var(--border)',
-                }}
-              />
-              <span className="text-xs">/ {totalPages}</span>
-              <button
-                type="submit"
-                className="rounded-lg border px-3 py-1.5 text-xs"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-              >
-                Đi
-              </button>
-            </form>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-              className="rounded-lg border px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-            >
-              Sau
-            </button>
-          </div>
-        </div>
-      </div>
+      {isApplicationsTab ? (
+        <>
+          <ListDataGrid
+            rows={items}
+            columns={appColumns}
+            rowKey={(item) => item.applicationId}
+            loading={loading}
+            emptyText="Không có đơn ứng tuyển nào."
+            startIndex={(page - 1) * pageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="860px"
+            onToggleRow={handleToggleRow}
+            onTogglePage={handleTogglePage}
+          />
+
+          <ListPagination
+            totalItems={total}
+            page={page}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              setPage(nextPage);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <ListDataGrid
+            rows={paginatedCategories}
+            columns={categoryColumns}
+            rowKey={(item) => item.categoryId}
+            loading={categoriesLoading}
+            emptyText="Chưa có danh mục đơn ứng tuyển."
+            startIndex={(categoryPage - 1) * categoryPageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="640px"
+            onToggleRow={handleToggleRow}
+            onTogglePage={handleTogglePage}
+          />
+
+          <ListPagination
+            totalItems={filteredCategories.length}
+            page={categoryPage}
+            pageSize={categoryPageSize}
+            totalPages={categoryTotalPages}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              setCategoryPageSize(nextSize);
+              setCategoryPage(1);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              setCategoryPage(nextPage);
+            }}
+          />
+        </>
+      )}
 
       {view && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onMouseDown={() => setView(null)}
+        <Modal
+          open
+          onClose={() => setView(null)}
+          size="lg"
+          title="Chi tiết đơn ứng tuyển"
+          description={view.applicationCode || undefined}
+          footer={
+            <>
+              <Button type="button" variant="outline" size="compact" onClick={() => setView(null)}>
+                Đóng
+              </Button>
+              <Button
+                type="button"
+                size="compact"
+                loading={actionLoading}
+                onClick={() =>
+                  void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [view])
+                }
+                style={
+                  getStatus(view) === 'replied'
+                    ? LIST_BUTTON_STYLES.warningLight
+                    : LIST_BUTTON_STYLES.success
+                }
+                className="hover:brightness-90"
+              >
+                {!actionLoading && <Reply className="h-3.5 w-3.5" />}
+                {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+              </Button>
+            </>
+          }
         >
-          <div
-            className="w-full max-w-2xl overflow-hidden rounded-2xl border shadow-2xl"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div
-              className="flex items-center justify-between border-b px-6 py-4"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <div>
-                <h3 className="font-bold">Chi tiết đơn ứng tuyển</h3>
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {view.applicationCode}
-                </p>
-              </div>
-              <button type="button" onClick={() => setView(null)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="max-h-[85vh] space-y-4 overflow-y-auto p-6">
+          {detailLoading ? (
+            <ApplicationDetailSkeleton />
+          ) : (
+            <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {[
-                  ['Họ và tên', view.fullName || '—'],
-                  ['Email', view.email || '—'],
-                  ['Số điện thoại', view.phoneNumber || '—'],
-                  ['Vị trí ứng tuyển', view.position || '—'],
-                  ['Portfolio / LinkedIn / GitHub', view.portfolioUrl || '—'],
-                  ['Mức lương mong muốn', view.expectedSalary || '—'],
-                  ['Mã đơn ứng tuyển', view.applicationCode || '—'],
-                  ['Thời gian gửi', formatDate(view.createdAt)],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-xl border p-3"
-                    style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-                  >
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {label}
-                    </div>
-                    <div className="mt-1 break-words text-sm">
-                      {label === 'Portfolio / LinkedIn / GitHub' && view.portfolioUrl ? (
-                        <a
-                          href={view.portfolioUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ color: 'var(--primary)' }}
-                        >
-                          {view.portfolioUrl}
-                        </a>
-                      ) : (
-                        value
-                      )}
-                    </div>
+                <DetailField label="Họ và tên" value={view.fullName || '—'} />
+                <DetailField label="Email" value={view.email || '—'} />
+                <DetailField label="Số điện thoại" value={view.phoneNumber || '—'} />
+                <DetailField label="Vị trí ứng tuyển" value={view.position || '—'} />
+                <div className="rounded-xl border border-border bg-surface-secondary p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Portfolio / LinkedIn / GitHub
                   </div>
-                ))}
-                <div
-                  className="rounded-xl border p-3"
-                  style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-                >
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Trạng thái
-                  </div>
-                  <div className="mt-1 text-sm">
-                    {statusConfig[getStatus(view)]?.label ?? getStatus(view)}
+                  <div className="mt-1 break-words text-sm font-medium text-text">
+                    {view.portfolioUrl ? (
+                      <a
+                        href={view.portfolioUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline"
+                      >
+                        {view.portfolioUrl}
+                      </a>
+                    ) : (
+                      '—'
+                    )}
                   </div>
                 </div>
+                <DetailField label="Mức lương mong muốn" value={view.expectedSalary || '—'} />
+                <DetailField label="Mã đơn ứng tuyển" value={view.applicationCode || '—'} />
+                <DetailField label="Thời gian gửi" value={formatDate(view.createdAt)} />
+                <DetailField
+                  label="Trạng thái"
+                  value={STATUS_CONFIG[getStatus(view)]?.label ?? getStatus(view)}
+                />
               </div>
+
               <div>
-                <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  CV ứng viên
-                </div>
+                <div className="mb-1 text-xs font-medium text-text-muted">CV ứng viên</div>
                 {view.cvUrl ? (
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4"
-                    style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-                  >
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-surface-secondary p-4">
                     <div className="flex items-center gap-2">
-                      <FileText size={20} style={{ color: 'var(--primary)' }} />
-                      <span className="text-sm">{view.cvFileName || 'CV ứng viên'}</span>
+                      <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
+                      <span className="text-sm text-text">{view.cvFileName || 'CV ứng viên'}</span>
                     </div>
                     <div className="flex gap-2">
-                      <button
+                      <Button
                         type="button"
+                        size="compact"
+                        style={LIST_BUTTON_STYLES.primary}
                         onClick={() =>
                           setPreviewCv({
                             url: view.cvUrl!,
                             name: view.cvFileName || 'CV ứng viên',
                           })
                         }
-                        className="rounded-lg px-3 py-2 text-xs font-semibold"
-                        style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
                       >
                         Xem CV
-                      </button>
+                      </Button>
                       <a
                         href={view.cvUrl}
                         download={view.cvFileName || undefined}
-                        className="rounded-lg border px-3 py-2 text-xs font-semibold"
-                        style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+                        className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-hover"
                       >
                         Tải xuống
                       </a>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                    Chưa có file CV
-                  </div>
+                  <div className="text-sm text-text-muted">Chưa có file CV</div>
                 )}
               </div>
+
               <div>
-                <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+                <div className="mb-1 text-xs font-medium text-text-muted">
                   Giới thiệu ngắn / Ghi chú
                 </div>
-                <div
-                  className="whitespace-pre-wrap rounded-xl border p-3 text-sm"
-                  style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-                >
+                <div className="whitespace-pre-wrap rounded-xl border border-border bg-surface-secondary p-3 text-sm text-text-secondary">
                   {view.note || '—'}
                 </div>
               </div>
+
               {view.consentAccepted && (
-                <div className="text-sm" style={{ color: 'var(--success)' }}>
+                <div className="text-sm text-success">
                   ✓ Đã đồng ý xử lý thông tin cá nhân phục vụ tuyển dụng
                 </div>
               )}
+
               {view.replyMessage && (
                 <div>
-                  <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <div className="mb-1 text-xs font-medium text-text-muted">
                     Nội dung đã phản hồi
                   </div>
-                  <div
-                    className="whitespace-pre-wrap rounded-xl border p-3 text-sm"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
+                  <div className="whitespace-pre-wrap rounded-xl border border-border p-3 text-sm text-text-secondary">
                     {view.replyMessage}
                   </div>
                 </div>
               )}
             </div>
-            <div
-              className="flex justify-end gap-2 border-t px-6 py-4"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <button
-                type="button"
-                onClick={() => setView(null)}
-                className="rounded-xl border px-4 py-2 text-sm"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => void updateReplyStatus(view)}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
-                style={{
-                  background:
-                    getStatus(view) === 'replied' ? 'var(--surface-secondary)' : 'var(--success)',
-                  color:
-                    getStatus(view) === 'replied'
-                      ? 'var(--text-secondary)'
-                      : 'var(--primary-foreground)',
-                }}
-              >
-                <Reply size={14} />
-                {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
-              </button>
-            </div>
-          </div>
-        </div>
+          )}
+        </Modal>
       )}
+
+      {categoryModal && (
+        <Modal
+          open
+          onClose={() => !actionLoading && setCategoryModal(null)}
+          size="sm"
+          title={categoryModal.mode === 'edit' ? 'Sửa danh mục' : 'Thêm danh mục'}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                disabled={actionLoading}
+                onClick={() => setCategoryModal(null)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                form={categoryFormId}
+                size="compact"
+                loading={actionLoading}
+                disabled={!categoryName.trim()}
+                style={LIST_BUTTON_STYLES.primary}
+                className="hover:brightness-90"
+              >
+                {categoryModal.mode === 'edit' ? 'Lưu thay đổi' : 'Thêm danh mục'}
+              </Button>
+            </>
+          }
+        >
+          <form id={categoryFormId} onSubmit={handleSaveCategory}>
+            <Input
+              label="Tên danh mục"
+              autoFocus
+              required
+              maxLength={255}
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              disabled={actionLoading}
+              placeholder="Nhập tên danh mục..."
+            />
+          </form>
+        </Modal>
+      )}
+
       {previewCv && (
         <PdfViewer
           fileUrl={previewCv.url}
@@ -811,17 +924,75 @@ export default function JobApplications() {
           onClose={() => setPreviewCv(null)}
         />
       )}
-      <ConfirmDialog
-        open={deleteItem !== null}
-        title="Xóa đơn ứng tuyển"
-        message={deleteItem ? `Xóa đơn của ${deleteItem.fullName}?` : ''}
-        confirmText={actionLoading ? 'Đang xóa...' : 'Xóa'}
-        cancelText="Hủy"
-        danger
-        loading={actionLoading}
-        onClose={() => setDeleteItem(null)}
-        onConfirm={remove}
-      />
+
+      {bulkDeleteOpen && (
+        <ConfirmDialog
+          open
+          onClose={() => setBulkDeleteOpen(false)}
+          onConfirm={handleConfirmBulkDelete}
+          title={isApplicationsTab ? 'Xóa đơn ứng tuyển' : 'Xóa danh mục đơn ứng tuyển'}
+          message={
+            isApplicationsTab
+              ? `Bạn có chắc muốn xóa ${validSelectedIds.length} đơn ứng tuyển đã chọn?`
+              : `Xóa ${validSelectedIds.length} danh mục đã chọn?`
+          }
+          confirmText="Xác nhận xóa"
+          cancelText="Hủy"
+          danger
+          loading={actionLoading}
+          buttonSize="compact"
+          cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+          confirmButtonStyle={LIST_BUTTON_STYLES.danger}
+        />
+      )}
+    </ListPage>
+  );
+}
+
+function DetailField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface-secondary p-3">
+      <div className="text-xs font-semibold uppercase tracking-wide text-text-muted">{label}</div>
+      <div className="mt-1 break-words text-sm font-medium text-text">{value}</div>
     </div>
   );
+}
+
+function ApplicationDetailSkeleton() {
+  return (
+    <SkeletonGroup label="Đang tải chi tiết đơn ứng tuyển..." className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {Array.from({ length: 8 }, (_, index) => (
+          <div key={index} className="rounded-xl border border-border p-3" aria-hidden="true">
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-24 rounded" />
+            </div>
+            <div className="mt-1 flex h-5 items-center">
+              <Skeleton className="h-4 w-36 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div>
+        <Skeleton className="mb-1 h-3 w-20 rounded" />
+        <Skeleton variant="block" className="h-16 w-full" />
+      </div>
+    </SkeletonGroup>
+  );
+}
+
+async function runInBatches<T>(items: T[], task: (item: T) => Promise<unknown>) {
+  const results: PromiseSettledResult<T>[] = [];
+  for (let offset = 0; offset < items.length; offset += BULK_CONCURRENCY) {
+    const batch = items.slice(offset, offset + BULK_CONCURRENCY);
+    results.push(
+      ...(await Promise.allSettled(
+        batch.map(async (item) => {
+          await task(item);
+          return item;
+        })
+      ))
+    );
+  }
+  return results;
 }

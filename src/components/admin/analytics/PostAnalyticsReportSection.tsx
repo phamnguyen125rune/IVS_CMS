@@ -1,7 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpDown, ChevronDown, Download, ExternalLink, FileSpreadsheet, FileText, Search } from 'lucide-react';
+import { LIST_PAGE_SIZE_OPTIONS } from '@/components/admin/list-management';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Search,
+} from 'lucide-react';
 
 import type { PostAnalyticsReportItem, PostAnalyticsReportResponse } from '@/types/analytics.type';
 
@@ -15,7 +24,9 @@ function formatSec(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export default function PostAnalyticsReportSection({ onSelectPost }: PostAnalyticsReportSectionProps) {
+export default function PostAnalyticsReportSection({
+  onSelectPost,
+}: PostAnalyticsReportSectionProps) {
   const [data, setData] = useState<PostAnalyticsReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -215,16 +226,28 @@ export default function PostAnalyticsReportSection({ onSelectPost }: PostAnalyti
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-text-muted">
           <span>
-            Tổng bài viết: <strong className="text-sm font-semibold tabular-nums text-text">{data?.totalElements ?? 0}</strong>
+            Tổng bài viết:{' '}
+            <strong className="text-sm font-semibold tabular-nums text-text">
+              {data?.totalElements ?? 0}
+            </strong>
           </span>
           <span>
-            Lượt xem: <strong className="text-sm font-semibold tabular-nums text-text">{summary.views.toLocaleString()}</strong>
+            Lượt xem:{' '}
+            <strong className="text-sm font-semibold tabular-nums text-text">
+              {summary.views.toLocaleString()}
+            </strong>
           </span>
           <span>
-            Người dùng: <strong className="text-sm font-semibold tabular-nums text-text">{summary.users.toLocaleString()}</strong>
+            Người dùng:{' '}
+            <strong className="text-sm font-semibold tabular-nums text-text">
+              {summary.users.toLocaleString()}
+            </strong>
           </span>
           <span>
-            TG đọc TB: <strong className="text-sm font-semibold tabular-nums text-text">{formatSec(summary.avgTime)}</strong>
+            TG đọc TB:{' '}
+            <strong className="text-sm font-semibold tabular-nums text-text">
+              {formatSec(summary.avgTime)}
+            </strong>
           </span>
         </div>
 
@@ -447,9 +470,11 @@ export default function PostAnalyticsReportSection({ onSelectPost }: PostAnalyti
             }}
             className="rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text outline-none"
           >
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
+            {LIST_PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
           </select>
           <span>bài viết / trang · Tổng {data?.totalElements ?? 0} bài</span>
         </div>

@@ -1,8 +1,7 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  UserAvatarResponse,
   UserCreateRequest,
   UserFormValues,
   UserPaginationResponse,
@@ -19,9 +18,25 @@ export const DEFAULT_USER_PASSWORD = '123456';
 /** Ba tab của màn Quản lý Nhân sự. */
 export type UserTab = 'users' | 'customers' | 'deleted';
 
+export interface UserListFilters extends Record<string, string> {
+  fullName: string;
+  account: string;
+  employeeCode: string;
+  gender: string;
+  status: string;
+  role: string;
+}
+
 const PAGE_FETCH_SIZE = 100;
-const ACCEPTED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+const BULK_ACTION_CONCURRENCY = 10;
+const EMPTY_FILTERS: UserListFilters = {
+  fullName: '',
+  account: '',
+  employeeCode: '',
+  gender: 'ALL',
+  status: 'ALL',
+  role: 'ALL',
+};
 
 const EMPTY_FORM: UserFormValues = {
   fullName: '',
@@ -33,12 +48,12 @@ const EMPTY_FORM: UserFormValues = {
   avatarUrl: '',
 };
 
-export type UserConfirmAction =
-  | { type: 'status'; user: UserResponse }
-  | { type: 'reset-password'; user: UserResponse }
-  | { type: 'soft-delete'; user: UserResponse }
-  | { type: 'restore'; user: UserResponse }
-  | { type: 'hard-delete'; user: UserResponse };
+export type UserBulkAction = 'lock' | 'unlock' | 'reset-password' | 'restore';
+
+export interface UserBulkActionResult {
+  succeededIds: number[];
+  failed: number;
+}
 
 export function useUsers() {
   const toast = useToast();
@@ -47,9 +62,8 @@ export function useUsers() {
   const [roles, setRoles] = useState<UserRoleOption[]>([]);
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
 
-  const [searchInput, setSearchInput] = useState('');
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [filterValues, setFilterValues] = useState<UserListFilters>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<UserListFilters>(EMPTY_FILTERS);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [showDeleted, setShowDeleted] = useState(false);
@@ -61,11 +75,8 @@ export function useUsers() {
   const [detailUser, setDetailUser] = useState<UserResponse | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<UserConfirmAction | null>(null);
-
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
@@ -137,7 +148,7 @@ export function useUsers() {
 
   const activeTab: UserTab = showDeleted ? 'deleted' : userTab;
 
-  // Tab "Người dùng" = nhân sự (không phải Customer), tab "Khách hàng" = vai trò Customer
+  // Tab "Nhân viên" = nhân sự (không phải Customer), tab "Khách hàng" = vai trò Customer
   const staffUsers = useMemo(() => users.filter((user) => !isCustomer(user)), [users]);
   const customerUsers = useMemo(() => users.filter(isCustomer), [users]);
   const visibleUsers = showDeleted
@@ -171,22 +182,36 @@ export function useUsers() {
   }, [roles, showDeleted, visibleUsers]);
 
   const filteredUsers = useMemo(() => {
-    const keyword = searchKeyword.trim().toLowerCase();
+    const fullName = appliedFilters.fullName.trim().toLowerCase();
+    const account = appliedFilters.account.trim().toLowerCase();
+    const employeeCode = appliedFilters.employeeCode.trim().toLowerCase();
 
     return visibleUsers.filter((user) => {
-      const matchesKeyword =
-        !keyword ||
-        user.fullName.toLowerCase().includes(keyword) ||
-        user.email.toLowerCase().includes(keyword) ||
-        (user.employeeCode || '').toLowerCase().includes(keyword) ||
-        (user.phoneNumber || '').toLowerCase().includes(keyword);
-
+      const matchesName = !fullName || user.fullName.toLowerCase().includes(fullName);
+      const matchesAccount =
+        !account ||
+        user.email.toLowerCase().includes(account) ||
+        (user.phoneNumber || '').toLowerCase().includes(account);
+      const matchesEmployeeCode =
+        !employeeCode || (user.employeeCode || '').toLowerCase().includes(employeeCode);
+      const matchesGender =
+        appliedFilters.gender === 'ALL' || user.gender === appliedFilters.gender;
+      const matchesStatus =
+        appliedFilters.status === 'ALL' ||
+        (appliedFilters.status === 'ACTIVE' ? user.isActive : !user.isActive);
       const matchesRole =
-        roleFilter === 'ALL' || String(user.role?.roleId ?? '') === String(roleFilter);
+        appliedFilters.role === 'ALL' || String(user.role?.roleId ?? '') === appliedFilters.role;
 
-      return matchesKeyword && matchesRole;
+      return (
+        matchesName &&
+        matchesAccount &&
+        matchesEmployeeCode &&
+        matchesGender &&
+        matchesStatus &&
+        matchesRole
+      );
     });
-  }, [roleFilter, searchKeyword, visibleUsers]);
+  }, [appliedFilters, visibleUsers]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / rowsPerPage));
   const paginatedUsers = filteredUsers.slice(
@@ -203,9 +228,8 @@ export function useUsers() {
   }, []);
 
   const resetFilters = useCallback(() => {
-    setSearchInput('');
-    setSearchKeyword('');
-    setRoleFilter('ALL');
+    setFilterValues(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
     setCurrentPage(1);
   }, []);
 
@@ -254,7 +278,7 @@ export function useUsers() {
     setForm((current) => ({ ...current, ...patch }));
   }
 
-  async function submitUser(event: FormEvent<HTMLFormElement>) {
+  async function submitUser(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
     clearFeedback();
 
@@ -263,12 +287,13 @@ export function useUsers() {
 
     if (!fullName) {
       setError('Họ và tên không được để trống');
-      return;
+      return false;
     }
     if (!email) {
       setError('Email không được để trống');
-      return;
+      return false;
     }
+    const wasCreated = !editingUser;
     setSaving(true);
     try {
       if (editingUser) {
@@ -305,108 +330,21 @@ export function useUsers() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        toast.success(`Đã tạo người dùng ${fullName}. Mật khẩu mặc định: ${DEFAULT_USER_PASSWORD}`);
+        toast.success(`Đã tạo nhân viên ${fullName}. Mật khẩu mặc định: ${DEFAULT_USER_PASSWORD}`);
       }
 
       setFormOpen(false);
       setEditingUser(null);
       await Promise.all([loadUsers(), loadDeletedUsers()]);
+      if (wasCreated) {
+        setShowDeleted(false);
+        setUserTab('users');
+        resetFilters();
+      }
+      return wasCreated;
     } catch (submitError) {
       setError(getErrorMessage(submitError, 'Không lưu được người dùng'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function uploadEditingAvatar(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !editingUser) return;
-
-    if (!ACCEPTED_AVATAR_TYPES.has(file.type)) {
-      setError('Ảnh đại diện chỉ hỗ trợ JPEG, PNG, GIF hoặc WebP');
-      return;
-    }
-    if (file.size > MAX_AVATAR_SIZE) {
-      setError('Ảnh đại diện không được vượt quá 5MB');
-      return;
-    }
-
-    setUploadingAvatar(true);
-    clearFeedback();
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const data = await requestJson<UserAvatarResponse>(
-        `/api/users/${editingUser.userId}/avatar`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      updateForm({ avatarUrl: data.avatarUrl });
-      setEditingUser((current) => (current ? { ...current, avatarUrl: data.avatarUrl } : current));
-      setUsers((current) =>
-        current.map((user) =>
-          user.userId === editingUser.userId ? { ...user, avatarUrl: data.avatarUrl } : user
-        )
-      );
-      toast.success(`Đã cập nhật ảnh đại diện của ${editingUser.fullName}`);
-    } catch (uploadError) {
-      setError(getErrorMessage(uploadError, 'Không upload được ảnh đại diện'));
-    } finally {
-      setUploadingAvatar(false);
-    }
-  }
-
-  async function executeConfirmAction() {
-    if (!confirmAction) return;
-
-    const { type, user } = confirmAction;
-    setSaving(true);
-    clearFeedback();
-
-    try {
-      if (type === 'status') {
-        const status: UserStatus = user.isActive ? 'LOCKED' : 'ACTIVE';
-        await requestJson(`/api/users/${user.userId}/status`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status }),
-        });
-        toast.success(
-          `${status === 'ACTIVE' ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${user.fullName}`
-        );
-        await loadUsers();
-      }
-
-      if (type === 'reset-password') {
-        await requestJson(`/api/users/${user.userId}/reset-password`, { method: 'PUT' });
-        toast.success(`Đã reset mật khẩu của ${user.fullName} về ${DEFAULT_USER_PASSWORD}`);
-      }
-
-      if (type === 'soft-delete') {
-        await requestJson(`/api/users/${user.userId}`, { method: 'DELETE' });
-        toast.success(`Đã xóa mềm tài khoản ${user.fullName}`);
-        await Promise.all([loadUsers(), loadDeletedUsers()]);
-      }
-
-      if (type === 'restore') {
-        await requestJson(`/api/users/${user.userId}/restore`, { method: 'PUT' });
-        toast.success(`Đã khôi phục tài khoản ${user.fullName}`);
-        await Promise.all([loadUsers(), loadDeletedUsers()]);
-      }
-
-      if (type === 'hard-delete') {
-        await requestJson(`/api/users/${user.userId}/hard`, { method: 'DELETE' });
-        toast.success(`Đã xóa vĩnh viễn tài khoản ${user.fullName}`);
-        await loadDeletedUsers();
-      }
-
-      setConfirmAction(null);
-    } catch (actionError) {
-      setError(getErrorMessage(actionError, 'Thao tác với người dùng thất bại'));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -427,20 +365,150 @@ export function useUsers() {
     clearFeedback();
   }
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSearchKeyword(searchInput.trim());
-    setCurrentPage(1);
+  function updateFilter(name: keyof UserListFilters, value: string) {
+    setFilterValues((current) => ({ ...current, [name]: value }));
   }
 
-  function clearSearch() {
-    setSearchInput('');
-    setSearchKeyword('');
+  function submitSearch() {
+    setAppliedFilters({ ...filterValues });
     setCurrentPage(1);
   }
 
   function isSecurityActionDisabled(user: UserResponse) {
     return currentUser?.userId === user.userId || isSuperAdmin(user);
+  }
+
+  async function executeBulkAction(userIds: number[], action: UserBulkAction) {
+    setSaving(true);
+    clearFeedback();
+
+    try {
+      const uniqueIds = Array.from(new Set(userIds));
+      const source = action === 'restore' ? deletedUsers : users;
+      const selectedUsers = source.filter((item) => uniqueIds.includes(item.userId));
+
+      if (
+        uniqueIds.length === 0 ||
+        uniqueIds.length !== userIds.length ||
+        selectedUsers.length !== uniqueIds.length ||
+        (action !== 'restore' && selectedUsers.some(isSecurityActionDisabled))
+      ) {
+        throw new Error('Danh sách chọn không hợp lệ hoặc có tài khoản không thể thao tác');
+      }
+
+      const results: PromiseSettledResult<number>[] = [];
+      for (let offset = 0; offset < selectedUsers.length; offset += BULK_ACTION_CONCURRENCY) {
+        const batch = selectedUsers.slice(offset, offset + BULK_ACTION_CONCURRENCY);
+        results.push(
+          ...(await Promise.allSettled(
+            batch.map(async (item) => {
+              if (action === 'lock' || action === 'unlock') {
+                const status: UserStatus = action === 'lock' ? 'LOCKED' : 'ACTIVE';
+                await requestJson(`/api/users/${item.userId}/status`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status }),
+                });
+              } else {
+                const endpoint =
+                  action === 'restore'
+                    ? `/api/users/${item.userId}/restore`
+                    : `/api/users/${item.userId}/reset-password`;
+                await requestJson(endpoint, { method: 'PUT' });
+              }
+
+              return item.userId;
+            })
+          ))
+        );
+      }
+
+      const succeededIds = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : []
+      );
+      const failed = results.length - succeededIds.length;
+
+      if (succeededIds.length > 0) {
+        try {
+          if (action === 'lock' || action === 'unlock') await loadUsers();
+          if (action === 'restore') await Promise.all([loadUsers(), loadDeletedUsers()]);
+        } catch (refreshError) {
+          setError(
+            getErrorMessage(
+              refreshError,
+              'Thao tác đã hoàn tất nhưng không làm mới được danh sách người dùng'
+            )
+          );
+        }
+      }
+
+      const successMessage =
+        action === 'lock'
+          ? `Đã khóa ${succeededIds.length} tài khoản`
+          : action === 'unlock'
+            ? `Đã mở khóa ${succeededIds.length} tài khoản`
+            : action === 'reset-password'
+              ? `Đã đặt lại mật khẩu cho ${succeededIds.length} tài khoản về ${DEFAULT_USER_PASSWORD}`
+              : `Đã khôi phục ${succeededIds.length} tài khoản`;
+
+      if (failed === 0) {
+        toast.success(successMessage);
+      } else {
+        toast.error(
+          `${successMessage}; ${failed} tài khoản thất bại. Vui lòng kiểm tra và thử lại.`
+        );
+      }
+
+      return { succeededIds, failed } satisfies UserBulkActionResult;
+    } catch (actionError) {
+      setError(getErrorMessage(actionError, 'Thao tác với người dùng thất bại'));
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteSelectedUsers(userIds: number[], permanently: boolean) {
+    setSaving(true);
+    try {
+      const source = permanently ? deletedUsers : users;
+      const selectedUsers = source.filter((item) => userIds.includes(item.userId));
+
+      if (selectedUsers.length !== userIds.length || selectedUsers.some(isSecurityActionDisabled)) {
+        throw new Error('Danh sách chọn không hợp lệ hoặc có tài khoản không thể xóa');
+      }
+
+      const results = await Promise.allSettled(
+        selectedUsers.map((item) =>
+          requestJson(`/api/users/${item.userId}${permanently ? '/hard' : ''}`, {
+            method: 'DELETE',
+          })
+        )
+      );
+      const succeeded = results.filter((result) => result.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+
+      await Promise.all([loadUsers(), loadDeletedUsers()]);
+
+      if (failed === 0) {
+        toast.success(
+          permanently
+            ? `Đã xóa vĩnh viễn ${succeeded} tài khoản`
+            : `Đã chuyển ${succeeded} tài khoản vào danh sách đã xóa`
+        );
+      } else {
+        toast.error(
+          `Đã xóa ${succeeded} mục; ${failed} mục thất bại. Vui lòng kiểm tra và thử lại.`
+        );
+      }
+
+      return { succeeded, failed };
+    } catch (deleteError) {
+      setError(getErrorMessage(deleteError, 'Không thể xóa các tài khoản đã chọn'));
+      return null;
+    } finally {
+      setSaving(false);
+    }
   }
 
   return {
@@ -451,9 +519,7 @@ export function useUsers() {
     filteredUsers,
     paginatedUsers,
     totalPages,
-    searchInput,
-    searchKeyword,
-    roleFilter,
+    filterValues,
     rowsPerPage,
     currentPage,
     showDeleted,
@@ -464,30 +530,27 @@ export function useUsers() {
     detailUser,
     detailOpen,
     detailLoading,
-    confirmAction,
     loading,
     saving,
-    uploadingAvatar,
     error,
-    setSearchInput,
-    setRoleFilter,
     setRowsPerPage,
     setCurrentPage,
     setFormOpen,
-    setConfirmAction,
     openCreateModal,
     openEditModal,
     openDetail,
     closeDetail,
     updateForm,
     submitUser,
-    uploadEditingAvatar,
-    executeConfirmAction,
+    executeBulkAction,
     toggleDeletedView,
     selectTab,
+    updateFilter,
     submitSearch,
-    clearSearch,
+    resetFilters,
     isSecurityActionDisabled,
+    deleteSelectedUsers,
+    clearFeedback,
   };
 }
 

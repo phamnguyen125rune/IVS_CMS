@@ -1,10 +1,12 @@
 import { apiFetch } from '@/utils/api-client';
 import type {
+  AdminContentPadding,
   AppearanceConfig,
   AppearanceFontFamily,
   LayoutPreset,
   ThemeMode,
 } from '@/types/appearance.type';
+import { DEFAULT_APPEARANCE } from '@/types/appearance.type';
 
 interface AppearanceResponse {
   statusCode: number;
@@ -14,6 +16,7 @@ interface AppearanceResponse {
 
 function getAppearanceData(response: AppearanceResponse): AppearanceConfig {
   const config = response?.data;
+  const adminContentPadding = config?.adminContentPadding ?? DEFAULT_APPEARANCE.adminContentPadding;
   const valid =
     config &&
     (['light', 'dark'] as ThemeMode[]).includes(config.themeMode) &&
@@ -21,12 +24,35 @@ function getAppearanceData(response: AppearanceResponse): AppearanceConfig {
     (['plusJakarta', 'system', 'serif', 'mono'] as AppearanceFontFamily[]).includes(
       config.fontFamily
     ) &&
-    (['compact', 'standard', 'wide'] as LayoutPreset[]).includes(config.layoutPreset);
+    (['compact', 'standard', 'wide'] as LayoutPreset[]).includes(config.layoutPreset) &&
+    isAdminContentPadding(adminContentPadding);
 
   if (!valid) {
     throw new Error('Backend trả về cấu hình giao diện không hợp lệ.');
   }
-  return config;
+  return { ...config, adminContentPadding };
+}
+
+function isAdminContentPadding(value: unknown): value is AdminContentPadding {
+  if (typeof value !== 'object' || value === null) return false;
+
+  const isValidPadding = (padding: unknown) => {
+    if (typeof padding !== 'object' || padding === null) return false;
+    if (!('horizontal' in padding) || !('vertical' in padding)) return false;
+
+    return [padding.horizontal, padding.vertical].every(
+      (side) => typeof side === 'number' && Number.isInteger(side) && side >= 0 && side <= 128
+    );
+  };
+
+  return (
+    'mobile' in value &&
+    isValidPadding(value.mobile) &&
+    'tablet' in value &&
+    isValidPadding(value.tablet) &&
+    'desktop' in value &&
+    isValidPadding(value.desktop)
+  );
 }
 
 export const appearanceService = {
