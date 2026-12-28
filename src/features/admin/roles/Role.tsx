@@ -87,7 +87,7 @@ export default function RoleManagement() {
               color: 'var(--text)',
             }}
           >
-            Quản lý nhóm nhân sự
+            Quản lý nhóm Tài khoản
           </h1>
 
           <p

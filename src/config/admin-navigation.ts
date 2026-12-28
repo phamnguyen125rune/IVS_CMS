@@ -74,9 +74,9 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
       },
       {
         id: 'hr-roles',
-        label: 'Quản lý Nhóm nhân sự',
+        label: 'Quản lý Nhóm Tài khoản',
         icon: GroupIcon,
-        path: '/admin/nhom-nhan-su',
+        path: '/admin/nhom-tai-khoan',
         apiLink: 'role',
         requiresPermission: true,
       },
