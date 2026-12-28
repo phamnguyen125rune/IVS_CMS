@@ -8,7 +8,6 @@ import { Media } from '@/types/media.type';
 import { isVideo } from '@/features/admin/media/utils/media-file';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_DELETE_VIDEO = 2;
 const DEFAULT_PAGE_SIZE = 5;
 const ALLOWED_PAGE_SIZES = [5, 10, 20, 50, 100];
 
@@ -191,15 +190,6 @@ export function useMedia() {
 
   const deleteMultipleMedia = async (ids: number[]) => {
     if (ids.length === 0) return;
-
-    const videoIds = ids.filter((id) =>
-      mediaList.some((item) => item.mediaId === id && isVideo(item))
-    );
-
-    if (videoIds.length > MAX_DELETE_VIDEO) {
-      toast.error(`Mỗi lần chỉ được xóa tối đa ${MAX_DELETE_VIDEO} video!`);
-      return;
-    }
 
     setPendingDeleteIds(ids);
   };

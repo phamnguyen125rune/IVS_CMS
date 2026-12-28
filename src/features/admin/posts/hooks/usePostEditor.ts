@@ -10,7 +10,7 @@ import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
-import type { Media, MediaResponse } from '@/types/media.type';
+import type { Media } from '@/types/media.type';
 import type {
   PostStatus,
   ReqPostCreateDTO,
@@ -59,6 +59,11 @@ export function usePostEditor() {
   const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
   const [mediaItems, setMediaItems] = useState<Media[]>([]);
   const [mediaTarget, setMediaTarget] = useState<PostMediaTarget>('featured');
+  const [mediaKeyword, setMediaKeyword] = useState('');
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaPageSize, setMediaPageSize] = useState(5);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
   const [loadingPost, setLoadingPost] = useState(Boolean(id));
@@ -228,25 +233,70 @@ export function usePostEditor() {
     }
   };
 
-  const fetchMediaLibrary = async () => {
-    setLoadingMedia(true);
-    setFormError('');
-    try {
-      const response = await apiFetch<MediaResponse>('/api/v1/media?fileType=image');
-      const items = Array.isArray(response) ? response : response.data || response.result || [];
-      setMediaItems(Array.isArray(items) ? items : []);
-    } catch (error) {
-      setMediaItems([]);
-      setFormError(error instanceof Error ? error.message : 'Không thể tải thư viện ảnh.');
-    } finally {
-      setLoadingMedia(false);
-    }
-  };
+  useEffect(() => {
+    if (!isMediaModalOpen) return;
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      setLoadingMedia(true);
+
+      try {
+        const query = new URLSearchParams({
+          fileType: 'image',
+          keyword: mediaKeyword.trim(),
+          page: String(mediaPage),
+          size: String(mediaPageSize),
+        });
+
+        const response = await apiFetch<{
+          result?: Media[];
+          data?: Media[];
+          meta?: {
+            total?: number;
+            pages?: number;
+          };
+        }>(`/api/v1/media?${query.toString()}`);
+
+        if (cancelled) return;
+
+        const items = Array.isArray(response.result)
+          ? response.result
+          : Array.isArray(response.data)
+            ? response.data
+            : [];
+
+        const total = response.meta?.total ?? items.length;
+        const totalPages = response.meta?.pages ?? Math.max(1, Math.ceil(total / mediaPageSize));
+
+        setMediaItems(items);
+        setMediaTotal(total);
+        setMediaTotalPages(totalPages);
+      } catch (error) {
+        if (cancelled) return;
+
+        setMediaItems([]);
+        setMediaTotal(0);
+        setMediaTotalPages(1);
+
+        setFormError(error instanceof Error ? error.message : 'Không thể tải thư viện ảnh.');
+      } finally {
+        if (!cancelled) setLoadingMedia(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isMediaModalOpen, mediaKeyword, mediaPage, mediaPageSize]);
 
   const openMediaLibrary = (target: PostMediaTarget) => {
     setMediaTarget(target);
+    setMediaKeyword('');
+    setMediaPage(1);
+    setMediaPageSize(5);
     setIsMediaModalOpen(true);
-    void fetchMediaLibrary();
   };
 
   const closeMediaLibrary = () => {
@@ -386,6 +436,11 @@ export function usePostEditor() {
     showTagDropdown,
     isMediaModalOpen,
     mediaItems,
+    mediaKeyword,
+    mediaPage,
+    mediaPageSize,
+    mediaTotal,
+    mediaTotalPages,
     featuredImageUrl,
     formError,
     loadingPost,
@@ -400,6 +455,9 @@ export function usePostEditor() {
     navigate,
     setTagSearch,
     setShowTagDropdown,
+    setMediaKeyword,
+    setMediaPage,
+    setMediaPageSize,
     setUploadingContentImage,
     setShowSeo,
     setIsFullscreen,

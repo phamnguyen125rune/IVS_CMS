@@ -250,6 +250,20 @@ export default function PostEditor() {
         open={editor.isMediaModalOpen}
         loading={editor.loadingMedia}
         items={editor.mediaItems}
+        keyword={editor.mediaKeyword}
+        page={editor.mediaPage}
+        pageSize={editor.mediaPageSize}
+        total={editor.mediaTotal}
+        totalPages={editor.mediaTotalPages}
+        onKeywordChange={(value) => {
+          editor.setMediaKeyword(value);
+          editor.setMediaPage(1);
+        }}
+        onPageChange={editor.setMediaPage}
+        onPageSizeChange={(value) => {
+          editor.setMediaPageSize(value);
+          editor.setMediaPage(1);
+        }}
         onClose={editor.closeMediaLibrary}
         onSelect={editor.handleSelectFromLibrary}
       />

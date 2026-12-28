@@ -46,7 +46,6 @@ export default function CollaboratorTable({
               <th className="stt-column">STT</th>
               <th>Hình ảnh</th>
               <th>Tên</th>
-              <th>Ngày tạo</th>
               <th className="action-column">Thao tác</th>
             </tr>
           </thead>
@@ -54,13 +53,13 @@ export default function CollaboratorTable({
           <tbody>
             {loading && collaborators.length === 0 ? (
               <tr>
-                <td colSpan={6} className="empty-cell">
+                <td colSpan={5} className="empty-cell">
                   Đang tải dữ liệu...
                 </td>
               </tr>
             ) : collaborators.length === 0 ? (
               <tr>
-                <td colSpan={6} className="empty-cell">
+                <td colSpan={5} className="empty-cell">
                   Chưa có đối tác nào
                 </td>
               </tr>
@@ -99,12 +98,6 @@ export default function CollaboratorTable({
 
                   <td>
                     <span className="collab-name">{collaborator.collabName}</span>
-                  </td>
-
-                  <td>
-                    {collaborator.createdAt
-                      ? new Date(collaborator.createdAt).toLocaleDateString('vi-VN')
-                      : '-'}
                   </td>
 
                   <td>

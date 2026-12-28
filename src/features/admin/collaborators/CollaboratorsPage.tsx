@@ -17,24 +17,31 @@ import CollaboratorMediaModal from './components/CollaboratorMediaModal';
 
 export default function Collaborator() {
   const toast = useToast();
+
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [form, setForm] = useState<CollaboratorForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [showModal, setShowModal] = useState(false);
   const [showMediaModal, setShowMediaModal] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
 
   const [columnsPerRow, setColumnsPerRow] = useState(4);
-
   const [loading, setLoading] = useState(false);
-  const [mediaLoading, setMediaLoading] = useState(false);
 
+  const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaList, setMediaList] = useState<Media[]>([]);
+  const [mediaKeyword, setMediaKeyword] = useState('');
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaPageSize, setMediaPageSize] = useState(5);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
+
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Collaborator | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const mediaPageSizeOptions = [5, 10, 20, 50, 100];
 
   const fetchCollaborators = async () => {
     try {
@@ -65,32 +72,66 @@ export default function Collaborator() {
     fetchCollaborators();
   }, []);
 
-  const loadMedia = async () => {
-    try {
-      setMediaLoading(true);
+  // Load Media theo tìm kiếm và phân trang
+  useEffect(() => {
+    if (!showMediaModal) return;
 
-      const response = await fetch('/api/v1/media');
+    let cancelled = false;
 
-      if (!response.ok) {
-        throw new Error('Không thể lấy danh sách media');
+    const timer = setTimeout(async () => {
+      try {
+        setMediaLoading(true);
+
+        const query = new URLSearchParams({
+          fileType: 'image',
+          keyword: mediaKeyword.trim(),
+          page: String(mediaPage),
+          size: String(mediaPageSize),
+        });
+
+        const response = await fetch(`/api/v1/media?${query.toString()}`);
+
+        if (!response.ok) {
+          throw new Error('Không thể lấy danh sách media');
+        }
+
+        const result = await response.json();
+
+        if (cancelled) return;
+
+        const items = Array.isArray(result.result)
+          ? result.result
+          : Array.isArray(result.data)
+            ? result.data
+            : [];
+
+        const total = result.meta?.total ?? items.length;
+        const totalPages = result.meta?.pages ?? Math.max(1, Math.ceil(total / mediaPageSize));
+
+        setMediaList(items);
+        setMediaTotal(total);
+        setMediaTotalPages(totalPages);
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error(error);
+        setMediaList([]);
+        setMediaTotal(0);
+        setMediaTotalPages(1);
+
+        toast.error('Không thể tải danh sách Media');
+      } finally {
+        if (!cancelled) {
+          setMediaLoading(false);
+        }
       }
+    }, 300);
 
-      const result = await response.json();
-      const data = result.data ?? result;
-
-      const images = (Array.isArray(data) ? data : []).filter(
-        (media: Media) =>
-          media.mimeType?.startsWith('image/') || media.fileType?.toLowerCase() === 'image'
-      );
-
-      setMediaList(images);
-    } catch (error) {
-      console.error(error);
-      toast.error('Không thể tải danh sách Media');
-    } finally {
-      setMediaLoading(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showMediaModal, mediaKeyword, mediaPage, mediaPageSize, toast]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -167,6 +208,7 @@ export default function Collaborator() {
         ...prev,
         companyImage: media.filePath,
       }));
+
       toast.success('Đã tải ảnh lên và chọn ảnh cho đối tác.');
     } catch (error) {
       console.error(error);
@@ -177,8 +219,10 @@ export default function Collaborator() {
     }
   };
 
-  const openMediaModal = async () => {
-    await loadMedia();
+  const openMediaModal = () => {
+    setMediaKeyword('');
+    setMediaPage(1);
+    setMediaPageSize(5);
     setShowMediaModal(true);
   };
 
@@ -224,13 +268,12 @@ export default function Collaborator() {
 
       if (!response.ok) {
         const errorText = await response.text();
-
         console.error('Collaborator API error:', errorText);
-
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
       toast.success(editingId ? 'Đã cập nhật đối tác.' : 'Đã thêm đối tác.');
+
       closeModal();
       await loadCollaborators();
     } catch (error) {
@@ -243,11 +286,15 @@ export default function Collaborator() {
 
   const handleDelete = async (id: number) => {
     const collaborator = collaborators.find((item) => item.collabId === id);
-    if (collaborator) setDeleteTarget(collaborator);
+
+    if (collaborator) {
+      setDeleteTarget(collaborator);
+    }
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
+
     try {
       setLoading(true);
 
@@ -260,6 +307,7 @@ export default function Collaborator() {
       }
 
       await loadCollaborators();
+
       toast.success(`Đã xóa đối tác “${deleteTarget.collabName}”.`);
       setDeleteTarget(null);
     } catch (error) {
@@ -291,13 +339,12 @@ export default function Collaborator() {
 
       if (!response.ok) {
         const errorText = await response.text();
-
         console.error('Collaborator API error:', errorText);
-
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
       await loadCollaborators();
+
       toast.success(
         collaborator.visible
           ? `Đã ẩn đối tác “${collaborator.collabName}”.`
@@ -375,6 +422,7 @@ export default function Collaborator() {
           })
         )
       );
+
       toast.success('Đã cập nhật thứ tự đối tác.');
     } catch (error) {
       console.error(error);
@@ -399,19 +447,6 @@ export default function Collaborator() {
         </div>
 
         <div className="collaborator-header-actions">
-          <div className="preview-setting">
-            <span style={{ color: 'var(--text-secondary)' }}>Review</span>
-
-            <button
-              type="button"
-              className={`preview-toggle ${showPreview ? 'active' : ''}`}
-              onClick={() => setShowPreview((prev) => !prev)}
-              aria-label="Bật tắt review"
-            >
-              <span className="preview-toggle-dot" />
-            </button>
-          </div>
-
           <button type="button" className="btn-primary" onClick={openCreateModal}>
             <Plus size={18} />
             Thêm đối tác
@@ -419,26 +454,30 @@ export default function Collaborator() {
         </div>
       </div>
 
-      {showPreview ? (
-        <CollaboratorPreview
-          collaborators={collaborators}
-          columnsPerRow={columnsPerRow}
-          onColumnsChange={setColumnsPerRow}
-        />
-      ) : (
-        <CollaboratorTable
-          collaborators={collaborators}
-          loading={loading}
-          draggedId={draggedId}
-          onEdit={openEditModal}
-          onDelete={handleDelete}
-          onToggleVisible={handleToggleVisible}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDrop={handleDrop}
-          onDragEnd={handleDragEnd}
-        />
-      )}
+      <div className="collaborator-workspace with-preview">
+        <div className="collaborator-list-panel">
+          <CollaboratorTable
+            collaborators={collaborators}
+            loading={loading}
+            draggedId={draggedId}
+            onEdit={openEditModal}
+            onDelete={handleDelete}
+            onToggleVisible={handleToggleVisible}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            onDragEnd={handleDragEnd}
+          />
+        </div>
+
+        <div className="collaborator-preview-panel">
+          <CollaboratorPreview
+            collaborators={collaborators}
+            columnsPerRow={columnsPerRow}
+            onColumnsChange={setColumnsPerRow}
+          />
+        </div>
+      </div>
 
       {showModal && (
         <CollaboratorModal
@@ -458,10 +497,26 @@ export default function Collaborator() {
         <CollaboratorMediaModal
           mediaList={mediaList}
           loading={mediaLoading}
+          keyword={mediaKeyword}
+          page={mediaPage}
+          pageSize={mediaPageSize}
+          pageSizeOptions={mediaPageSizeOptions}
+          total={mediaTotal}
+          totalPages={mediaTotalPages}
+          onKeywordChange={(value) => {
+            setMediaKeyword(value);
+            setMediaPage(1);
+          }}
+          onPageChange={setMediaPage}
+          onPageSizeChange={(value) => {
+            setMediaPageSize(value);
+            setMediaPage(1);
+          }}
           onClose={() => setShowMediaModal(false)}
           onSelect={selectMedia}
         />
       )}
+
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}

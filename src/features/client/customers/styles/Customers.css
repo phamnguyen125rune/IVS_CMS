@@ -217,3 +217,140 @@
     max-width: 320px;
   }
 }
+
+.customer-cta-button {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.customer-cta-button:hover {
+  background: #6d28d9;
+}
+
+/* =========================================
+   RESPONSIVE CHO ADMIN PREVIEW
+   Dựa trên chiều rộng khung xem trước,
+   không phụ thuộc chiều rộng trình duyệt.
+   ========================================= */
+
+/* Tablet và màn hình nhỏ */
+@container (min-width: 769px) and (max-width: 1024px) {
+  .customers-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .customer-card {
+    min-height: 190px;
+    padding: 24px;
+  }
+
+  .customer-logo img {
+    max-width: 90%;
+    max-height: 100px;
+  }
+
+  .customer-tooltip {
+    width: min(290px, calc(100% - 24px));
+  }
+}
+
+/* Tablet nhỏ */
+@container (min-width: 481px) and (max-width: 768px) {
+  .customers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .customer-card {
+    min-height: 170px;
+    padding: 20px;
+  }
+
+  .customer-logo {
+    min-width: 0;
+    min-height: 100px;
+  }
+
+  .customer-logo img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 90%;
+    max-height: 85px;
+    object-fit: contain;
+  }
+
+  .customer-tooltip {
+    width: min(280px, calc(100% - 16px));
+    padding: 16px;
+  }
+
+  .customer-tooltip-name {
+    font-size: 14px;
+  }
+
+  .customer-tooltip-description {
+    font-size: 12px;
+    -webkit-line-clamp: 4;
+  }
+}
+
+@container (max-width: 480px) {
+  .customers-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    width: 100%;
+  }
+
+  .customer-card,
+  .customers-grid[style*='--columns-per-row: 2'] .customer-card,
+  .customers-grid[style*='--columns-per-row: 3'] .customer-card,
+  .customers-grid[style*='--columns-per-row: 4'] .customer-card,
+  .customers-grid[style*='--columns-per-row: 5'] .customer-card,
+  .customers-grid[style*='--columns-per-row: 6'] .customer-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 190px;
+    padding: 24px;
+  }
+
+  .customer-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 110px;
+  }
+
+  .customer-logo img,
+  .customers-grid[style*='--columns-per-row: 2'] .customer-logo img,
+  .customers-grid[style*='--columns-per-row: 3'] .customer-logo img,
+  .customers-grid[style*='--columns-per-row: 4'] .customer-logo img,
+  .customers-grid[style*='--columns-per-row: 5'] .customer-logo img,
+  .customers-grid[style*='--columns-per-row: 6'] .customer-logo img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 90%;
+    max-height: 100px;
+    object-fit: contain;
+  }
+
+  .customer-tooltip {
+    width: calc(100% - 16px);
+    max-width: 320px;
+    padding: 16px;
+  }
+
+  .customer-tooltip-name {
+    font-size: 14px;
+  }
+
+  .customer-tooltip-description {
+    font-size: 12px;
+    -webkit-line-clamp: 4;
+  }
+}
