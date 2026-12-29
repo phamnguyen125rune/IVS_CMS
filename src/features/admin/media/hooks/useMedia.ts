@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/ui';
 import { apiFetch } from '@/utils/api-client';
 import { LIST_PAGE_SIZE_OPTIONS } from '@/components/admin/list-management';
@@ -8,10 +8,12 @@ import { Media, MediaResponse } from '@/types/media.type';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const DEFAULT_PAGE_SIZE = LIST_PAGE_SIZE_OPTIONS[0];
+const GRID_BATCH_SIZE = 20;
 
 export function useMedia() {
   const toast = useToast();
 
+  // Dữ liệu dạng danh sách
   const [mediaList, setMediaList] = useState<Media[]>([]);
   const [search, setSearch] = useState('');
   const [fileFilter, setFileFilter] = useState('all');
@@ -21,11 +23,23 @@ export function useMedia() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
+  // Dữ liệu dạng lưới
+  const [gridMediaList, setGridMediaList] = useState<Media[]>([]);
+  const [gridLoading, setGridLoading] = useState(true);
+  const [gridLoadingMore, setGridLoadingMore] = useState(false);
+  const [gridHasMore, setGridHasMore] = useState(true);
+
+  const gridPageRef = useRef(0);
+  const gridRequestIdRef = useRef(0);
+  const gridRequestInFlightRef = useRef(false);
+
+  // Trạng thái chung
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
 
+  // Load dữ liệu dạng danh sách, giữ nguyên phân trang
   const loadMedia = async (
     keyword = search,
     filter = fileFilter,
@@ -51,7 +65,6 @@ export function useMedia() {
       const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
 
       if (Array.isArray(data)) {
-        // Tương thích response dạng mảng cũ.
         setMediaList(data);
         setPage(1);
         setPageSize(currentPageSize);
@@ -85,6 +98,131 @@ export function useMedia() {
       setLoading(false);
     }
   };
+
+  // Load dữ liệu dạng lưới từ đầu
+  const loadGridMedia = async (keyword = search, filter = fileFilter) => {
+    const requestId = ++gridRequestIdRef.current;
+
+    gridPageRef.current = 0;
+    gridRequestInFlightRef.current = true;
+
+    setGridMediaList([]);
+    setGridHasMore(true);
+    setGridLoading(true);
+    setGridLoadingMore(false);
+
+    try {
+      const params = new URLSearchParams();
+
+      if (keyword.trim()) {
+        params.set('keyword', keyword.trim());
+      }
+
+      if (filter && filter !== 'all') {
+        params.set('fileType', filter);
+      }
+
+      params.set('page', '1');
+      params.set('size', String(GRID_BATCH_SIZE));
+
+      const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
+
+      // Bỏ qua response cũ nếu có yêu cầu tải mới hơn
+      if (requestId !== gridRequestIdRef.current) return;
+
+      if (Array.isArray(data)) {
+        setGridMediaList(data);
+        gridPageRef.current = 1;
+        setGridHasMore(false);
+        return;
+      }
+
+      const result = Array.isArray(data.result)
+        ? data.result
+        : Array.isArray(data.data)
+          ? data.data
+          : [];
+
+      setGridMediaList(result);
+      gridPageRef.current = 1;
+
+      const hasMore = data.meta
+        ? data.meta.page < data.meta.pages
+        : result.length >= GRID_BATCH_SIZE;
+
+      setGridHasMore(hasMore);
+    } finally {
+      if (requestId === gridRequestIdRef.current) {
+        gridRequestInFlightRef.current = false;
+        setGridLoading(false);
+      }
+    }
+  };
+
+  // Tải thêm dữ liệu khi cuộn xuống cuối lưới
+  const loadMoreGridMedia = useCallback(async () => {
+    if (gridRequestInFlightRef.current || !gridHasMore || gridLoading) {
+      return;
+    }
+
+    const requestId = gridRequestIdRef.current;
+    const nextPage = gridPageRef.current + 1;
+
+    gridRequestInFlightRef.current = true;
+    setGridLoadingMore(true);
+
+    try {
+      const params = new URLSearchParams();
+
+      if (search.trim()) {
+        params.set('keyword', search.trim());
+      }
+
+      if (fileFilter && fileFilter !== 'all') {
+        params.set('fileType', fileFilter);
+      }
+
+      params.set('page', String(nextPage));
+      params.set('size', String(GRID_BATCH_SIZE));
+
+      const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
+
+      // Không nối dữ liệu của điều kiện tìm kiếm cũ
+      if (requestId !== gridRequestIdRef.current) return;
+
+      if (Array.isArray(data)) {
+        setGridMediaList(data);
+        gridPageRef.current = nextPage;
+        setGridHasMore(false);
+        return;
+      }
+
+      const result = Array.isArray(data.result)
+        ? data.result
+        : Array.isArray(data.data)
+          ? data.data
+          : [];
+
+      setGridMediaList((current) => {
+        const existingIds = new Set(current.map((item) => item.mediaId));
+
+        return [...current, ...result.filter((item) => !existingIds.has(item.mediaId))];
+      });
+
+      gridPageRef.current = nextPage;
+
+      const hasMore = data.meta
+        ? data.meta.page < data.meta.pages
+        : result.length >= GRID_BATCH_SIZE;
+
+      setGridHasMore(hasMore);
+    } finally {
+      if (requestId === gridRequestIdRef.current) {
+        gridRequestInFlightRef.current = false;
+        setGridLoadingMore(false);
+      }
+    }
+  }, [search, fileFilter, gridHasMore, gridLoading]);
 
   const changePage = async (nextPage: number) => {
     if (nextPage < 1 || nextPage > totalPages || nextPage === page) return;
@@ -131,7 +269,10 @@ export function useMedia() {
         });
       }
 
-      await loadMedia(search, fileFilter, 1, pageSize);
+      await Promise.all([
+        loadMedia(search, fileFilter, 1, pageSize),
+        loadGridMedia(search, fileFilter),
+      ]);
 
       const skippedFilesMessage =
         oversizedFiles.length > 0
@@ -174,7 +315,10 @@ export function useMedia() {
       const nextTotalPages = Math.ceil(remainingTotal / pageSize);
       const nextPage = Math.min(page, Math.max(1, nextTotalPages));
 
-      await loadMedia(search, fileFilter, nextPage, pageSize);
+      await Promise.all([
+        loadMedia(search, fileFilter, nextPage, pageSize),
+        loadGridMedia(search, fileFilter),
+      ]);
 
       toast.success(
         idsToDelete.length === 1
@@ -212,14 +356,15 @@ export function useMedia() {
   };
 
   const searchAndFilter = async (keyword: string, filter: string) => {
-    await loadMedia(keyword, filter, 1, pageSize);
+    await Promise.all([loadMedia(keyword, filter, 1, pageSize), loadGridMedia(keyword, filter)]);
   };
 
   useEffect(() => {
-    loadMedia('', 'all', 1, DEFAULT_PAGE_SIZE);
+    void Promise.all([loadMedia('', 'all', 1, DEFAULT_PAGE_SIZE), loadGridMedia('', 'all')]);
   }, []);
 
   return {
+    // Danh sách
     mediaList,
     search,
     fileFilter,
@@ -229,9 +374,20 @@ export function useMedia() {
     totalPages,
     pageSizeOptions: LIST_PAGE_SIZE_OPTIONS,
     loading,
+
+    // Lưới
+    gridMediaList,
+    gridLoading,
+    gridLoadingMore,
+    gridHasMore,
+    loadMoreGridMedia,
+
+    // Trạng thái chung
     uploading,
     deleting,
     pendingDeleteCount: pendingDeleteIds?.length ?? 0,
+
+    // Actions
     loadMedia,
     changePage,
     changePageSize,
