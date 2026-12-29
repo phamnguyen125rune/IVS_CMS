@@ -48,6 +48,13 @@ export default function MediaPage() {
     uploading,
     deleting,
     pendingDeleteCount,
+    page,
+    pageSize,
+    total,
+    totalPages,
+    pageSizeOptions,
+    changePage,
+    changePageSize,
     uploadFiles,
     deleteMedia,
     deleteMultipleMedia,
@@ -61,8 +68,6 @@ export default function MediaPage() {
   const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
 
   useAdminPageHeader({
@@ -70,19 +75,9 @@ export default function MediaPage() {
     description: `${mediaList.length.toLocaleString('vi-VN')} tệp`,
   });
 
-  const totalPages = Math.max(1, Math.ceil(mediaList.length / pageSize));
-  const paginatedMedia = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return mediaList.slice(start, start + pageSize);
-  }, [mediaList, page, pageSize]);
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const visibleIds = new Set(paginatedMedia.map((item) => item.mediaId));
+  const visibleIds = new Set(mediaList.map((item) => item.mediaId));
   const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
-  const selectedItems = paginatedMedia.filter((item) => validSelectedIds.includes(item.mediaId));
+  const selectedItems = mediaList.filter((item) => validSelectedIds.includes(item.mediaId));
 
   const groupedMedia = useMemo(() => {
     const groups: Record<string, Media[]> = {};
@@ -130,19 +125,17 @@ export default function MediaPage() {
 
   function handleSearch() {
     clearSelection();
-    setPage(1);
     void searchAndFilter(filterValues.keyword.trim(), filterValues.fileType || 'all');
   }
 
   function handleReset() {
     clearSelection();
     setFilterValues(EMPTY_FILTERS);
-    setPage(1);
     void searchAndFilter('', 'all');
   }
 
   function togglePageSelection(checked: boolean) {
-    setSelectedIds(checked ? paginatedMedia.map((item) => item.mediaId) : []);
+    setSelectedIds(checked ? mediaList.map((item) => item.mediaId) : []);
   }
 
   function handleDownloadSelected() {
@@ -314,7 +307,7 @@ export default function MediaPage() {
       ) : (
         <>
           <ListDataGrid
-            rows={paginatedMedia}
+            rows={mediaList}
             columns={columns}
             rowKey={(item) => item.mediaId}
             loading={loading}
@@ -332,21 +325,23 @@ export default function MediaPage() {
             onTogglePage={togglePageSelection}
           />
 
-          <ListPagination
-            totalItems={mediaList.length}
-            page={page}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            onPageSizeChange={(nextSize) => {
-              clearSelection();
-              setPageSize(nextSize);
-              setPage(1);
-            }}
-            onPageChange={(nextPage) => {
-              clearSelection();
-              setPage(nextPage);
-            }}
-          />
+          {!loading && total > 0 && (
+            <ListPagination
+              totalItems={total}
+              page={page}
+              pageSize={pageSize}
+              totalPages={totalPages}
+              pageSizeOptions={pageSizeOptions}
+              onPageChange={(nextPage) => {
+                clearSelection();
+                void changePage(nextPage);
+              }}
+              onPageSizeChange={(nextSize) => {
+                clearSelection();
+                void changePageSize(nextSize);
+              }}
+            />
+          )}
         </>
       )}
 

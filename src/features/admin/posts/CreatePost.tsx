@@ -251,6 +251,15 @@ export default function PostEditor() {
         open={editor.isMediaModalOpen}
         loading={editor.loadingMedia}
         items={editor.mediaItems}
+        search={editor.mediaSearch}
+        onSearchChange={editor.setMediaSearch}
+        onSearch={editor.searchMediaLibrary}
+        page={editor.mediaPage}
+        pageSize={editor.mediaPageSize}
+        totalItems={editor.mediaTotal}
+        totalPages={editor.mediaTotalPages}
+        onPageChange={editor.changeMediaPage}
+        onPageSizeChange={editor.changeMediaPageSize}
         onClose={editor.closeMediaLibrary}
         onSelect={editor.handleSelectFromLibrary}
       />

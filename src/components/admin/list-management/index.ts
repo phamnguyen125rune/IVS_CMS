@@ -16,3 +16,4 @@ export {
 } from './ListSearchFilters';
 export { ListTabs, type ListTabItem, type ListTabsProps } from './ListTabs';
 export { LIST_BUTTON_STYLES } from './button-colors';
+export { default as ListMediaLibrary } from './ListMediaLibrary';
