@@ -166,8 +166,13 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
   useEffect(() => {
     let cancelled = false;
     fetch('/api/auth/profile', { cache: 'no-store' })
-      .then((res) => {
-        if (!cancelled) setIsAuthenticated(res.ok);
+      .then(async (res) => {
+        if (!res.ok) return false;
+        const profile = await res.json();
+        return profile?.authenticated !== false;
+      })
+      .then((authenticated) => {
+        if (!cancelled) setIsAuthenticated(authenticated);
       })
       .catch(() => {
         if (!cancelled) setIsAuthenticated(false);
