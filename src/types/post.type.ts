@@ -98,6 +98,7 @@ export interface ReqPostCreateDTO {
   tagIds?: number[];
   mediaIds?: number[];
   allowComments?: boolean;
+  status?: 'DRAFT' | 'PENDING';
 }
 
 export type ReqPostUpdateDTO = ReqPostCreateDTO;

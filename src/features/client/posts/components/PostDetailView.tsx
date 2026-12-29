@@ -85,7 +85,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
             )}
             <PostTableOfContents />
             <div
-              className="text-text-secondary text-base leading-relaxed space-y-5 content-html"
+              className="text-text-secondary text-base leading-relaxed space-y-5 content-html [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_video]:max-w-full [&_video]:h-auto [&_video]:rounded-xl [&_iframe]:w-full [&_iframe]:max-w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_figure.media]:max-w-full [&_figure.media]:my-6 [&_figure.image]:max-w-full [&_figure.image]:my-6"
               dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(post.content) }}
             />
           </div>

@@ -37,6 +37,7 @@ interface PostContentPanelProps {
   ) => void;
   onContentChange: (value: string) => void;
   onPendingChange: (pending: boolean) => void;
+  onRegisterPendingFile?: (blobUrl: string, file: File) => void;
 }
 
 export default function PostContentPanel({
@@ -51,6 +52,7 @@ export default function PostContentPanel({
   onChange,
   onContentChange,
   onPendingChange,
+  onRegisterPendingFile,
 }: PostContentPanelProps) {
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const summaryRef = useRef<HTMLTextAreaElement>(null);
@@ -206,6 +208,7 @@ export default function PostContentPanel({
           <div className={`sticky-editor-container ${fullscreen ? 'fullscreen-editor' : ''}`}>
             <RichTextEditor
               onPendingChange={onPendingChange}
+              onRegisterPendingFile={onRegisterPendingFile}
               value={formData.content}
               onChange={onContentChange}
               placeholder="Bắt đầu nội dung bài viết ở đây..."

@@ -327,7 +327,7 @@ export default function PostTable({
                             </button>
                           )}
 
-                        {post.status === 'PENDING' && permissions.update && (
+                        {(post.status === 'PENDING' || post.status === 'APPROVED') && permissions.update && (
                           <button
                             disabled={busy}
                             title="Rút bài về Nháp"
