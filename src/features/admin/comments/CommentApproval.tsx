@@ -99,7 +99,11 @@ export default function CommentApproval() {
 
   const [spamModalOpen, setSpamModalOpen] = useState(false);
   const [commentPage, setCommentPage] = useState(0);
+  const [postFilter, setPostFilter] = useState<'all' | 'has_comments' | 'closed'>('all');
+  const [postSearch, setPostSearch] = useState('');
+  const [postPage, setPostPage] = useState(0);
   const ADMIN_COMMENT_PAGE_SIZE = 10;
+  const ADMIN_POST_PAGE_SIZE = 10;
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
@@ -168,6 +172,11 @@ export default function CommentApproval() {
 
   const postSummaries = useMemo<PostSummary[]>(() => {
     const grouped = new Map<number, ResCommentDTO[]>();
+    for (const postIdStr of Object.keys(postsMap)) {
+      const pid = Number(postIdStr);
+      if (queryPostId && pid !== queryPostId) continue;
+      grouped.set(pid, []);
+    }
     for (const c of allComments) {
       if (queryPostId && c.postId !== queryPostId) continue;
       const arr = grouped.get(c.postId) || [];
@@ -220,6 +229,26 @@ export default function CommentApproval() {
       setSelectedPostId(null);
     }
   }, [postSummaries, queryPostId, selectedPostId]);
+
+  const filteredPostSummaries = useMemo(() => {
+    const q = postSearch.trim().toLowerCase();
+    return postSummaries.filter((item) => {
+      if (q && !item.title.toLowerCase().includes(q)) return false;
+      if (postFilter === 'has_comments') return item.comments.length > 0;
+      if (postFilter === 'closed') return postsMap[item.postId]?.allowComments === false;
+      return true;
+    });
+  }, [postSummaries, postFilter, postSearch, postsMap]);
+
+  const totalPostPages = Math.max(1, Math.ceil(filteredPostSummaries.length / ADMIN_POST_PAGE_SIZE));
+  const paginatedPostSummaries = useMemo(
+    () =>
+      filteredPostSummaries.slice(
+        postPage * ADMIN_POST_PAGE_SIZE,
+        (postPage + 1) * ADMIN_POST_PAGE_SIZE
+      ),
+    [filteredPostSummaries, postPage]
+  );
 
   const activePost = useMemo(
     () => postSummaries.find((p) => p.postId === selectedPostId) || null,
@@ -727,9 +756,9 @@ export default function CommentApproval() {
           className="w-full shrink-0 rounded-xl border p-3 lg:w-80"
           style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="mb-3 flex items-center justify-between px-1">
+          <div className="mb-2.5 flex items-center justify-between px-1">
             <span className="text-xs font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
-              Bài viết ({postSummaries.length})
+              Bài viết ({filteredPostSummaries.length})
             </span>
             {postSummaries.some((p) => p.pendingCount > 0 && p.postId !== selectedPostId) && (
               <button
@@ -743,7 +772,43 @@ export default function CommentApproval() {
             )}
           </div>
 
-          <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+          <div className="mb-2.5 flex flex-col gap-2">
+            <input
+              type="text"
+              value={postSearch}
+              onChange={(e) => {
+                setPostSearch(e.target.value);
+                setPostPage(0);
+              }}
+              placeholder="Tìm tên bài viết..."
+              className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
+              style={{
+                background: 'var(--surface-secondary)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            />
+            <select
+              value={postFilter}
+              onChange={(e) => {
+                setPostFilter(e.target.value as 'all' | 'has_comments' | 'closed');
+                setPostPage(0);
+              }}
+              aria-label="Lọc bài viết theo trạng thái"
+              className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none"
+              style={{
+                background: 'var(--surface-secondary)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            >
+              <option value="all">Tất cả bài viết</option>
+              <option value="has_comments">Có bình luận</option>
+              <option value="closed">Đã tắt bình luận</option>
+            </select>
+          </div>
+
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
             {loading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div
@@ -752,8 +817,8 @@ export default function CommentApproval() {
                   style={{ background: 'var(--surface-secondary)' }}
                 />
               ))
-            ) : postSummaries.length > 0 ? (
-              postSummaries.map((item) => {
+            ) : paginatedPostSummaries.length > 0 ? (
+              paginatedPostSummaries.map((item) => {
                 const isSelected = item.postId === selectedPostId;
                 return (
                   <button
@@ -812,6 +877,35 @@ export default function CommentApproval() {
               </p>
             )}
           </div>
+
+          {totalPostPages > 1 && (
+            <div
+              className="mt-3 flex items-center justify-between border-t pt-2.5 text-xs"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+            >
+              <button
+                type="button"
+                disabled={postPage === 0}
+                onClick={() => setPostPage((p) => Math.max(0, p - 1))}
+                className="rounded-md border px-2 py-1 font-medium disabled:opacity-40"
+                style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+              >
+                Trước
+              </button>
+              <span>
+                Trang {postPage + 1}/{totalPostPages}
+              </span>
+              <button
+                type="button"
+                disabled={postPage + 1 >= totalPostPages}
+                onClick={() => setPostPage((p) => Math.min(totalPostPages - 1, p + 1))}
+                className="rounded-md border px-2 py-1 font-medium disabled:opacity-40"
+                style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+              >
+                Sau
+              </button>
+            </div>
+          )}
         </aside>
 
         {/* Right column: Comment thread */}

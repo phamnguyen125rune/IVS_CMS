@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 
 import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
@@ -50,6 +50,11 @@ export function usePostEditor() {
   const toast = useToast();
   const isEditMode = Boolean(id);
   const submitting = useRef(false);
+  const pendingMediaFilesRef = useRef<Map<string, File>>(new Map());
+
+  const registerPendingMediaFile = useCallback((blobUrl: string, file: File) => {
+    pendingMediaFilesRef.current.set(blobUrl, file);
+  }, []);
 
   const [categories, setCategories] = useState<PostCategory[]>([]);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
@@ -310,23 +315,52 @@ export function usePostEditor() {
     setFormError('');
 
     try {
+      let resolvedContent = formData.content;
+      for (const [blobUrl, file] of Array.from(pendingMediaFilesRef.current.entries())) {
+        if (!resolvedContent.includes(blobUrl)) {
+          URL.revokeObjectURL(blobUrl);
+          pendingMediaFilesRef.current.delete(blobUrl);
+          continue;
+        }
+        const uploadBody = new FormData();
+        uploadBody.append('file', file);
+        const media = await apiFetch<Media | { data: Media }>('/api/v1/media/upload', {
+          method: 'POST',
+          body: uploadBody,
+        });
+        const uploaded = 'data' in media ? media.data : media;
+        if (!uploaded?.mediaId) {
+          throw new Error('Máy chủ không trả về thông tin media hợp lệ.');
+        }
+        const realUrl = `/api/v1/media/${uploaded.mediaId}/view`;
+        resolvedContent = resolvedContent.split(blobUrl).join(realUrl);
+        URL.revokeObjectURL(blobUrl);
+        pendingMediaFilesRef.current.delete(blobUrl);
+      }
+
       const payloadToSubmit = preparePostPayload({
         ...formData,
+        content: resolvedContent,
         summary: formData.categoryId === RECRUITMENT_CATEGORY_ID ? undefined : formData.summary,
       });
       let currentPostId = savedPostId;
 
+      let isNewlyCreated = false;
       if (currentPostId) {
         const payload: ReqPostUpdateDTO = { ...payloadToSubmit };
         await postService.updatePost(currentPostId, payload);
       } else {
-        const createdPost = await postService.createPost(payloadToSubmit);
+        const createdPost = await postService.createPost({
+          ...payloadToSubmit,
+          status: targetStatus === 'PENDING' ? 'PENDING' : 'DRAFT',
+        });
         currentPostId = createdPost.id;
         setSavedPostId(currentPostId);
         createdThisAttempt = true;
+        isNewlyCreated = true;
       }
 
-      if (targetStatus === 'PENDING') {
+      if (targetStatus === 'PENDING' && !isNewlyCreated) {
         await postService.changeStatus(currentPostId, 'PENDING');
       }
 
@@ -401,6 +435,7 @@ export function usePostEditor() {
     setTagSearch,
     setShowTagDropdown,
     setUploadingContentImage,
+    registerPendingMediaFile,
     setShowSeo,
     setIsFullscreen,
     handleChange,
