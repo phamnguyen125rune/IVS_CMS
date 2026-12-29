@@ -73,6 +73,7 @@ export interface ResPostListDTO {
   approvedBy?: AuthorInfo | null;
   updatedBy?: AuthorInfo | null;
   featuredMedia?: string;
+  allowComments?: boolean;
   publishedAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -98,6 +99,7 @@ export interface ReqPostCreateDTO {
   tagIds?: number[];
   mediaIds?: number[];
   allowComments?: boolean;
+  status?: 'DRAFT' | 'PENDING';
 }
 
 export type ReqPostUpdateDTO = ReqPostCreateDTO;

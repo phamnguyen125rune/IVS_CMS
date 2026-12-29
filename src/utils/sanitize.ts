@@ -3,6 +3,9 @@ import sanitizeHtml from 'sanitize-html';
 const ALLOWED_TAGS = [
   ...sanitizeHtml.defaults.allowedTags,
   'img',
+  'video',
+  'source',
+  'iframe',
   'figure',
   'figcaption',
   'h1',
@@ -36,6 +39,9 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     '*': ['class'],
     a: ['href', 'name', 'target', 'rel', 'title'],
     img: ['src', 'alt', 'title', 'width', 'height'],
+    video: ['src', 'controls', 'width', 'height', 'poster', 'preload'],
+    source: ['src', 'type'],
+    iframe: ['src', 'width', 'height', 'frameborder', 'allow', 'allowfullscreen', 'title'],
     td: ['colspan', 'rowspan'],
     th: ['colspan', 'rowspan', 'scope'],
     col: ['span'],
@@ -43,7 +49,16 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
   allowedSchemesByTag: {
     img: ['http', 'https', 'data'],
+    video: ['http', 'https'],
+    source: ['http', 'https'],
+    iframe: ['http', 'https'],
   },
+  allowedIframeHostnames: [
+    'www.youtube.com',
+    'youtube.com',
+    'www.youtube-nocookie.com',
+    'player.vimeo.com',
+  ],
   allowProtocolRelative: false,
   transformTags: {
     a: (tagName, attribs) => ({

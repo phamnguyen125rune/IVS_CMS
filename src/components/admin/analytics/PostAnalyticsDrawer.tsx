@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import Modal from '@/components/ui/Modal';
+import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 
 import type { AnalyticsRange, PostAnalyticsResponse } from '@/types/analytics.type';
 
@@ -99,13 +100,13 @@ export default function PostAnalyticsDrawer({
 
         <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
           {loading && !data ? (
-            <div className="space-y-4">
+            <SkeletonGroup label="Đang tải thống kê chi tiết bài viết..." className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <div className="h-20 animate-pulse rounded-xl bg-surface-secondary" />
-                <div className="h-20 animate-pulse rounded-xl bg-surface-secondary" />
+                <Skeleton variant="block" className="h-20 w-full" />
+                <Skeleton variant="block" className="h-20 w-full" />
               </div>
-              <div className="h-44 animate-pulse rounded-xl bg-surface-secondary" />
-            </div>
+              <Skeleton variant="block" className="h-44 w-full" />
+            </SkeletonGroup>
           ) : error ? (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600">
               {error}

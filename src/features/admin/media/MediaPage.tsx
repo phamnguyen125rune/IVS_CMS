@@ -1,24 +1,49 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 
-import MediaHeader from './components/MediaHeader';
-import MediaUploadZone from './components/MediaUploadZone';
-import MediaToolbar, { MediaFilter } from './components/MediaToolbar';
+import {
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  ListTabs,
+  type ListDataGridColumn,
+  type ListExtraAction,
+  type ListSearchField,
+} from '@/components/admin/list-management';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+import { ConfirmDialog, Skeleton, SkeletonGroup, useToast } from '@/components/ui';
+import type { Media, ViewMode } from '@/types/media.type';
+
 import MediaGrid from './components/MediaGrid';
-import MediaList from './components/MediaList';
+import MediaUploadZone from './components/MediaUploadZone';
 import MediaPreview from './components/preview/MediaPreview';
-
 import { useMedia } from './hooks/useMedia';
-import { Media, ViewMode } from '@/types/media.type';
-import { ConfirmDialog } from '@/components/ui';
+import { getFileName, getFileTypeLabel, isImage } from './utils/media-file';
+import { formatDate, formatFileSize } from './utils/media-format';
 
-import '@/features/admin/media/styles/MediaPage.css';
+const EMPTY_FILTERS = {
+  keyword: '',
+  fileType: 'all',
+};
+
+const FILE_TYPE_OPTIONS = [
+  { value: 'all', label: 'Tất cả loại file' },
+  { value: 'image', label: 'Hình ảnh' },
+  { value: 'gif', label: 'GIF' },
+  { value: 'video', label: 'Video' },
+];
 
 export default function MediaPage() {
+  const toast = useToast();
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const {
     mediaList,
-    search,
     loading,
     uploading,
     deleting,
@@ -33,10 +58,31 @@ export default function MediaPage() {
   } = useMedia();
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-
-  const [fileFilter, setFileFilter] = useState<MediaFilter>('all');
-
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
+
+  useAdminPageHeader({
+    title: 'Quản lý Media',
+    description: `${mediaList.length.toLocaleString('vi-VN')} tệp`,
+  });
+
+  const totalPages = Math.max(1, Math.ceil(mediaList.length / pageSize));
+  const paginatedMedia = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return mediaList.slice(start, start + pageSize);
+  }, [mediaList, page, pageSize]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const visibleIds = new Set(paginatedMedia.map((item) => item.mediaId));
+  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
+  const selectedItems = paginatedMedia.filter((item) => validSelectedIds.includes(item.mediaId));
 
   const groupedMedia = useMemo(() => {
     const groups: Record<string, Media[]> = {};
@@ -62,63 +108,246 @@ export default function MediaPage() {
 
   const handleDownload = (item: Media) => {
     const link = document.createElement('a');
-
     link.href = `/api/v1/media/${item.mediaId}/download`;
-
     link.download = item.fileName;
-
     document.body.appendChild(link);
-
     link.click();
-
     document.body.removeChild(link);
   };
 
-  const handleSearch = (value: string) => {
-    searchAndFilter(value, fileFilter);
-  };
+  function clearSelection() {
+    setSelectedIds([]);
+  }
 
-  const handleFilterChange = (value: MediaFilter) => {
-    setFileFilter(value);
+  function handleViewModeChange(nextMode: string) {
+    clearSelection();
+    setViewMode(nextMode as ViewMode);
+  }
 
-    searchAndFilter(search, value);
-  };
+  function handleUpdateFilter(name: string, value: string) {
+    setFilterValues((current) => ({ ...current, [name]: value }));
+  }
+
+  function handleSearch() {
+    clearSelection();
+    setPage(1);
+    void searchAndFilter(filterValues.keyword.trim(), filterValues.fileType || 'all');
+  }
+
+  function handleReset() {
+    clearSelection();
+    setFilterValues(EMPTY_FILTERS);
+    setPage(1);
+    void searchAndFilter('', 'all');
+  }
+
+  function togglePageSelection(checked: boolean) {
+    setSelectedIds(checked ? paginatedMedia.map((item) => item.mediaId) : []);
+  }
+
+  function handleDownloadSelected() {
+    if (viewMode !== 'list') {
+      toast.warning('Vui lòng chuyển sang tab Danh sách để chọn tệp tải xuống.');
+      return;
+    }
+    if (validSelectedIds.length === 0) {
+      toast.warning('Vui lòng chọn ít nhất một tệp để tải xuống.');
+      return;
+    }
+    downloadMultipleMedia(validSelectedIds);
+  }
+
+  async function handleConfirmDelete() {
+    const deleted = await confirmDelete();
+    if (deleted) {
+      clearSelection();
+    }
+  }
+
+  const columns: ListDataGridColumn<Media>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-16',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'preview',
+      header: 'FILE',
+      align: 'center',
+      className: 'w-24',
+      render: (item) => (
+        <div className="mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-surface-tertiary">
+          {isImage(item) ? (
+            <img
+              src={`/api/v1/media/${item.mediaId}/view`}
+              alt={getFileName(item)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-xs font-medium uppercase text-text-muted">
+              {getFileTypeLabel(item)}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'name',
+      header: 'TÊN TỆP',
+      align: 'left',
+      className: 'min-w-[240px]',
+      render: (item) => (
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className="min-w-0 truncate font-medium text-text-secondary"
+            title={getFileName(item)}
+          >
+            {getFileName(item)}
+          </span>
+          <span className="shrink-0 text-xs uppercase text-text-muted">
+            {getFileTypeLabel(item)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'size',
+      header: 'KÍCH THƯỚC',
+      align: 'center',
+      className: 'w-32',
+      nowrap: true,
+      render: (item) => <span className="text-text-muted">{formatFileSize(item.fileSize)}</span>,
+    },
+    {
+      key: 'uploadedAt',
+      header: 'NGÀY TẢI',
+      align: 'center',
+      className: 'w-44',
+      nowrap: true,
+      render: (item) => <span className="text-text-muted">{formatDate(item.uploadedAt)}</span>,
+    },
+  ];
+
+  const filterFields: ListSearchField[] = [
+    {
+      name: 'keyword',
+      label: 'Tên tệp',
+      type: 'text',
+      placeholder: 'Tìm kiếm tệp...',
+    },
+    {
+      name: 'fileType',
+      label: 'Loại tệp',
+      type: 'select',
+      options: FILE_TYPE_OPTIONS,
+    },
+  ];
+
+  const extraActions: ListExtraAction[] = [
+    {
+      key: 'download',
+      label: 'Tải xuống',
+      icon: Download,
+      onClick: handleDownloadSelected,
+      variant: 'primary',
+      style: LIST_BUTTON_STYLES.info,
+    },
+  ];
 
   return (
-    <div className="media-page">
-      <MediaHeader count={mediaList.length} />
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={viewMode === 'list' ? validSelectedIds.length : 0}
+          onView={() => setPreviewFile(selectedItems[0])}
+          onDelete={() => void deleteMultipleMedia(validSelectedIds)}
+          canView={viewMode === 'list' && selectedItems.length === 1}
+          canDelete={viewMode === 'list' && validSelectedIds.length > 0}
+          extraActions={extraActions}
+        />
+      </div>
 
-      <MediaUploadZone uploading={uploading} onUpload={uploadFiles} />
-
-      <MediaToolbar
-        search={search}
-        viewMode={viewMode}
-        fileFilter={fileFilter}
+      <ListSearchFilters
+        fields={filterFields}
+        values={filterValues}
+        tabs={
+          <ListTabs
+            label="Chế độ xem media"
+            activeTab={viewMode}
+            onChange={handleViewModeChange}
+            tabs={[
+              { key: 'grid', label: 'Dạng lưới' },
+              { key: 'list', label: 'Danh sách' },
+            ]}
+          />
+        }
+        onChange={handleUpdateFilter}
         onSearch={handleSearch}
-        onFilterChange={handleFilterChange}
-        onViewModeChange={setViewMode}
+        onReset={handleReset}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
+        compactFieldName="keyword"
+        compactPlaceholder="Tìm kiếm tệp..."
       />
 
-      {loading ? (
-        <div className="media-page__status">Đang tải dữ liệu...</div>
-      ) : mediaList.length === 0 ? (
-        <div className="media-page__status media-page__status--empty">Không có file nào</div>
-      ) : viewMode === 'grid' ? (
-        <MediaGrid
-          groups={groupedMedia}
-          onPreview={setPreviewFile}
-          onDownload={handleDownload}
-          onDelete={deleteMedia}
-        />
+      <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
+
+      {viewMode === 'grid' ? (
+        loading ? (
+          <MediaGridSkeleton />
+        ) : mediaList.length === 0 ? (
+          <div className="rounded-lg border border-border bg-surface p-12 text-center text-sm text-text-muted">
+            Không có file nào
+          </div>
+        ) : (
+          <MediaGrid
+            groups={groupedMedia}
+            onPreview={setPreviewFile}
+            onDownload={handleDownload}
+            onDelete={deleteMedia}
+          />
+        )
       ) : (
-        <MediaList
-          mediaList={mediaList}
-          onPreview={setPreviewFile}
-          onDownload={handleDownload}
-          onDelete={deleteMedia}
-          onDeleteMultiple={deleteMultipleMedia}
-          onDownloadMultiple={downloadMultipleMedia}
-        />
+        <>
+          <ListDataGrid
+            rows={paginatedMedia}
+            columns={columns}
+            rowKey={(item) => item.mediaId}
+            loading={loading}
+            emptyText="Không có file nào"
+            startIndex={(page - 1) * pageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="760px"
+            onToggleRow={(mediaId) => {
+              const id = Number(mediaId);
+              setSelectedIds((current) => {
+                const active = current.filter((item) => visibleIds.has(item));
+                return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+              });
+            }}
+            onTogglePage={togglePageSelection}
+          />
+
+          <ListPagination
+            totalItems={mediaList.length}
+            page={page}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              setPage(nextPage);
+            }}
+          />
+        </>
       )}
 
       {previewFile && (
@@ -128,10 +357,11 @@ export default function MediaPage() {
           onDownload={handleDownload}
         />
       )}
+
       <ConfirmDialog
         open={pendingDeleteCount > 0}
         onClose={cancelDelete}
-        onConfirm={confirmDelete}
+        onConfirm={handleConfirmDelete}
         title={pendingDeleteCount === 1 ? 'Xóa file?' : 'Xóa các file đã chọn?'}
         message={
           pendingDeleteCount === 1
@@ -142,7 +372,31 @@ export default function MediaPage() {
         cancelText="Hủy bỏ"
         danger
         loading={deleting}
+        buttonSize="compact"
+        cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+        confirmButtonStyle={LIST_BUTTON_STYLES.danger}
       />
-    </div>
+    </ListPage>
+  );
+}
+
+function MediaGridSkeleton() {
+  return (
+    <SkeletonGroup label="Đang tải danh sách media...">
+      <Skeleton className="mb-3 h-5 w-28 rounded-md" />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+        {Array.from({ length: 10 }, (_, index) => (
+          <div
+            key={index}
+            className="overflow-hidden rounded-xl border border-border bg-surface p-2"
+            aria-hidden="true"
+          >
+            <Skeleton variant="block" className="aspect-square w-full" />
+            <Skeleton className="mt-2 h-4 w-3/4" />
+            <Skeleton className="mt-1 h-3 w-1/2" />
+          </div>
+        ))}
+      </div>
+    </SkeletonGroup>
   );
 }

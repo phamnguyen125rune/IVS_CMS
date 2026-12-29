@@ -74,8 +74,8 @@ const DEFAULT_CLIENT_MENUS: MenuItem[] = [
   {
     menuId: -5,
     parentId: null,
-    title: 'Khách hàng',
-    url: '/khach-hang',
+    title: 'Đối tác',
+    url: '/doi-tac',
     displayOrder: 5,
     level: 1,
     visible: true,

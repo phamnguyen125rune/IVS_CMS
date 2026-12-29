@@ -7,12 +7,17 @@ import { Globe } from 'lucide-react';
 
 import AdminFooter from '@/components/layout/admin/AdminFooter';
 import AdminHeader from '@/components/layout/admin/AdminHeader';
+import {
+  AdminPageHeaderProvider,
+  type AdminPageHeaderInfo,
+} from '@/components/layout/admin/AdminPageHeaderContext';
 import AdminRouteGuard from '@/components/layout/admin/AdminRouteGuard';
 import AdminSidebar from '@/components/layout/admin/AdminSidebar';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [pageHeader, setPageHeader] = useState<AdminPageHeaderInfo | null>(null);
   const params = useParams();
   const language = typeof params?.language === 'string' ? params.language : 'vi';
 
@@ -31,11 +36,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               language={language}
               sidebarOpen={sidebarOpen}
               onToggleSidebar={toggleSidebar}
+              pageHeader={pageHeader}
             />
 
-            <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-secondary p-3 sm:p-4 lg:p-8">
-              {children}
-            </main>
+            <AdminPageHeaderProvider setPageHeader={setPageHeader}>
+              <main className="admin-content-area min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-secondary">
+                {children}
+              </main>
+            </AdminPageHeaderProvider>
 
             <AdminFooter />
 

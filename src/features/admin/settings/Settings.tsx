@@ -145,7 +145,7 @@ export default function Settings() {
         {/* =================================================
               LOGS
           ================================================== */}
-        {activeTab === 'logs' && <SystemLogs />}
+        {activeTab === 'logs' && <SystemLogs registerHeader={false} />}
       </main>
     </div>
   );

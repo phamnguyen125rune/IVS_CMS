@@ -9,14 +9,21 @@ import { localizePath } from '@/components/navigation/LocalizedLink';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 import type { UserResponse } from '@/types/user.type';
 import { resolveAssetUrl } from '@/utils/asset-url';
+import type { AdminPageHeaderInfo } from './AdminPageHeaderContext';
 
 interface AdminHeaderProps {
   language: string;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
+  pageHeader: AdminPageHeaderInfo | null;
 }
 
-export default function AdminHeader({ language, sidebarOpen, onToggleSidebar }: AdminHeaderProps) {
+export default function AdminHeader({
+  language,
+  sidebarOpen,
+  onToggleSidebar,
+  pageHeader,
+}: AdminHeaderProps) {
   const router = useRouter();
   const [profile, setProfile] = useState<UserResponse | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -73,16 +80,24 @@ export default function AdminHeader({ language, sidebarOpen, onToggleSidebar }: 
         >
           {sidebarOpen ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
         </button>
+        {pageHeader && (
+          <div className="min-w-0 max-w-[42vw] border-l border-border pl-3 sm:max-w-none sm:pl-4">
+            <h1 className="truncate text-sm leading-tight font-semibold text-text sm:text-base">
+              {pageHeader.title}
+            </h1>
+            <p className="truncate text-xs text-text-secondary">{pageHeader.description}</p>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-4">
         <ThemeToggle />
 
         <Link
-          href={localizePath('/admin/bieu-mau', language)}
+          href={localizePath('/admin/quan-ly-don-tu-van', language)}
           className="relative rounded-full p-2 text-text transition-colors hover:bg-hover hover:text-primary"
-          aria-label="Thông báo và biểu mẫu"
-          title="Xem biểu mẫu liên hệ"
+          aria-label="Thông báo và đơn tư vấn"
+          title="Xem đơn tư vấn"
         >
           <Bell size={20} />
         </Link>
