@@ -1,13 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  Users,
-  FileText,
-  Clock,
-  MessageSquare,
-  MoreHorizontal,
-} from 'lucide-react';
+import { Users, FileText, Clock, MessageSquare, MoreHorizontal } from 'lucide-react';
 import AnalyticsDashboard from '@/components/admin/analytics/AnalyticsDashboard';
 
 export default function Dashboard() {
