@@ -231,9 +231,11 @@ function SidebarNavContent({ sidebarOpen, onToggle, language }: SidebarNavConten
               background: active && depth === 0 ? 'rgba(255, 255, 255, 0.06)' : undefined,
             }}
           >
-            <span className="flex min-w-0 items-center gap-3">
+            <span className="flex min-w-0 flex-1 items-center gap-3 text-left">
               <node.icon size={iconSize} className="shrink-0" />
-              <span className="truncate">{node.label}</span>
+              <span className="min-w-0 whitespace-normal break-words leading-snug">
+                {node.label}
+              </span>
             </span>
             {isExpanded ? (
               <ChevronDown size={15} className="shrink-0 opacity-70" />
@@ -278,7 +280,11 @@ function SidebarNavContent({ sidebarOpen, onToggle, language }: SidebarNavConten
         }}
       >
         <node.icon size={iconSize} className="shrink-0" />
-        {sidebarOpen && <span className="truncate">{node.label}</span>}
+        {sidebarOpen && (
+          <span className="min-w-0 whitespace-normal break-words text-left leading-snug">
+            {node.label}
+          </span>
+        )}
       </Link>
     );
   };
@@ -316,7 +322,7 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
         className={`
           fixed inset-y-0 left-0 z-30
           flex w-64 shrink-0 flex-col
-          overflow-hidden whitespace-nowrap
+          overflow-hidden
           transition-all duration-300
 
           ${
@@ -365,7 +371,9 @@ export default function AdminSidebar({ sidebarOpen, onToggle }: AdminSidebarProp
           </div>
 
           {sidebarOpen && (
-            <span className="text-lg font-bold tracking-tight text-white">CMS Admin</span>
+            <span className="whitespace-nowrap text-lg font-bold tracking-tight text-white">
+              CMS Admin
+            </span>
           )}
         </div>
 

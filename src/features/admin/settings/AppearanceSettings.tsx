@@ -22,7 +22,7 @@ const SCOPES: { value: AppearanceScope; label: string; description: string }[] =
 ];
 
 const COLORS = ['#2563eb', '#7c3aed', '#16a34a', '#ea580c', '#dc2626', '#0891b2'];
-const FONT_KEYS: AppearanceFontFamily[] = ['plusJakarta', 'system', 'serif', 'mono'];
+const FONT_KEYS: AppearanceFontFamily[] = ['inter', 'beVietnamPro', 'plusJakarta', 'roboto'];
 
 const LAYOUTS: { value: LayoutPreset; label: string; description: string }[] = [
   { value: 'compact', label: 'Gọn', description: 'Ưu tiên nội dung, vùng hiển thị hẹp hơn' },
@@ -279,7 +279,12 @@ export default function AppearanceSettings() {
                     }`}
                     aria-pressed={config.fontFamily === value}
                   >
-                    <span className="block font-semibold text-text">{font.label}</span>
+                    <span
+                      className="block font-semibold text-text"
+                      style={{ fontFamily: font.stack }}
+                    >
+                      {font.label}
+                    </span>
                     <span
                       className="mt-1 block text-sm text-text-secondary"
                       style={{ fontFamily: font.stack }}

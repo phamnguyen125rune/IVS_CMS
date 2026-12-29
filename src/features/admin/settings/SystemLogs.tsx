@@ -16,7 +16,7 @@ import {
 } from '@/components/admin/list-management';
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
-import { Badge, Button, Modal, useToast, type BadgeVariant } from '@/components/ui';
+import { Badge, Button, Modal, useToast } from '@/components/ui';
 import { auditLogService } from '@/services/audit-log.service';
 import type {
   AuditLog,
@@ -75,22 +75,6 @@ function formatPayload(val: unknown): string {
     }
   }
   return JSON.stringify(val, null, 2);
-}
-
-function getActionBadgeVariant(action: string): BadgeVariant {
-  const act = (action || '').toUpperCase();
-  if (
-    act.includes('ERROR') ||
-    act.includes('FAIL') ||
-    act.includes('EXCEPTION') ||
-    act.includes('DELETE') ||
-    act.includes('REMOVE')
-  ) {
-    return 'error';
-  }
-  if (act.includes('CREATE') || act.includes('ADD')) return 'success';
-  if (act.includes('UPDATE') || act.includes('EDIT')) return 'info';
-  return 'primary';
 }
 
 function SystemLogStatusBadge({ code }: { code: number }) {
@@ -324,20 +308,16 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       align: 'center',
       className: 'w-28',
       nowrap: true,
-      render: (log) => (
-        <span className="font-mono text-xs tabular-nums text-text-muted">#{log.logId}</span>
-      ),
+      render: (log) => <span className="tabular-nums text-text-muted">#{log.logId}</span>,
     },
     {
       key: 'createdAt',
       header: 'Thời gian',
       align: 'center',
-      className: 'w-44',
+      className: 'w-48',
       nowrap: true,
       render: (log) => (
-        <span className="font-mono text-xs tabular-nums text-text-muted">
-          {formatDate(log.createdAt)}
-        </span>
+        <span className="tabular-nums text-text-muted">{formatDate(log.createdAt)}</span>
       ),
     },
     {
@@ -350,7 +330,7 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
         log.userId ? (
           <span className="font-medium text-text">User #{log.userId}</span>
         ) : (
-          <Badge size="sm">Unknown</Badge>
+          <span className="text-text-muted">Unknown</span>
         ),
     },
     {
@@ -363,10 +343,8 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
           className="truncate"
           title={`${log.entityType}${log.entityId !== null ? ` #${log.entityId}` : ''}`}
         >
-          <span className="font-mono text-xs font-semibold text-text">{log.entityType}</span>
-          {log.entityId !== null && (
-            <span className="ml-1 text-xs text-text-muted">#{log.entityId}</span>
-          )}
+          <span className="font-medium text-text">{log.entityType}</span>
+          {log.entityId !== null && <span className="ml-1 text-text-muted">#{log.entityId}</span>}
         </div>
       ),
     },
@@ -376,13 +354,9 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       align: 'left',
       className: 'min-w-[260px]',
       render: (log) => (
-        <Badge
-          variant={getActionBadgeVariant(log.action)}
-          className="max-w-full overflow-hidden"
-          title={log.action}
-        >
-          <span className="block truncate">{log.action}</span>
-        </Badge>
+        <span className="block truncate text-text-secondary" title={log.action}>
+          {log.action}
+        </span>
       ),
     },
     {
@@ -391,7 +365,7 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       align: 'center',
       className: 'w-24',
       nowrap: true,
-      render: (log) => <SystemLogStatusBadge code={log.statusCode} />,
+      render: (log) => <span className="tabular-nums text-text-secondary">{log.statusCode}</span>,
     },
   ];
 
@@ -457,7 +431,9 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
         <ListActionBar
           selectedCount={validSelectedIds.length}
           onView={() => setSelectedLog(selectedLogs[0])}
-          onExport={() => void handleExport()}
+          exportHandlers={{
+            csv: () => void handleExport(),
+          }}
           canView={selectedLogs.length === 1}
           extraActions={extraActions}
         />

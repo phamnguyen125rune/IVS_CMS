@@ -14,23 +14,36 @@ interface AppearanceResponse {
   data?: AppearanceConfig;
 }
 
+const LEGACY_FONT_MAP: Record<string, AppearanceFontFamily> = {
+  system: 'inter',
+  serif: 'beVietnamPro',
+  mono: 'roboto',
+};
+
+function normalizeFontFamily(value: unknown): AppearanceFontFamily | null {
+  if (typeof value !== 'string') return null;
+  if ((['inter', 'beVietnamPro', 'plusJakarta', 'roboto'] as string[]).includes(value)) {
+    return value as AppearanceFontFamily;
+  }
+  return LEGACY_FONT_MAP[value] ?? null;
+}
+
 function getAppearanceData(response: AppearanceResponse): AppearanceConfig {
   const config = response?.data;
   const adminContentPadding = config?.adminContentPadding ?? DEFAULT_APPEARANCE.adminContentPadding;
+  const fontFamily = normalizeFontFamily(config?.fontFamily);
   const valid =
     config &&
     (['light', 'dark'] as ThemeMode[]).includes(config.themeMode) &&
     /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) &&
-    (['plusJakarta', 'system', 'serif', 'mono'] as AppearanceFontFamily[]).includes(
-      config.fontFamily
-    ) &&
+    fontFamily !== null &&
     (['compact', 'standard', 'wide'] as LayoutPreset[]).includes(config.layoutPreset) &&
     isAdminContentPadding(adminContentPadding);
 
-  if (!valid) {
+  if (!valid || fontFamily === null) {
     throw new Error('Backend trả về cấu hình giao diện không hợp lệ.');
   }
-  return { ...config, adminContentPadding };
+  return { ...config, fontFamily, adminContentPadding };
 }
 
 function isAdminContentPadding(value: unknown): value is AdminContentPadding {

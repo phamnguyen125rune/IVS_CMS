@@ -19,7 +19,7 @@ import {
 } from '@/components/admin/list-management';
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
-import { Badge, ConfirmDialog, useToast } from '@/components/ui';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import type { Collaborator, CollaboratorForm, Media } from '@/types/collaborator.type';
 import { initialForm } from '@/types/collaborator.type';
 
@@ -481,7 +481,7 @@ export default function CollaboratorPage() {
               className="max-h-full max-w-full object-contain"
             />
           ) : (
-            <span className="text-[10px] text-text-muted">No image</span>
+            <span className="text-xs text-text-muted">No image</span>
           )}
         </div>
       ),
@@ -510,9 +510,7 @@ export default function CollaboratorPage() {
       align: 'center',
       className: 'w-24',
       nowrap: true,
-      render: (item) => (
-        <span className="font-mono tabular-nums text-xs text-text-secondary">{item.position}</span>
-      ),
+      render: (item) => <span className="tabular-nums text-text-secondary">{item.position}</span>,
     },
     {
       key: 'visible',
@@ -521,9 +519,7 @@ export default function CollaboratorPage() {
       className: 'w-28',
       nowrap: true,
       render: (item) => (
-        <Badge variant={item.visible ? 'success' : 'default'}>
-          {item.visible ? 'Hiển thị' : 'Đang ẩn'}
-        </Badge>
+        <span className="text-text-secondary">{item.visible ? 'Hiển thị' : 'Đang ẩn'}</span>
       ),
     },
     {
@@ -533,7 +529,7 @@ export default function CollaboratorPage() {
       className: 'w-32',
       nowrap: true,
       render: (item) => (
-        <span className="text-xs text-text-secondary">
+        <span className="text-text-secondary">
           {item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '-'}
         </span>
       ),

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { AlertCircle, CheckCircle, Clock, Eye, FileText, Reply, RotateCcw } from 'lucide-react';
+import { AlertCircle, FileText, Reply, RotateCcw } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -18,7 +18,6 @@ import {
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Input,
@@ -26,7 +25,6 @@ import {
   Skeleton,
   SkeletonGroup,
   useToast,
-  type BadgeVariant,
 } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 import type { JobApplication, JobApplicationCategory } from '@/types/contact.type';
@@ -45,13 +43,10 @@ type ApplicationTab = 'applications' | 'categories';
 
 const BULK_CONCURRENCY = 10;
 
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; variant: BadgeVariant; icon: typeof AlertCircle }
-> = {
-  new: { label: 'Mới', variant: 'primary', icon: AlertCircle },
-  read: { label: 'Đã xem', variant: 'default', icon: Eye },
-  replied: { label: 'Đã phản hồi', variant: 'success', icon: CheckCircle },
+const STATUS_CONFIG: Record<string, { label: string }> = {
+  new: { label: 'Mới' },
+  read: { label: 'Đã xem' },
+  replied: { label: 'Đã phản hồi' },
 };
 
 const EMPTY_APP_FILTERS = {
@@ -421,13 +416,7 @@ export default function JobApplications({
       nowrap: true,
       render: (item) => {
         const config = STATUS_CONFIG[getStatus(item)] ?? STATUS_CONFIG.new;
-        const StatusIcon = config.icon;
-        return (
-          <Badge variant={config.variant} className="gap-1">
-            <StatusIcon className="h-3 w-3" aria-hidden="true" />
-            {config.label}
-          </Badge>
-        );
+        return <span className="text-text-secondary">{config.label}</span>;
       },
     },
     {
@@ -436,12 +425,7 @@ export default function JobApplications({
       align: 'center',
       className: 'w-44',
       nowrap: true,
-      render: (item) => (
-        <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-          <Clock className="h-3 w-3" aria-hidden="true" />
-          {formatDate(item.createdAt)}
-        </span>
-      ),
+      render: (item) => <span className="text-text-muted">{formatDate(item.createdAt)}</span>,
     },
   ];
 
@@ -473,9 +457,7 @@ export default function JobApplications({
       className: 'w-44',
       nowrap: true,
       render: (item) => (
-        <span className="text-xs text-text-secondary">
-          {formatDate(item.createdAt ?? undefined)}
-        </span>
+        <span className="text-text-secondary">{formatDate(item.createdAt ?? undefined)}</span>
       ),
     },
     {
@@ -485,9 +467,7 @@ export default function JobApplications({
       className: 'w-44',
       nowrap: true,
       render: (item) => (
-        <span className="text-xs text-text-secondary">
-          {formatDate(item.updatedAt ?? undefined)}
-        </span>
+        <span className="text-text-secondary">{formatDate(item.updatedAt ?? undefined)}</span>
       ),
     },
   ];

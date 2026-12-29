@@ -1,10 +1,38 @@
 'use client';
 
-import { Download, Eye, FileUp, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import {
+  ChevronDown,
+  Download,
+  Eye,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileUp,
+  Pencil,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Button, { type ButtonVariant } from '@/components/ui/Button';
 import { useToast } from '@/components/ui';
 import { LIST_BUTTON_STYLES } from './button-colors';
+
+export type ListExportFormat = 'excel' | 'word' | 'pdf' | 'csv' | 'image';
+
+export type ListExportHandlers = Partial<Record<ListExportFormat, () => void>>;
+
+export const LIST_EXPORT_FORMATS: Array<{
+  key: ListExportFormat;
+  label: string;
+  icon: LucideIcon;
+}> = [
+  { key: 'excel', label: 'Excel (.xls)', icon: FileSpreadsheet },
+  { key: 'word', label: 'Word (.docx)', icon: FileText },
+  { key: 'pdf', label: 'PDF (.pdf)', icon: FileText },
+  { key: 'csv', label: 'CSV (.csv)', icon: FileSpreadsheet },
+  { key: 'image', label: 'Ảnh (.png)', icon: FileImage },
+];
 
 export interface ListExtraAction {
   key: string;
@@ -25,6 +53,7 @@ export interface ListActionBarProps {
   onDelete?: () => void;
   onImport?: () => void;
   onExport?: () => void;
+  exportHandlers?: ListExportHandlers;
   canCreate?: boolean;
   canView?: boolean;
   canEdit?: boolean;
@@ -41,6 +70,7 @@ export function ListActionBar({
   onDelete,
   onImport,
   onExport,
+  exportHandlers,
   canCreate = true,
   canView = true,
   canEdit = true,
@@ -49,8 +79,48 @@ export function ListActionBar({
   extraActions = [],
 }: ListActionBarProps) {
   const toast = useToast();
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
   const singleSelection = selectedCount === 1;
   const hasSelection = selectedCount > 0;
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+
+    function handleClickOutside(event: MouseEvent) {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  function handleExportFormat(format: ListExportFormat, label: string) {
+    setExportMenuOpen(false);
+    const handler = exportHandlers?.[format];
+    if (handler) {
+      handler();
+      return;
+    }
+    if (!exportHandlers && onExport) {
+      onExport();
+      return;
+    }
+    toast.warning(`Trang này chưa hỗ trợ xuất định dạng ${label}.`);
+  }
 
   function handleCreate() {
     if (!canCreate) {
@@ -208,21 +278,52 @@ export function ListActionBar({
           <FileUp className="h-3.5 w-3.5" />
           Nhập
         </Button>
-        <Button
-          variant="primary"
-          size="compact"
-          onClick={() =>
-            onExport
-              ? onExport()
-              : toast.warning('Chức năng xuất dữ liệu chưa được cấu hình. Vui lòng thử lại sau.')
-          }
-          title={onExport ? 'Xuất dữ liệu' : 'Chưa cấu hình chức năng xuất dữ liệu'}
-          style={LIST_BUTTON_STYLES.info}
-          className="hover:brightness-90"
-        >
-          <Download className="h-3.5 w-3.5" />
-          Xuất
-        </Button>
+
+        <div ref={exportMenuRef} className="relative">
+          <Button
+            variant="primary"
+            size="compact"
+            aria-haspopup="menu"
+            aria-expanded={exportMenuOpen}
+            onClick={() => setExportMenuOpen((open) => !open)}
+            title="Chọn định dạng xuất dữ liệu"
+            style={LIST_BUTTON_STYLES.info}
+            className="hover:brightness-90"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Xuất
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`}
+            />
+          </Button>
+
+          {exportMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Chọn định dạng tệp để xuất"
+              className="absolute right-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+            >
+              {LIST_EXPORT_FORMATS.map(({ key, label, icon: FormatIcon }) => {
+                const supported = Boolean(exportHandlers?.[key] || (!exportHandlers && onExport));
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportFormat(key, label)}
+                    title={supported ? `Xuất ${label}` : `Trang này chưa hỗ trợ xuất ${label}`}
+                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-hover ${
+                      supported ? 'text-text' : 'text-text-muted'
+                    }`}
+                  >
+                    <FormatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

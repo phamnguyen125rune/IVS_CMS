@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { EyeOff, Globe, Image as ImageIcon, RotateCcw, Send } from 'lucide-react';
+import { EyeOff, Globe, RotateCcw, Send } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -17,7 +17,7 @@ import {
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
 import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
-import { Badge, ConfirmDialog, Textarea, useToast, type BadgeVariant } from '@/components/ui';
+import { ConfirmDialog, Textarea, useToast } from '@/components/ui';
 import { formatPostDate, formatPostTime } from '@/features/posts/shared/utils/post-view';
 import type { PostStatus, ResPostListDTO } from '@/types/post.type';
 
@@ -26,16 +26,6 @@ import { usePostPermissions } from './hooks/usePostPermissions';
 import { POST_STATUS_CONFIG, POST_STATUS_OPTIONS } from './post.constants';
 
 const EDITABLE_STATUSES: PostStatus[] = ['DRAFT', 'REJECTED', 'UNPUBLISHED'];
-
-const STATUS_BADGE_VARIANTS: Record<PostStatus, BadgeVariant> = {
-  DRAFT: 'default',
-  PENDING: 'warning',
-  APPROVED: 'success',
-  REJECTED: 'error',
-  PUBLISHED: 'primary',
-  UNPUBLISHED: 'warning',
-  DELETED: 'error',
-};
 
 const ACTION_ALLOWED_STATUSES: Record<PostStatusAction, PostStatus[]> = {
   PENDING: ['DRAFT', 'REJECTED', 'UNPUBLISHED'],
@@ -90,7 +80,7 @@ export default function Posts() {
       key: 'title',
       header: 'Bài viết',
       align: 'left',
-      className: 'w-[24%] min-w-[240px]',
+      className: 'min-w-[240px]',
       render: (post) => (
         <div className="flex min-w-0 items-center gap-3">
           {post.featuredMedia ? (
@@ -101,7 +91,7 @@ export default function Posts() {
             />
           ) : (
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-tertiary text-text-muted">
-              <ImageIcon size={18} aria-hidden="true" />
+              —
             </div>
           )}
 
@@ -120,9 +110,9 @@ export default function Posts() {
       key: 'category',
       header: 'Danh mục',
       align: 'left',
-      className: 'w-[10%] min-w-[110px]',
+      className: 'w-40',
       render: (post) => (
-        <span className="inline-flex max-w-full truncate rounded-full border border-border bg-surface-tertiary px-2.5 py-1 text-xs font-medium text-text-secondary">
+        <span className="block truncate text-text-secondary" title={post.category?.name || 'Chung'}>
           {post.category?.name || 'Chung'}
         </span>
       ),
@@ -131,10 +121,10 @@ export default function Posts() {
       key: 'author',
       header: 'Tác giả',
       align: 'left',
-      className: 'w-[9%] min-w-[100px]',
+      className: 'w-32',
       render: (post) => (
         <span
-          className="block truncate text-xs font-medium text-text-secondary"
+          className="block truncate font-medium text-text-secondary"
           title={post.author?.name || 'System'}
         >
           {post.author?.name || 'System'}
@@ -142,43 +132,13 @@ export default function Posts() {
       ),
     },
     {
-      key: 'reviewNote',
-      header: 'Ghi chú người kiểm duyệt',
-      align: 'left',
-      className: 'w-[12%] min-w-[150px]',
-      render: (post) => (
-        <span
-          className={`block truncate text-xs ${
-            post.status === 'REJECTED' ? 'text-error' : 'text-text-muted'
-          }`}
-          title={post.latestReview?.comment || undefined}
-        >
-          {post.latestReview?.comment || '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'withdrawReason',
-      header: 'Lý do rút bài viết',
-      align: 'left',
-      className: 'w-[12%] min-w-[140px]',
-      render: (post) => (
-        <span
-          className="block truncate text-xs text-text-secondary"
-          title={post.withdrawReason || undefined}
-        >
-          {post.withdrawReason || '—'}
-        </span>
-      ),
-    },
-    {
       key: 'approvedBy',
       header: 'Người phê duyệt',
       align: 'left',
-      className: 'w-[9%] min-w-[110px]',
+      className: 'w-32',
       render: (post) => (
         <span
-          className="block truncate text-xs text-text-secondary"
+          className="block truncate text-text-secondary"
           title={post.approvedBy?.name || undefined}
         >
           {post.approvedBy?.name || '—'}
@@ -189,21 +149,21 @@ export default function Posts() {
       key: 'time',
       header: 'Thời gian',
       align: 'left',
-      className: 'w-[13%] min-w-[155px]',
+      className: 'w-48',
       nowrap: true,
       render: (post) => (
-        <div className="text-xs">
+        <div>
           <span
             className={
-              post.publishedAt ? 'font-semibold text-text-secondary' : 'italic text-text-muted'
+              post.publishedAt ? 'font-medium text-text-secondary' : 'italic text-text-muted'
             }
           >
             {post.publishedAt ? `Xuất bản: ${formatPostDate(post.publishedAt)}` : 'Chưa xuất bản'}
           </span>
-          <span className="mt-0.5 block text-[11px] text-text-muted">
+          <span className="mt-0.5 block text-xs text-text-muted">
             Tạo: {post.createdAt ? formatPostDate(post.createdAt) : '---'}
           </span>
-          <span className="mt-0.5 block text-[11px] text-text-muted">
+          <span className="mt-0.5 block text-xs text-text-muted">
             Cập nhật:{' '}
             {post.updatedAt
               ? `${formatPostDate(post.updatedAt)} ${formatPostTime(post.updatedAt)}`
@@ -216,11 +176,11 @@ export default function Posts() {
       key: 'status',
       header: 'Trạng thái',
       align: 'center',
-      className: 'w-[10%] min-w-[120px]',
+      className: 'w-36',
       nowrap: true,
       render: (post) => {
         const statusConfig = POST_STATUS_CONFIG[post.status];
-        return <Badge variant={STATUS_BADGE_VARIANTS[post.status]}>{statusConfig.label}</Badge>;
+        return <span className="text-text-secondary">{statusConfig.label}</span>;
       },
     },
   ];
@@ -471,7 +431,7 @@ export default function Posts() {
             emptyText="Không tìm thấy bài viết nào phù hợp."
             startIndex={(postList.page - 1) * postList.pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="1280px"
+            minWidth="1120px"
             onToggleRow={(postId) => {
               const id = Number(postId);
               setSelectedPostIds((current) => {

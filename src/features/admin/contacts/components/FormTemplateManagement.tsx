@@ -1,7 +1,7 @@
 'use client';
 
 import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
-import { Eye, EyeOff, FileText, Send, UploadCloud } from 'lucide-react';
+import { Eye, EyeOff, Send, UploadCloud } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -240,22 +240,17 @@ export default function FormTemplateManagement() {
       align: 'left',
       className: 'min-w-[260px]',
       render: (item) => (
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-primary-light text-primary-text">
-            <FileText size={20} aria-hidden="true" />
+        <div className="min-w-0 space-y-0.5">
+          <div className="text-xs text-text-muted">{item.code}</div>
+          <div className="truncate font-semibold text-text" title={item.name}>
+            {item.name}
+            {item.isDefault && (
+              <span className="ml-1.5 text-xs font-normal text-primary">[Mặc định]</span>
+            )}
           </div>
-          <div className="min-w-0 space-y-0.5">
-            <Badge size="sm">{item.code}</Badge>
-            <div className="truncate font-semibold text-text" title={item.name}>
-              {item.name}
-              {item.isDefault && (
-                <span className="ml-1.5 text-xs font-normal text-primary">[Mặc định]</span>
-              )}
-            </div>
-            <p className="truncate text-xs text-text-muted" title={item.description}>
-              {item.description}
-            </p>
-          </div>
+          <p className="truncate text-xs text-text-muted" title={item.description}>
+            {item.description}
+          </p>
         </div>
       ),
     },
@@ -266,9 +261,7 @@ export default function FormTemplateManagement() {
       className: 'w-24',
       nowrap: true,
       render: (item) => (
-        <span className="inline-flex rounded bg-surface-secondary px-2 py-1 font-mono text-xs font-semibold text-text">
-          {item.displayOrder}
-        </span>
+        <span className="tabular-nums text-text-secondary">{item.displayOrder}</span>
       ),
     },
     {
@@ -278,9 +271,9 @@ export default function FormTemplateManagement() {
       className: 'w-36',
       nowrap: true,
       render: (item) => (
-        <div className="text-xs">
-          <span className="font-medium text-success">✓ {item.fields.length} trường nhập</span>
-          {item.cvRequired && <div className="text-primary-text">✓ Có tải CV</div>}
+        <div className="text-text-secondary">
+          <span>{item.fields.length} trường nhập</span>
+          {item.cvRequired && <div className="text-xs text-text-muted">Có tải CV</div>}
         </div>
       ),
     },
@@ -291,9 +284,7 @@ export default function FormTemplateManagement() {
       className: 'w-32',
       nowrap: true,
       render: (item) => (
-        <Badge variant={item.isActive ? 'success' : 'default'}>
-          {item.isActive ? 'Đang bật' : 'Đã ẩn'}
-        </Badge>
+        <span className="text-text-secondary">{item.isActive ? 'Đang bật' : 'Đã ẩn'}</span>
       ),
     },
   ];

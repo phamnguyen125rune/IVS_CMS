@@ -32,7 +32,6 @@ import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
 import { postService } from '@/services/post.service';
 import type {
   PostReviewAction,
-  PostStatus,
   ResPostDTO,
   ResPostListDTO,
   ResPostReviewDTO,
@@ -63,16 +62,6 @@ const REVIEW_BADGE_VARIANTS: Record<PostReviewAction, BadgeVariant> = {
   PENDING: 'warning',
   APPROVED: 'success',
   REJECTED: 'error',
-};
-
-const STATUS_BADGE_VARIANTS: Record<PostStatus, BadgeVariant> = {
-  DRAFT: 'default',
-  PENDING: 'warning',
-  APPROVED: 'success',
-  REJECTED: 'error',
-  PUBLISHED: 'primary',
-  UNPUBLISHED: 'warning',
-  DELETED: 'error',
 };
 
 function reviewerName(review?: ResPostReviewDTO | null) {
@@ -359,7 +348,7 @@ export default function PostApproval() {
       key: 'title',
       header: 'Tiêu đề',
       align: 'left',
-      className: 'w-[24%] min-w-[220px]',
+      className: 'min-w-[220px]',
       render: (post) => (
         <div className="min-w-0">
           <div className="truncate font-medium text-text" title={post.title}>
@@ -375,38 +364,32 @@ export default function PostApproval() {
       key: 'category',
       header: 'Danh mục',
       align: 'left',
-      className: 'w-[10%] min-w-[110px]',
+      className: 'w-36',
       render: (post) => (
-        <span className="block truncate text-xs text-text-secondary">
-          {post.category?.name || '—'}
-        </span>
+        <span className="block truncate text-text-secondary">{post.category?.name || '—'}</span>
       ),
     },
     {
       key: 'author',
       header: 'Tác giả',
       align: 'left',
-      className: 'w-[10%] min-w-[110px]',
+      className: 'w-32',
       render: (post) => (
-        <span className="block truncate text-xs text-text-secondary">
-          {post.author?.name || '—'}
-        </span>
+        <span className="block truncate text-text-secondary">{post.author?.name || '—'}</span>
       ),
     },
     {
       key: 'reviewResult',
       header: 'Kết quả kiểm duyệt',
       align: 'center',
-      className: 'w-[11%] min-w-[130px]',
+      className: 'w-36',
       nowrap: true,
       render: (post) => {
         const latest = post.latestReview;
         return latest ? (
-          <Badge variant={REVIEW_BADGE_VARIANTS[latest.action]}>
-            {REVIEW_ACTION_LABEL[latest.action]}
-          </Badge>
+          <span className="text-text-secondary">{REVIEW_ACTION_LABEL[latest.action]}</span>
         ) : (
-          <span className="text-xs text-text-muted">Chưa có</span>
+          <span className="text-text-muted">Chưa có</span>
         );
       },
     },
@@ -414,28 +397,28 @@ export default function PostApproval() {
       key: 'postStatus',
       header: 'Trạng thái bài viết',
       align: 'center',
-      className: 'w-[11%] min-w-[130px]',
+      className: 'w-36',
       nowrap: true,
       render: (post) => {
         const lifecycle = POST_STATUS_CONFIG[post.status];
-        return <Badge variant={STATUS_BADGE_VARIANTS[post.status]}>{lifecycle.label}</Badge>;
+        return <span className="text-text-secondary">{lifecycle.label}</span>;
       },
     },
     {
       key: 'reviewer',
       header: 'Người kiểm duyệt / Thời gian',
       align: 'left',
-      className: 'w-[16%] min-w-[175px]',
+      className: 'w-44',
       render: (post) => {
         const latest = post.latestReview;
         return (
-          <div className="text-xs text-text-secondary">
+          <div className="text-text-secondary">
             <span className="block truncate">
               {latest?.action === 'PENDING'
                 ? `Người gửi: ${reviewerName(latest)}`
                 : reviewerName(latest)}
             </span>
-            <span className="mt-0.5 block text-[11px] text-text-muted">
+            <span className="mt-0.5 block text-xs text-text-muted">
               {latest?.createdAt ? formatPostDateTime(latest.createdAt) : '—'}
             </span>
           </div>
@@ -446,10 +429,10 @@ export default function PostApproval() {
       key: 'comment',
       header: 'Ghi chú / Lý do',
       align: 'left',
-      className: 'w-[18%] min-w-[160px]',
+      className: 'min-w-[160px]',
       render: (post) => (
         <span
-          className="block truncate text-xs text-text-secondary"
+          className="block truncate text-text-secondary"
           title={post.latestReview?.comment || ''}
         >
           {post.latestReview?.comment || '—'}
@@ -589,7 +572,7 @@ export default function PostApproval() {
             emptyText="Không có bài viết phù hợp."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="1120px"
+            minWidth="1220px"
             onToggleRow={(postId) => {
               const id = Number(postId);
               setSelectedIds((current) => {

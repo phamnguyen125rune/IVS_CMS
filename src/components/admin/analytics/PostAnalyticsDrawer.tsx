@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import Modal from '@/components/ui/Modal';
+import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 
 import type { AnalyticsRange, PostAnalyticsResponse } from '@/types/analytics.type';
 
@@ -60,7 +61,9 @@ export default function PostAnalyticsDrawer({
   const maxViews = Math.max(1, ...(data?.series.map((s) => s.pageViews) || [1]));
   const totalChannelSessions = Math.max(
     1,
-    ...(data?.channels.reduce((sum, c) => sum + c.sessions, 0) ? [data.channels.reduce((sum, c) => sum + c.sessions, 0)] : [1])
+    ...(data?.channels.reduce((sum, c) => sum + c.sessions, 0)
+      ? [data.channels.reduce((sum, c) => sum + c.sessions, 0)]
+      : [1])
   );
 
   return (
@@ -97,13 +100,13 @@ export default function PostAnalyticsDrawer({
 
         <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
           {loading && !data ? (
-            <div className="space-y-4">
+            <SkeletonGroup label="Đang tải thống kê chi tiết bài viết..." className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <div className="h-20 animate-pulse rounded-xl bg-surface-secondary" />
-                <div className="h-20 animate-pulse rounded-xl bg-surface-secondary" />
+                <Skeleton variant="block" className="h-20 w-full" />
+                <Skeleton variant="block" className="h-20 w-full" />
               </div>
-              <div className="h-44 animate-pulse rounded-xl bg-surface-secondary" />
-            </div>
+              <Skeleton variant="block" className="h-44 w-full" />
+            </SkeletonGroup>
           ) : error ? (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600">
               {error}
@@ -145,15 +148,22 @@ export default function PostAnalyticsDrawer({
               <div className="rounded-lg border border-border p-3">
                 <h3 className="mb-2 text-xs font-semibold text-text">Lượt xem theo ngày</h3>
                 {data.series.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-text-muted">Chưa có dữ liệu theo ngày.</p>
+                  <p className="py-4 text-center text-xs text-text-muted">
+                    Chưa có dữ liệu theo ngày.
+                  </p>
                 ) : (
                   <div className="flex h-28 items-end gap-1.5">
                     {data.series.map((point) => (
-                      <div key={point.date} className="group flex flex-1 flex-col items-center gap-1">
+                      <div
+                        key={point.date}
+                        className="group flex flex-1 flex-col items-center gap-1"
+                      >
                         <div className="relative flex w-full flex-1 items-end">
                           <div
                             className="w-full rounded-t bg-teal-500/80 transition-all group-hover:bg-teal-500"
-                            style={{ height: `${Math.max(6, (point.pageViews / maxViews) * 100)}%` }}
+                            style={{
+                              height: `${Math.max(6, (point.pageViews / maxViews) * 100)}%`,
+                            }}
                             title={`${point.date}: ${point.pageViews} lượt xem`}
                           />
                         </div>

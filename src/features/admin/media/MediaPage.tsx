@@ -17,10 +17,9 @@ import {
 } from '@/components/admin/list-management';
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
-import { Badge, ConfirmDialog, Skeleton, SkeletonGroup, useToast } from '@/components/ui';
+import { ConfirmDialog, Skeleton, SkeletonGroup, useToast } from '@/components/ui';
 import type { Media, ViewMode } from '@/types/media.type';
 
-import MediaFileIcon from './components/MediaFileIcon';
 import MediaGrid from './components/MediaGrid';
 import MediaUploadZone from './components/MediaUploadZone';
 import MediaPreview from './components/preview/MediaPreview';
@@ -189,7 +188,9 @@ export default function MediaPage() {
               className="h-full w-full object-cover"
             />
           ) : (
-            <MediaFileIcon file={item} size={40} />
+            <span className="text-xs font-medium uppercase text-text-muted">
+              {getFileTypeLabel(item)}
+            </span>
           )}
         </div>
       ),
@@ -202,14 +203,14 @@ export default function MediaPage() {
       render: (item) => (
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="min-w-0 truncate text-sm font-medium text-text-secondary"
+            className="min-w-0 truncate font-medium text-text-secondary"
             title={getFileName(item)}
           >
             {getFileName(item)}
           </span>
-          <Badge size="sm" className="shrink-0 uppercase">
+          <span className="shrink-0 text-xs uppercase text-text-muted">
             {getFileTypeLabel(item)}
-          </Badge>
+          </span>
         </div>
       ),
     },
@@ -219,9 +220,7 @@ export default function MediaPage() {
       align: 'center',
       className: 'w-32',
       nowrap: true,
-      render: (item) => (
-        <span className="text-sm text-text-muted">{formatFileSize(item.fileSize)}</span>
-      ),
+      render: (item) => <span className="text-text-muted">{formatFileSize(item.fileSize)}</span>,
     },
     {
       key: 'uploadedAt',
@@ -229,9 +228,7 @@ export default function MediaPage() {
       align: 'center',
       className: 'w-44',
       nowrap: true,
-      render: (item) => (
-        <span className="text-sm text-text-muted">{formatDate(item.uploadedAt)}</span>
-      ),
+      render: (item) => <span className="text-text-muted">{formatDate(item.uploadedAt)}</span>,
     },
   ];
 
@@ -266,10 +263,8 @@ export default function MediaPage() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={viewMode === 'list' ? validSelectedIds.length : 0}
-          onCreate={() => uploadInputRef.current?.click()}
           onView={() => setPreviewFile(selectedItems[0])}
           onDelete={() => void deleteMultipleMedia(validSelectedIds)}
-          canCreate
           canView={viewMode === 'list' && selectedItems.length === 1}
           canDelete={viewMode === 'list' && validSelectedIds.length > 0}
           extraActions={extraActions}

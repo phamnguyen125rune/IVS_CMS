@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, Star } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import {
   ListActionBar,
   ListDataGrid,
@@ -16,7 +16,7 @@ import {
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
 import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
-import { Badge, ConfirmDialog, useToast } from '@/components/ui';
+import { ConfirmDialog, useToast } from '@/components/ui';
 import type { ProjectCategoryRecord, ProjectRecord } from '@/types/project.type';
 import ProjectCategoryFormModal from './components/ProjectCategoryFormModal';
 import ProjectCreateModal from './components/ProjectCreateModal';
@@ -132,7 +132,7 @@ export default function ProjectManagement() {
       key: 'category',
       header: 'Lĩnh vực',
       align: 'left',
-      className: 'w-[18%] min-w-[130px]',
+      className: 'min-w-[130px]',
       render: (project) => (
         <span className="block truncate text-text-secondary">{project.category}</span>
       ),
@@ -143,9 +143,7 @@ export default function ProjectManagement() {
       align: 'center',
       className: 'w-20',
       nowrap: true,
-      render: (project) => (
-        <span className="text-xs text-text-secondary">{project.year || '—'}</span>
-      ),
+      render: (project) => <span className="text-text-secondary">{project.year || '—'}</span>,
     },
     {
       key: 'featured',
@@ -153,14 +151,7 @@ export default function ProjectManagement() {
       align: 'center',
       className: 'w-20',
       render: (project) => (
-        <span
-          title={project.isFeatured ? 'Nổi bật' : 'Thường'}
-          className={`inline-flex rounded-lg p-1 ${
-            project.isFeatured ? 'text-warning' : 'text-text-muted/40'
-          }`}
-        >
-          <Star size={16} fill={project.isFeatured ? 'currentColor' : 'none'} aria-hidden="true" />
-        </span>
+        <span className="text-text-secondary">{project.isFeatured ? 'Nổi bật' : '—'}</span>
       ),
     },
     {
@@ -170,9 +161,7 @@ export default function ProjectManagement() {
       className: 'w-28',
       nowrap: true,
       render: (project) => (
-        <Badge variant={project.isActive ? 'success' : 'default'}>
-          {project.isActive ? 'Hiển thị' : 'Đang ẩn'}
-        </Badge>
+        <span className="text-text-secondary">{project.isActive ? 'Hiển thị' : 'Đang ẩn'}</span>
       ),
     },
   ];
@@ -204,7 +193,7 @@ export default function ProjectManagement() {
       align: 'left',
       className: 'min-w-[160px]',
       render: (cat) => (
-        <span className="block truncate font-mono text-xs text-text-muted" title={cat.slug}>
+        <span className="block truncate text-text-muted" title={cat.slug}>
           {cat.slug}
         </span>
       ),
@@ -216,7 +205,7 @@ export default function ProjectManagement() {
       className: 'w-24',
       nowrap: true,
       render: (cat) => (
-        <span className="tabular-nums text-xs text-text-secondary">{cat.projectCount ?? 0}</span>
+        <span className="tabular-nums text-text-secondary">{cat.projectCount ?? 0}</span>
       ),
     },
     {
@@ -225,11 +214,7 @@ export default function ProjectManagement() {
       align: 'center',
       className: 'w-24',
       nowrap: true,
-      render: (cat) => (
-        <span className="font-mono tabular-nums text-xs text-text-secondary">
-          {cat.displayOrder}
-        </span>
-      ),
+      render: (cat) => <span className="tabular-nums text-text-secondary">{cat.displayOrder}</span>,
     },
     {
       key: 'isActive',
@@ -238,9 +223,7 @@ export default function ProjectManagement() {
       className: 'w-28',
       nowrap: true,
       render: (cat) => (
-        <Badge variant={cat.isActive ? 'success' : 'default'}>
-          {cat.isActive ? 'Hiển thị' : 'Đang ẩn'}
-        </Badge>
+        <span className="text-text-secondary">{cat.isActive ? 'Hiển thị' : 'Đang ẩn'}</span>
       ),
     },
   ];

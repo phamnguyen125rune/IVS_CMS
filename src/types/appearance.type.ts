@@ -1,6 +1,6 @@
 export type AppearanceScope = 'client' | 'admin';
 export type ThemeMode = 'light' | 'dark';
-export type AppearanceFontFamily = 'plusJakarta' | 'system' | 'serif' | 'mono';
+export type AppearanceFontFamily = 'inter' | 'beVietnamPro' | 'plusJakarta' | 'roboto';
 export type LayoutPreset = 'compact' | 'standard' | 'wide';
 
 export interface AdminContentPadding {
@@ -20,7 +20,7 @@ export interface AppearanceConfig {
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
   themeMode: 'light',
   primaryColor: '#2563eb',
-  fontFamily: 'plusJakarta',
+  fontFamily: 'inter',
   layoutPreset: 'standard',
   adminContentPadding: {
     mobile: { horizontal: 16, vertical: 8 },
@@ -30,20 +30,20 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
 };
 
 export const APPEARANCE_FONTS: Record<AppearanceFontFamily, { label: string; stack: string }> = {
+  inter: {
+    label: 'Inter',
+    stack: "var(--font-inter), 'Segoe UI', Tahoma, Arial, sans-serif",
+  },
+  beVietnamPro: {
+    label: 'Be Vietnam Pro',
+    stack: "var(--font-be-vietnam-pro), 'Segoe UI', Tahoma, Arial, sans-serif",
+  },
   plusJakarta: {
-    label: 'Segoe UI',
-    stack: "'Segoe UI', Tahoma, Arial, sans-serif",
+    label: 'Plus Jakarta Sans',
+    stack: "var(--font-plus-jakarta), 'Segoe UI', Tahoma, Arial, sans-serif",
   },
-  system: {
-    label: 'System UI',
-    stack: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif",
-  },
-  serif: {
-    label: 'Arial',
-    stack: "Arial, 'Helvetica Neue', sans-serif",
-  },
-  mono: {
-    label: 'Tahoma',
-    stack: 'Tahoma, Arial, sans-serif',
+  roboto: {
+    label: 'Roboto',
+    stack: "var(--font-roboto), 'Segoe UI', Tahoma, Arial, sans-serif",
   },
 };

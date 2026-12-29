@@ -3,8 +3,22 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
-  --font-display: var(--appearance-font-family, 'Segoe UI', Tahoma, Arial, sans-serif);
+  --font-sans: var(
+    --appearance-font-family,
+    var(--font-inter),
+    'Segoe UI',
+    Tahoma,
+    Arial,
+    sans-serif
+  );
+  --font-display: var(
+    --appearance-font-family,
+    var(--font-inter),
+    'Segoe UI',
+    Tahoma,
+    Arial,
+    sans-serif
+  );
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

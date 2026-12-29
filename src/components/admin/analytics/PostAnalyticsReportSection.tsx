@@ -1,22 +1,67 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LIST_PAGE_SIZE_OPTIONS } from '@/components/admin/list-management';
-import {
-  ArrowUpDown,
-  ChevronDown,
-  Download,
-  ExternalLink,
-  FileSpreadsheet,
-  FileText,
-  Search,
-} from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 
+import {
+  LIST_BUTTON_STYLES,
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  type ListDataGridColumn,
+  type ListExtraAction,
+  type ListSearchField,
+} from '@/components/admin/list-management';
+import { useToast } from '@/components/ui';
 import type { PostAnalyticsReportItem, PostAnalyticsReportResponse } from '@/types/analytics.type';
 
 interface PostAnalyticsReportSectionProps {
   onSelectPost: (postId: number, title: string) => void;
 }
+
+interface FilterState {
+  keyword: string;
+  categoryId: string;
+  fromDate: string;
+  toDate: string;
+  sortBy: string;
+  sortDirection: 'ASC' | 'DESC';
+}
+
+const DEFAULT_FILTERS: FilterState = {
+  keyword: '',
+  categoryId: '',
+  fromDate: '',
+  toDate: '',
+  sortBy: 'pageViews',
+  sortDirection: 'DESC',
+};
+
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'Tất cả danh mục' },
+  { value: '1', label: 'Tuyển dụng' },
+  { value: '2', label: 'Phát triển phần mềm' },
+  { value: '3', label: 'Trí tuệ nhân tạo' },
+  { value: '7', label: 'Chuyển đổi số' },
+  { value: '8', label: 'Xu hướng công nghệ' },
+];
+
+const SORT_BY_OPTIONS = [
+  { value: 'pageViews', label: 'Lượt xem' },
+  { value: 'totalUsers', label: 'Người dùng' },
+  { value: 'sessions', label: 'Phiên' },
+  { value: 'commentCount', label: 'Bình luận' },
+  { value: 'averageEngagementTime', label: 'Thời gian đọc TB' },
+  { value: 'engagementRate', label: 'Tỉ lệ tương tác' },
+  { value: 'publishedAt', label: 'Ngày xuất bản' },
+];
+
+const SORT_DIRECTION_OPTIONS = [
+  { value: 'DESC', label: 'Giảm dần' },
+  { value: 'ASC', label: 'Tăng dần' },
+];
 
 function formatSec(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -27,19 +72,17 @@ function formatSec(sec: number): string {
 export default function PostAnalyticsReportSection({
   onSelectPost,
 }: PostAnalyticsReportSectionProps) {
+  const toast = useToast();
   const [data, setData] = useState<PostAnalyticsReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [keyword, setKeyword] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [draftFilters, setDraftFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [sortBy, setSortBy] = useState<string>('pageViews');
-  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
-  const [exportOpen, setExportOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const fetchReport = useCallback(async () => {
     setLoading(true);
@@ -48,13 +91,13 @@ export default function PostAnalyticsReportSection({
       const params = new URLSearchParams({
         page: String(page),
         size: String(pageSize),
-        sortBy,
-        sortDirection,
+        sortBy: appliedFilters.sortBy,
+        sortDirection: appliedFilters.sortDirection,
       });
-      if (keyword.trim()) params.set('keyword', keyword.trim());
-      if (categoryId) params.set('categoryId', categoryId);
-      if (fromDate) params.set('fromDate', fromDate);
-      if (toDate) params.set('toDate', toDate);
+      if (appliedFilters.keyword.trim()) params.set('keyword', appliedFilters.keyword.trim());
+      if (appliedFilters.categoryId) params.set('categoryId', appliedFilters.categoryId);
+      if (appliedFilters.fromDate) params.set('fromDate', appliedFilters.fromDate);
+      if (appliedFilters.toDate) params.set('toDate', appliedFilters.toDate);
 
       const res = await fetch(`/api/v1/admin/analytics/posts?${params.toString()}`, {
         cache: 'no-store',
@@ -69,45 +112,60 @@ export default function PostAnalyticsReportSection({
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, keyword, categoryId, fromDate, toDate, sortBy, sortDirection]);
+  }, [page, pageSize, appliedFilters]);
 
   useEffect(() => {
     void fetchReport();
   }, [fetchReport]);
 
-  const toggleSort = (field: string) => {
-    if (sortBy === field) {
-      setSortDirection((d) => (d === 'DESC' ? 'ASC' : 'DESC'));
-    } else {
-      setSortBy(field);
-      setSortDirection('DESC');
-    }
-    setPage(1);
-  };
-
-  const handleReset = () => {
-    setKeyword('');
-    setCategoryId('');
-    setFromDate('');
-    setToDate('');
-    setPageSize(10);
-    setSortBy('pageViews');
-    setSortDirection('DESC');
-    setPage(1);
-  };
-
-  const items: PostAnalyticsReportItem[] = data?.items || [];
+  const items = useMemo<PostAnalyticsReportItem[]>(() => data?.items ?? [], [data]);
+  const visibleIds = useMemo(() => new Set(items.map((item) => item.postId)), [items]);
+  const validSelectedIds = useMemo(
+    () => selectedIds.filter((id) => visibleIds.has(id)),
+    [selectedIds, visibleIds]
+  );
+  const selectedItems = useMemo(
+    () => items.filter((item) => validSelectedIds.includes(item.postId)),
+    [items, validSelectedIds]
+  );
 
   const summary = useMemo(() => {
     const views = items.reduce((s, i) => s + i.pageViews, 0);
     const users = items.reduce((s, i) => s + i.totalUsers, 0);
     const sessions = items.reduce((s, i) => s + i.sessions, 0);
+    const comments = items.reduce((s, i) => s + (i.commentCount ?? 0), 0);
     const avgTime =
       items.length > 0
         ? Math.round(items.reduce((s, i) => s + i.averageEngagementTime, 0) / items.length)
         : 0;
-    return { views, users, sessions, avgTime };
+    return { views, users, sessions, comments, avgTime };
   }, [items]);
+
+  const handleUpdateFilter = (name: string, value: string) => {
+    setDraftFilters((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSearch = () => {
+    if (
+      draftFilters.fromDate &&
+      draftFilters.toDate &&
+      draftFilters.fromDate > draftFilters.toDate
+    ) {
+      toast.warning('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      return;
+    }
+    setSelectedIds([]);
+    setPage(1);
+    setAppliedFilters({ ...draftFilters });
+  };
+
+  const handleReset = () => {
+    setDraftFilters(DEFAULT_FILTERS);
+    setAppliedFilters(DEFAULT_FILTERS);
+    setSelectedIds([]);
+    setPage(1);
+    setPageSize(10);
+  };
 
   const getReportFileName = () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -118,7 +176,9 @@ export default function PostAnalyticsReportSection({
     const nowStr = new Date().toLocaleString('vi-VN');
     const fileName = getReportFileName();
     const dateRangeStr =
-      fromDate || toDate ? `${fromDate || '...'} đến ${toDate || '...'}` : '30 ngày gần nhất';
+      appliedFilters.fromDate || appliedFilters.toDate
+        ? `${appliedFilters.fromDate || '...'} đến ${appliedFilters.toDate || '...'}`
+        : '30 ngày gần nhất';
 
     const rowsHtml = items
       .map(
@@ -155,7 +215,7 @@ export default function PostAnalyticsReportSection({
       <body>
         <div style="text-align:center;font-size:16px;font-weight:bold;margin-bottom:6px;">BÁO CÁO THỐNG KÊ HIỆU QUẢ BÀI VIẾT</div>
         <div style="font-size:12px;margin-bottom:2px;">Ngày xuất báo cáo: ${nowStr}</div>
-        <div style="font-size:12px;margin-bottom:10px;">Khoảng thời gian: ${dateRangeStr} | Từ khóa: ${keyword || 'Tất cả'} | Tổng bài viết: ${data?.totalElements ?? items.length}</div>
+        <div style="font-size:12px;margin-bottom:10px;">Khoảng thời gian: ${dateRangeStr} | Từ khóa: ${appliedFilters.keyword || 'Tất cả'} | Tổng bài viết: ${data?.totalElements ?? items.length}</div>
         <table>
           <thead>
             <tr>
@@ -179,7 +239,7 @@ export default function PostAnalyticsReportSection({
               <td style="text-align:right;">${summary.views}</td>
               <td style="text-align:right;">${summary.users}</td>
               <td style="text-align:right;">${summary.sessions}</td>
-              <td style="text-align:right;">${items.reduce((s, i) => s + (i.commentCount ?? 0), 0)}</td>
+              <td style="text-align:right;">${summary.comments}</td>
               <td style="text-align:center;">${formatSec(summary.avgTime)}</td>
               <td></td>
             </tr>
@@ -190,7 +250,10 @@ export default function PostAnalyticsReportSection({
   };
 
   const handleExportExcel = () => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      toast.warning('Không có dữ liệu để xuất Excel.');
+      return;
+    }
     const html = buildReportHtml();
     const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -202,9 +265,15 @@ export default function PostAnalyticsReportSection({
   };
 
   const handleExportPdf = () => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      toast.warning('Không có dữ liệu để xuất PDF.');
+      return;
+    }
     const win = window.open('', '_blank', 'width=1100,height=750');
-    if (!win) return;
+    if (!win) {
+      toast.warning('Trình duyệt đang chặn cửa sổ in PDF.');
+      return;
+    }
     win.document.open();
     win.document.write(buildReportHtml());
     win.document.close();
@@ -214,295 +283,296 @@ export default function PostAnalyticsReportSection({
     }, 250);
   };
 
-  return (
-    <div
-      className="flex flex-col overflow-hidden rounded-xl border"
-      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-    >
-      {/* 1. Header & Actions */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-text-muted">
-          <span>
-            Tổng bài viết:{' '}
-            <strong className="text-sm font-semibold tabular-nums text-text">
-              {data?.totalElements ?? 0}
-            </strong>
-          </span>
-          <span>
-            Lượt xem:{' '}
-            <strong className="text-sm font-semibold tabular-nums text-text">
-              {summary.views.toLocaleString()}
-            </strong>
-          </span>
-          <span>
-            Người dùng:{' '}
-            <strong className="text-sm font-semibold tabular-nums text-text">
-              {summary.users.toLocaleString()}
-            </strong>
-          </span>
-          <span>
-            TG đọc TB:{' '}
-            <strong className="text-sm font-semibold tabular-nums text-text">
-              {formatSec(summary.avgTime)}
-            </strong>
-          </span>
-        </div>
+  const filterFields: ListSearchField[] = [
+    {
+      name: 'keyword',
+      label: 'Từ khóa',
+      type: 'text',
+      placeholder: 'Tìm kiếm theo tiêu đề bài viết...',
+    },
+    {
+      name: 'categoryId',
+      label: 'Danh mục',
+      type: 'select',
+      options: CATEGORY_OPTIONS,
+    },
+    {
+      name: 'sortBy',
+      label: 'Sắp xếp theo',
+      type: 'select',
+      options: SORT_BY_OPTIONS,
+    },
+    {
+      name: 'sortDirection',
+      label: 'Thứ tự',
+      type: 'select',
+      options: SORT_DIRECTION_OPTIONS,
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: draftFilters.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: draftFilters.fromDate || undefined,
+    },
+  ];
 
-        <div className="relative flex items-center gap-2">
+  const columns: ListDataGridColumn<PostAnalyticsReportItem>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-14',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Bài viết',
+      align: 'left',
+      className: 'min-w-[240px]',
+      render: (item) => (
+        <div className="min-w-0">
+          <div className="truncate font-medium text-text" title={item.title}>
+            {item.title}
+          </div>
+          <div className="mt-0.5 truncate text-xs text-text-muted" title={`/${item.slug}`}>
+            /{item.slug}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'publishedAt',
+      header: 'Ngày xuất bản',
+      align: 'center',
+      className: 'w-32',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">
+          {item.publishedAt ? item.publishedAt.slice(0, 10) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'pageViews',
+      header: 'Lượt xem',
+      align: 'right',
+      className: 'w-28',
+      nowrap: true,
+      render: (item) => (
+        <span className="font-medium tabular-nums text-text">
+          {item.pageViews.toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      key: 'totalUsers',
+      header: 'Người dùng',
+      align: 'right',
+      className: 'w-28',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">
+          {item.totalUsers.toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      key: 'sessions',
+      header: 'Phiên',
+      align: 'right',
+      className: 'w-24',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">
+          {item.sessions.toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      key: 'commentCount',
+      header: 'Bình luận',
+      align: 'right',
+      className: 'w-24',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">
+          {(item.commentCount ?? 0).toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      key: 'averageEngagementTime',
+      header: 'TG đọc TB',
+      align: 'center',
+      className: 'w-28',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">
+          {formatSec(item.averageEngagementTime)}
+        </span>
+      ),
+    },
+    {
+      key: 'engagementRate',
+      header: 'Tương tác',
+      align: 'right',
+      className: 'w-28',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">{item.engagementRate}%</span>
+      ),
+    },
+  ];
+
+  const extraActions: ListExtraAction[] = [
+    {
+      key: 'open-post',
+      label: 'Mở bài viết',
+      icon: ExternalLink,
+      disabled: selectedItems.length !== 1,
+      disabledReason: 'Vui lòng chọn đúng 1 bài viết để mở.',
+      onClick: () => {
+        const target = selectedItems[0];
+        if (target) {
+          window.open(`/vi/bai-viet/${target.slug}`, '_blank', 'noopener,noreferrer');
+        }
+      },
+      style: LIST_BUTTON_STYLES.info,
+    },
+    {
+      key: 'refresh',
+      label: 'Làm mới',
+      icon: RefreshCw,
+      onClick: () => void fetchReport(),
+      variant: 'outline',
+    },
+  ];
+
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+
+  return (
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={validSelectedIds.length}
+          canView={selectedItems.length === 1}
+          onView={() => {
+            const target = selectedItems[0];
+            if (target) onSelectPost(target.postId, target.title);
+          }}
+          exportHandlers={{
+            excel: handleExportExcel,
+            pdf: handleExportPdf,
+          }}
+          extraActions={extraActions}
+        />
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-light bg-error-light px-4 py-3 text-sm text-error"
+        >
+          <span>{error}</span>
           <button
             type="button"
-            disabled={items.length === 0}
-            onClick={() => setExportOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium text-text hover:bg-[var(--surface-secondary)] disabled:opacity-50"
-            style={{ borderColor: 'var(--border)' }}
+            onClick={() => void fetchReport()}
+            className="shrink-0 font-semibold underline transition-opacity hover:opacity-80"
           >
-            <Download size={13} />
-            Xuất
-            <ChevronDown size={13} />
+            Tải lại
           </button>
-          {exportOpen && (
-            <div className="absolute right-0 top-full z-20 mt-1 w-36 rounded-lg border border-border bg-surface py-1 shadow-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  setExportOpen(false);
-                  handleExportExcel();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text hover:bg-surface-secondary"
-              >
-                <FileSpreadsheet size={13} />
-                Xuất Excel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setExportOpen(false);
-                  handleExportPdf();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text hover:bg-surface-secondary"
-              >
-                <FileText size={13} />
-                Xuất PDF
-              </button>
-            </div>
-          )}
         </div>
+      )}
+
+      <ListSearchFilters
+        fields={filterFields}
+        values={draftFilters as unknown as Record<string, string>}
+        onChange={handleUpdateFilter}
+        onSearch={handleSearch}
+        onReset={handleReset}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((prev) => !prev)}
+        compactFieldName="keyword"
+        compactPlaceholder="Tìm kiếm theo tiêu đề bài viết..."
+      />
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs text-text-muted">
+        <span>
+          Tổng bài viết:{' '}
+          <strong className="font-semibold tabular-nums text-text">
+            {(data?.totalElements ?? 0).toLocaleString('vi-VN')}
+          </strong>
+        </span>
+        <span>
+          Lượt xem (trang):{' '}
+          <strong className="font-semibold tabular-nums text-text">
+            {summary.views.toLocaleString('vi-VN')}
+          </strong>
+        </span>
+        <span>
+          Người dùng (trang):{' '}
+          <strong className="font-semibold tabular-nums text-text">
+            {summary.users.toLocaleString('vi-VN')}
+          </strong>
+        </span>
+        <span>
+          Phiên (trang):{' '}
+          <strong className="font-semibold tabular-nums text-text">
+            {summary.sessions.toLocaleString('vi-VN')}
+          </strong>
+        </span>
+        <span>
+          TG đọc TB:{' '}
+          <strong className="font-semibold tabular-nums text-text">
+            {formatSec(summary.avgTime)}
+          </strong>
+        </span>
       </div>
 
-      {/* 2. Filter Bar */}
-      <div
-        className="grid grid-cols-1 gap-2.5 border-b px-5 py-3 md:grid-cols-12"
-        style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-      >
-        <div className="relative md:col-span-4">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm kiếm theo tiêu đề bài viết..."
-            className="w-full rounded-lg border border-border bg-surface py-1.5 pl-9 pr-3 text-xs text-text outline-none focus:border-[var(--primary)]"
-          />
-        </div>
+      <ListDataGrid
+        rows={items}
+        columns={columns}
+        rowKey={(item) => item.postId}
+        loading={loading}
+        emptyText="Không có bài viết nào phù hợp với bộ lọc."
+        startIndex={(page - 1) * pageSize}
+        selectedRowKeys={validSelectedIds}
+        minWidth="1120px"
+        onToggleRow={(rowId) => {
+          const id = Number(rowId);
+          setSelectedIds((current) => {
+            const active = current.filter((item) => visibleIds.has(item));
+            return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+          });
+        }}
+        onTogglePage={(checked) => {
+          setSelectedIds(checked ? items.map((item) => item.postId) : []);
+        }}
+      />
 
-        <select
-          value={categoryId}
-          onChange={(e) => {
-            setCategoryId(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text outline-none md:col-span-4"
-        >
-          <option value="">Tất cả danh mục</option>
-          <option value="1">Tuyển dụng</option>
-          <option value="2">Phát triển phần mềm</option>
-          <option value="3">Trí tuệ nhân tạo</option>
-          <option value="7">Chuyển đổi số</option>
-          <option value="8">Xu hướng công nghệ</option>
-        </select>
-
-        <input
-          type="date"
-          value={fromDate}
-          onChange={(e) => {
-            setFromDate(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text outline-none md:col-span-2"
-          title="Từ ngày"
-        />
-
-        <input
-          type="date"
-          value={toDate}
-          onChange={(e) => {
-            setToDate(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text outline-none md:col-span-2"
-          title="Đến ngày"
-        />
-      </div>
-
-      {/* 3. Table */}
-      <div className="overflow-x-auto">
-        {error ? (
-          <div className="m-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600">
-            {error}
-          </div>
-        ) : (
-          <table className="w-full text-left text-xs">
-            <thead
-              className="border-b text-text-muted"
-              style={{ borderColor: 'var(--border)', background: 'var(--surface-secondary)' }}
-            >
-              <tr>
-                <th className="px-4 py-2.5">STT</th>
-                <th className="px-4 py-2.5">Bài viết</th>
-                <th className="px-4 py-2.5">Ngày xuất bản</th>
-                {[
-                  { key: 'pageViews', label: 'Lượt xem' },
-                  { key: 'totalUsers', label: 'Người dùng' },
-                  { key: 'sessions', label: 'Phiên' },
-                  { key: 'commentCount', label: 'Bình luận' },
-                  { key: 'averageEngagementTime', label: 'TG đọc TB' },
-                  { key: 'engagementRate', label: 'Tương tác' },
-                ].map((col) => (
-                  <th key={col.key} className="px-3 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(col.key)}
-                      className="inline-flex items-center gap-1 font-semibold hover:text-text"
-                    >
-                      {col.label}
-                      <ArrowUpDown size={11} />
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {loading && items.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-10 text-center text-text-muted">
-                    Đang tải dữ liệu thống kê...
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-10 text-center text-text-muted">
-                    Không có bài viết nào phù hợp với bộ lọc.
-                  </td>
-                </tr>
-              ) : (
-                items.map((item, idx) => (
-                  <tr
-                    key={item.postId}
-                    onClick={() => onSelectPost(item.postId, item.title)}
-                    className="cursor-pointer transition-colors hover:bg-[var(--surface-secondary)]/60"
-                  >
-                    <td className="px-4 py-3 tabular-nums text-text-muted">
-                      {(page - 1) * pageSize + idx + 1}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-medium text-text">{item.title}</p>
-                        <a
-                          href={`/vi/bai-viet/${item.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-text-muted hover:text-blue-600"
-                          title="Mở bài viết"
-                        >
-                          <ExternalLink size={12} />
-                        </a>
-                      </div>
-                      <p className="text-[11px] text-text-muted">/{item.slug}</p>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-text-muted">
-                      {item.publishedAt ? item.publishedAt.slice(0, 10) : '—'}
-                    </td>
-                    <td className="px-3 py-3 text-right font-semibold tabular-nums text-text">
-                      {item.pageViews.toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-text">
-                      {item.totalUsers.toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-text">
-                      {item.sessions.toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-text">
-                      {(item.commentCount ?? 0).toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-text">
-                      {formatSec(item.averageEngagementTime)}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-text">
-                      {item.engagementRate}%
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* 4. Pagination Footer */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-text-muted"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <div className="flex items-center gap-2">
-          <span>Hiển thị</span>
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setPage(1);
-            }}
-            className="rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text outline-none"
-          >
-            {LIST_PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-          <span>bài viết / trang · Tổng {data?.totalElements ?? 0} bài</span>
-        </div>
-
-        {(data?.totalPages ?? 0) > 1 && (
-          <div className="flex items-center gap-2">
-            <span>
-              Trang {data?.page} / {data?.totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-border px-3 py-1 font-medium text-text disabled:opacity-40"
-            >
-              Trước
-            </button>
-            <button
-              type="button"
-              disabled={page >= (data?.totalPages ?? 1)}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-border px-3 py-1 font-medium text-text disabled:opacity-40"
-            >
-              Sau
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      <ListPagination
+        totalItems={data?.totalElements ?? 0}
+        page={page}
+        pageSize={pageSize}
+        totalPages={totalPages}
+        onPageChange={(nextPage) => {
+          setSelectedIds([]);
+          setPage(nextPage);
+        }}
+        onPageSizeChange={(nextSize) => {
+          setSelectedIds([]);
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
+    </ListPage>
   );
 }

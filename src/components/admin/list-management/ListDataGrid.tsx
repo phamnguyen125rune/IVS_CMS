@@ -27,6 +27,23 @@ export interface ListDataGridProps<T> {
   minWidth?: string;
 }
 
+const CHECKBOX_COLUMN_WIDTH = '40px';
+const INDEX_COLUMN_WIDTH = '56px';
+const CHECKBOX_COLUMN_STYLE = {
+  width: CHECKBOX_COLUMN_WIDTH,
+  minWidth: CHECKBOX_COLUMN_WIDTH,
+  maxWidth: CHECKBOX_COLUMN_WIDTH,
+};
+const INDEX_COLUMN_STYLE = {
+  width: INDEX_COLUMN_WIDTH,
+  minWidth: INDEX_COLUMN_WIDTH,
+  maxWidth: INDEX_COLUMN_WIDTH,
+};
+
+function isIndexColumn<T>(column: ListDataGridColumn<T>) {
+  return column.key === 'index' || column.header === 'STT';
+}
+
 export function ListDataGrid<T>({
   rows,
   columns,
@@ -53,6 +70,12 @@ export function ListDataGrid<T>({
       }}
     >
       <table className="w-full table-fixed text-sm 2xl:min-w-0" style={{ minWidth }}>
+        <colgroup>
+          <col style={CHECKBOX_COLUMN_STYLE} />
+          {columns.map((column) => (
+            <col key={column.key} style={isIndexColumn(column) ? INDEX_COLUMN_STYLE : undefined} />
+          ))}
+        </colgroup>
         <thead>
           <tr
             className="border-b"
@@ -61,7 +84,7 @@ export function ListDataGrid<T>({
               background: 'var(--surface-secondary)',
             }}
           >
-            <th className="w-12 px-3 py-3 text-center">
+            <th className="w-10 px-2 py-3 text-center" style={CHECKBOX_COLUMN_STYLE}>
               {onTogglePage && (
                 <input
                   type="checkbox"
@@ -72,21 +95,30 @@ export function ListDataGrid<T>({
                 />
               )}
             </th>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                className={[
-                  'px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide sm:px-4 lg:px-5',
-                  column.headerClassName,
-                  column.className,
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {column.header}
-              </th>
-            ))}
+            {columns.map((column) => {
+              const compactIndex = isIndexColumn(column);
+
+              return (
+                <th
+                  key={column.key}
+                  className={[
+                    compactIndex
+                      ? 'w-14 whitespace-nowrap px-2 py-3 text-center text-xs font-semibold uppercase tracking-wide'
+                      : 'px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide sm:px-4 lg:px-5',
+                    column.headerClassName,
+                    compactIndex ? '' : column.className,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{
+                    color: 'var(--text-muted)',
+                    ...(compactIndex ? INDEX_COLUMN_STYLE : undefined),
+                  }}
+                >
+                  {column.header}
+                </th>
+              );
+            })}
           </tr>
         </thead>
 
@@ -99,11 +131,12 @@ export function ListDataGrid<T>({
                 className="border-t"
                 style={{ borderColor: 'var(--border)' }}
               >
-                <td className="px-3 py-3 text-center sm:px-4 lg:px-5 lg:py-3.5">
+                <td className="w-10 px-2 py-3 text-center lg:py-3.5" style={CHECKBOX_COLUMN_STYLE}>
                   {onToggleRow && <Skeleton inline className="h-4 w-4" />}
                 </td>
 
                 {columns.map((column, columnIndex) => {
+                  const compactIndex = isIndexColumn(column);
                   const alignClass =
                     column.align === 'center'
                       ? 'text-center'
@@ -111,20 +144,24 @@ export function ListDataGrid<T>({
                         ? 'text-right'
                         : 'text-left';
                   const skeletonWidths = ['w-10', 'w-28', 'w-36', 'w-20', 'w-24', 'w-20', 'w-24'];
-                  const skeletonWidth =
-                    skeletonWidths[(columnIndex + rowIndex) % skeletonWidths.length];
+                  const skeletonWidth = compactIndex
+                    ? 'w-6'
+                    : skeletonWidths[(columnIndex + rowIndex) % skeletonWidths.length];
 
                   return (
                     <td
                       key={column.key}
                       className={[
-                        'px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5',
+                        compactIndex
+                          ? 'w-14 whitespace-nowrap px-2 py-3 lg:py-3.5'
+                          : 'px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5',
                         alignClass,
                         column.nowrap ? 'whitespace-nowrap' : '',
-                        column.className,
+                        compactIndex ? '' : column.className,
                       ]
                         .filter(Boolean)
                         .join(' ')}
+                      style={compactIndex ? INDEX_COLUMN_STYLE : undefined}
                     >
                       <Skeleton inline className={`h-4 ${skeletonWidth}`} />
                     </td>
@@ -155,7 +192,7 @@ export function ListDataGrid<T>({
                   }`}
                   style={{ borderColor: 'var(--border)' }}
                 >
-                  <td className="px-3 py-3 text-center">
+                  <td className="w-10 px-2 py-3 text-center" style={CHECKBOX_COLUMN_STYLE}>
                     {onToggleRow && (
                       <input
                         type="checkbox"
@@ -168,6 +205,7 @@ export function ListDataGrid<T>({
                   </td>
 
                   {columns.map((column) => {
+                    const compactIndex = isIndexColumn(column);
                     const alignClass =
                       column.align === 'center'
                         ? 'text-center'
@@ -179,13 +217,16 @@ export function ListDataGrid<T>({
                       <td
                         key={column.key}
                         className={[
-                          'px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5',
+                          compactIndex
+                            ? 'w-14 whitespace-nowrap px-2 py-3 lg:py-3.5'
+                            : 'px-3 py-3 sm:px-4 lg:px-5 lg:py-3.5',
                           alignClass,
                           column.nowrap ? 'whitespace-nowrap' : '',
-                          column.className,
+                          compactIndex ? '' : column.className,
                         ]
                           .filter(Boolean)
                           .join(' ')}
+                        style={compactIndex ? INDEX_COLUMN_STYLE : undefined}
                       >
                         {column.render(row, startIndex + index)}
                       </td>

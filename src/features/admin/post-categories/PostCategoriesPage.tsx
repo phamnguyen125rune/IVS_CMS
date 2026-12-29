@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Folder, Tag as TagIcon } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -62,16 +61,9 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       align: 'left',
       className: 'min-w-[220px]',
       render: (item) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          {item.kind === 'categories' ? (
-            <Folder className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          ) : (
-            <TagIcon className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-          )}
-          <span className="truncate font-medium text-text" title={item.name}>
-            {item.name}
-          </span>
-        </div>
+        <span className="block truncate font-medium text-text" title={item.name}>
+          {item.name}
+        </span>
       ),
     },
     {
@@ -80,7 +72,7 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       align: 'left',
       className: 'min-w-[180px]',
       render: (item) => (
-        <span className="block truncate font-mono text-xs text-text-muted" title={item.slug}>
+        <span className="block truncate text-text-muted" title={item.slug}>
           {item.slug || '—'}
         </span>
       ),
@@ -91,9 +83,7 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       align: 'center',
       className: 'w-44',
       nowrap: true,
-      render: (item) => (
-        <span className="text-xs text-text-secondary">{formatDate(item.createdAt)}</span>
-      ),
+      render: (item) => <span className="text-text-secondary">{formatDate(item.createdAt)}</span>,
     },
     {
       key: 'updatedAt',
@@ -101,9 +91,7 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       align: 'center',
       className: 'w-44',
       nowrap: true,
-      render: (item) => (
-        <span className="text-xs text-text-secondary">{formatDate(item.updatedAt)}</span>
-      ),
+      render: (item) => <span className="text-text-secondary">{formatDate(item.updatedAt)}</span>,
     },
   ];
 

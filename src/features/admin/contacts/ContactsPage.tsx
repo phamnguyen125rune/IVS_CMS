@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle, Clock, Eye, ImagePlus, Reply, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, CheckCircle, ImagePlus, Reply, RotateCcw, X } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -18,7 +18,6 @@ import {
 import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Input,
@@ -26,7 +25,6 @@ import {
   Skeleton,
   SkeletonGroup,
   useToast,
-  type BadgeVariant,
 } from '@/components/ui';
 import { FormDetailService } from '@/services/contact.service';
 import type { FormCategory, FormDetail } from '@/types/contact.type';
@@ -36,13 +34,10 @@ type ConsultationTab = 'forms' | 'categories';
 
 const BULK_CONCURRENCY = 10;
 
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; variant: BadgeVariant; icon: typeof AlertCircle }
-> = {
-  new: { label: 'Mới', variant: 'primary', icon: AlertCircle },
-  read: { label: 'Đã xem', variant: 'default', icon: Eye },
-  replied: { label: 'Đã phản hồi', variant: 'success', icon: CheckCircle },
+const STATUS_CONFIG: Record<string, { label: string }> = {
+  new: { label: 'Mới' },
+  read: { label: 'Đã xem' },
+  replied: { label: 'Đã phản hồi' },
 };
 
 const EMPTY_FORM_FILTERS = {
@@ -554,13 +549,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       nowrap: true,
       render: (contact) => {
         const config = STATUS_CONFIG[getStatus(contact)] ?? STATUS_CONFIG.new;
-        const StatusIcon = config.icon;
-        return (
-          <Badge variant={config.variant} className="gap-1">
-            <StatusIcon className="h-3 w-3" aria-hidden="true" />
-            {config.label}
-          </Badge>
-        );
+        return <span className="text-text-secondary">{config.label}</span>;
       },
     },
     {
@@ -569,12 +558,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       align: 'center',
       className: 'w-44',
       nowrap: true,
-      render: (contact) => (
-        <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-          <Clock className="h-3 w-3" aria-hidden="true" />
-          {formatDate(contact.createdAt)}
-        </span>
-      ),
+      render: (contact) => <span className="text-text-muted">{formatDate(contact.createdAt)}</span>,
     },
   ];
 
@@ -606,9 +590,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       className: 'w-44',
       nowrap: true,
       render: (category) => (
-        <span className="text-xs text-text-secondary">
-          {formatDate(category.createdAt ?? undefined)}
-        </span>
+        <span className="text-text-secondary">{formatDate(category.createdAt ?? undefined)}</span>
       ),
     },
     {
@@ -618,9 +600,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       className: 'w-44',
       nowrap: true,
       render: (category) => (
-        <span className="text-xs text-text-secondary">
-          {formatDate(category.updatedAt ?? undefined)}
-        </span>
+        <span className="text-text-secondary">{formatDate(category.updatedAt ?? undefined)}</span>
       ),
     },
   ];
