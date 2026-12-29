@@ -1,46 +1,325 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import Link from 'next/link';
-import UserConfirmModal from './components/UserConfirmModal';
+import { KeyRound, Lock, RotateCcw, Unlock } from 'lucide-react';
+import { ConfirmDialog, useToast } from '@/components/ui';
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import {
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  ListTabs,
+  type ListExtraAction,
+  type ListDataGridColumn,
+  type ListSearchField,
+} from '@/components/admin/list-management';
 import UserDetailModal from './components/UserDetailModal';
 import UserFormModal from './components/UserFormModal';
-import UserTable from './components/UserTable';
-import UserToolbar from './components/UserToolbar';
-import { DEFAULT_USER_PASSWORD, UserConfirmAction, UserTab, useUsers } from './hooks/useUsers';
+import {
+  type UserBulkAction,
+  type UserListFilters,
+  type UserTab,
+  useUsers,
+} from './hooks/useUsers';
+import { getRoleLabel, isCustomer } from './utils/user.utils';
+import type { UserResponse } from '@/types/user.type';
 
 export default function Users() {
   const user = useUsers();
-  const confirm = getConfirmContent(user.confirmAction);
+  const toast = useToast();
+  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkAction, setBulkAction] = useState<UserBulkAction | null>(null);
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
+  const visibleUserIds = new Set(user.paginatedUsers.map((item) => item.userId));
+  const validSelectedIds = selectedUserIds.filter((id) => visibleUserIds.has(id));
+  const selectedUsers = user.paginatedUsers.filter((item) =>
+    validSelectedIds.includes(item.userId)
+  );
+  const bulkConfirm = bulkAction ? getBulkConfirmContent(bulkAction, selectedUsers.length) : null;
+  useAdminPageHeader({
+    title: 'Quản lý Tài khoản',
+    description: `Danh sách ${getResultLabel(user.activeTab)}`,
+  });
+  const userColumns: ListDataGridColumn<UserResponse>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-16',
+      render: (_item, index) => (
+        <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+          {index + 1}
+        </span>
+      ),
+    },
+    {
+      key: 'fullName',
+      header: 'Họ tên',
+      align: 'left',
+      className: 'min-w-[180px]',
+      render: (item) => (
+        <span
+          className="block truncate font-medium"
+          title={item.fullName}
+          style={{ color: 'var(--text)' }}
+        >
+          {item.fullName}
+        </span>
+      ),
+    },
+    {
+      key: 'email',
+      header: 'Mail',
+      align: 'left',
+      className: 'min-w-[180px]',
+      render: (item) => (
+        <span
+          className="block truncate"
+          title={item.email}
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {item.email}
+        </span>
+      ),
+    },
+    {
+      key: 'employeeCode',
+      header: 'Mã tài khoản',
+      align: 'left',
+      className: 'min-w-[80px]',
+      nowrap: true,
+      render: (item) => item.employeeCode || '-',
+    },
+    {
+      key: 'role',
+      header: 'Vai trò',
+      align: 'left',
+      className: 'min-w-[105px]',
+      nowrap: true,
+      render: (item) => getRoleLabel(item.role),
+    },
+    {
+      key: 'phoneNumber',
+      header: 'SĐT',
+      align: 'left',
+      className: 'min-w-[120px]',
+      nowrap: true,
+      render: (item) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{item.phoneNumber || '-'}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      align: 'left',
+      className: 'min-w-[105px]',
+      nowrap: true,
+      render: (item) => (user.showDeleted ? 'Đã xóa' : item.isActive ? 'Hoạt động' : 'Bị khóa'),
+    },
+  ];
+  const extraActions: ListExtraAction[] =
+    user.activeTab === 'deleted'
+      ? [
+          {
+            key: 'restore',
+            label: 'Khôi phục',
+            icon: RotateCcw,
+            onClick: () => requestBulkAction('restore'),
+            variant: 'primary',
+            style: LIST_BUTTON_STYLES.success,
+          },
+        ]
+      : [
+          {
+            key: 'lock',
+            label: 'Khóa',
+            icon: Lock,
+            onClick: () => requestBulkAction('lock'),
+            variant: 'primary',
+            style: LIST_BUTTON_STYLES.dangerLight,
+          },
+          {
+            key: 'unlock',
+            label: 'Mở khóa',
+            icon: Unlock,
+            onClick: () => requestBulkAction('unlock'),
+            variant: 'primary',
+            style: LIST_BUTTON_STYLES.success,
+          },
+          {
+            key: 'reset-password',
+            label: 'Đặt lại mật khẩu',
+            icon: KeyRound,
+            onClick: () => requestBulkAction('reset-password'),
+            variant: 'primary',
+            style: LIST_BUTTON_STYLES.warningLight,
+          },
+        ];
+  const filterFields: ListSearchField[] = [
+    { name: 'fullName', label: 'Họ và tên', type: 'text', placeholder: 'Nhập họ và tên' },
+    {
+      name: 'account',
+      label: 'Tài khoản / Email',
+      type: 'text',
+      placeholder: 'Nhập tài khoản hoặc email',
+    },
+    {
+      name: 'employeeCode',
+      label: 'Mã tài khoản / nhân viên',
+      type: 'text',
+      placeholder: 'Nhập mã',
+    },
+    {
+      name: 'gender',
+      label: 'Giới tính',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả giới tính' },
+        { value: 'MALE', label: 'Nam' },
+        { value: 'FEMALE', label: 'Nữ' },
+        { value: 'OTHERS', label: 'Khác' },
+      ],
+    },
+    ...(user.activeTab === 'deleted'
+      ? []
+      : [
+          {
+            name: 'status',
+            label: 'Trạng thái',
+            type: 'select' as const,
+            options: [
+              { value: 'ALL', label: 'Tất cả trạng thái' },
+              { value: 'ACTIVE', label: 'Hoạt động' },
+              { value: 'LOCKED', label: 'Bị khóa' },
+            ],
+          },
+        ]),
+    ...(user.activeTab === 'customers'
+      ? []
+      : [
+          {
+            name: 'role',
+            label: 'Vai trò',
+            type: 'select' as const,
+            options: [
+              { value: 'ALL', label: 'Tất cả vai trò' },
+              ...user.roleOptions.map((role) => ({
+                value: String(role.roleId),
+                label: getRoleLabel(role),
+              })),
+            ],
+          },
+        ]),
+  ];
+
+  function clearSelection() {
+    setSelectedUserIds([]);
+  }
+
+  function updateFilter(name: string, value: string) {
+    user.updateFilter(name as keyof UserListFilters, value);
+  }
+
+  function changeTab(tab: string) {
+    clearSelection();
+    user.selectTab(tab as UserTab);
+  }
+
+  function togglePageSelection(checked: boolean) {
+    const pageIds = user.paginatedUsers.map((item) => item.userId);
+    setSelectedUserIds(checked ? pageIds : []);
+  }
+
+  async function confirmBulkDelete() {
+    const result = await user.deleteSelectedUsers(
+      selectedUsers.map((item) => item.userId),
+      user.activeTab === 'deleted'
+    );
+    if (result) {
+      clearSelection();
+      setBulkDeleteOpen(false);
+    }
+  }
+
+  async function confirmBulkAction() {
+    if (!bulkAction) return;
+
+    const result = await user.executeBulkAction(validSelectedIds, bulkAction);
+    if (!result) return;
+
+    setSelectedUserIds((current) =>
+      current.filter((id) => visibleUserIds.has(id) && !result.succeededIds.includes(id))
+    );
+    setBulkAction(null);
+  }
+
+  function requestBulkAction(action: UserBulkAction) {
+    if (user.saving) {
+      toast.error('Đang xử lý thao tác khác. Vui lòng đợi hoàn tất.');
+      return;
+    }
+
+    if (selectedUsers.length === 0) {
+      toast.error('Vui lòng chọn ít nhất một tài khoản trong danh sách hiện tại.');
+      return;
+    }
+
+    if (action !== 'restore' && selectedUsers.some((item) => user.isSecurityActionDisabled(item))) {
+      toast.error(
+        'Không thể thực hiện thao tác với tài khoản của bạn hoặc quản trị viên hệ thống.'
+      );
+      return;
+    }
+
+    if (action === 'lock' && selectedUsers.some((item) => !item.isActive)) {
+      toast.error(
+        selectedUsers.some((item) => item.isActive)
+          ? 'Để khóa, chỉ chọn các tài khoản đang hoạt động.'
+          : 'Tất cả tài khoản đã chọn hiện đang bị khóa.'
+      );
+      return;
+    }
+
+    if (action === 'unlock' && selectedUsers.some((item) => item.isActive)) {
+      toast.error(
+        selectedUsers.some((item) => !item.isActive)
+          ? 'Để mở khóa, chỉ chọn các tài khoản đang bị khóa.'
+          : 'Tất cả tài khoản đã chọn hiện đang hoạt động.'
+      );
+      return;
+    }
+
+    setBulkAction(action);
+  }
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>
-            Quản lý Tài khoản
-          </h1>
-
-          <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>
-            {user.filteredUsers.length} {getResultLabel(user.activeTab)} được tìm thấy
-          </p>
-        </div>
-
-        {user.activeTab === 'users' && (
-          <button
-            type="button"
-            onClick={user.openCreateModal}
-            className="flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
-          >
-            <Plus size={15} />
-            Thêm Tài Khoàn
-          </button>
-        )}
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={validSelectedIds.length}
+          onCreate={user.openCreateModal}
+          onView={() => user.openDetail(selectedUsers[0])}
+          onEdit={() => user.openEditModal(selectedUsers[0])}
+          onDelete={() => setBulkDeleteOpen(true)}
+          canCreate
+          canView={selectedUsers.length === 1 && user.activeTab !== 'deleted'}
+          canEdit={selectedUsers.length === 1 && user.activeTab !== 'deleted'}
+          canDelete={
+            selectedUsers.length > 0 &&
+            selectedUsers.every((item) => !user.isSecurityActionDisabled(item))
+          }
+          extraActions={extraActions}
+        />
       </div>
 
       {user.error && (
         <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm"
           style={{
             borderColor: 'var(--error-light)',
             background: 'var(--error-light)',
@@ -52,7 +331,7 @@ export default function Users() {
           {user.error && isAuthError(user.error) && (
             <Link
               href="/vi/login"
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+              className="rounded-md px-[10.8px] py-[5.4px] text-[10.8px] font-semibold transition-colors"
               style={{
                 background: 'var(--error)',
                 color: 'var(--primary-foreground)',
@@ -64,41 +343,82 @@ export default function Users() {
         </div>
       )}
 
-      <UserToolbar
-        activeTab={user.activeTab}
-        deletedCount={user.deletedUsers.length}
-        searchInput={user.searchInput}
-        searchKeyword={user.searchKeyword}
-        roleFilter={user.roleFilter}
-        roles={user.roleOptions}
-        onTabChange={user.selectTab}
-        onSearchInputChange={user.setSearchInput}
-        onSearchSubmit={user.submitSearch}
-        onClearSearch={user.clearSearch}
-        onRoleFilterChange={(value) => {
-          user.setRoleFilter(value);
-          user.setCurrentPage(1);
+      <ListSearchFilters
+        fields={filterFields}
+        values={user.filterValues}
+        tabs={
+          <ListTabs
+            label="Loại tài khoản"
+            activeTab={user.activeTab}
+            onChange={changeTab}
+            tabs={[
+              {
+                key: 'users',
+                label: 'Nhân viên',
+                count: user.users.filter((item) => !isCustomer(item)).length,
+              },
+              {
+                key: 'customers',
+                label: 'Khách hàng',
+                count: user.users.filter(isCustomer).length,
+              },
+              { key: 'deleted', label: 'Đã xóa', count: user.deletedUsers.length },
+            ]}
+          />
+        }
+        onChange={updateFilter}
+        onSearch={() => {
+          clearSelection();
+          user.submitSearch();
         }}
+        onReset={() => {
+          clearSelection();
+          user.resetFilters();
+        }}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
+        compactFieldName="fullName"
+        compactPlaceholder="Tìm kiếm theo tên"
       />
 
-      <UserTable
-        users={user.paginatedUsers}
-        userDirectory={[...user.users, ...user.deletedUsers]}
-        total={user.filteredUsers.length}
+      <ListDataGrid
+        rows={user.paginatedUsers}
+        columns={userColumns}
+        rowKey={(item) => item.userId}
         loading={user.loading}
-        showDeleted={user.showDeleted}
-        rowsPerPage={user.rowsPerPage}
-        currentPage={user.currentPage}
+        emptyText={
+          user.showDeleted
+            ? 'Chưa có tài khoản nào trong danh sách đã xóa.'
+            : user.activeTab === 'customers'
+              ? 'Chưa tìm thấy khách hàng nào.'
+              : 'Chưa tìm thấy nhân viên nào.'
+        }
+        startIndex={(user.currentPage - 1) * user.rowsPerPage}
+        selectedRowKeys={validSelectedIds}
+        onToggleRow={(userId) => {
+          const id = Number(userId);
+          setSelectedUserIds((current) => {
+            const active = current.filter((item) => visibleUserIds.has(item));
+            return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+          });
+        }}
+        onTogglePage={togglePageSelection}
+      />
+
+      <ListPagination
+        totalItems={user.filteredUsers.length}
+        page={user.currentPage}
+        pageSize={user.rowsPerPage}
         totalPages={user.totalPages}
-        onRowsPerPageChange={(value) => {
+        onPageSizeChange={(value) => {
+          clearSelection();
           user.setRowsPerPage(value);
           user.setCurrentPage(1);
         }}
-        onPageChange={user.setCurrentPage}
-        onDetail={user.openDetail}
-        onEdit={user.openEditModal}
-        onConfirm={user.setConfirmAction}
-        isSecurityActionDisabled={user.isSecurityActionDisabled}
+        onPageChange={(page) => {
+          clearSelection();
+          user.setCurrentPage(page);
+        }}
       />
 
       {user.formOpen && (
@@ -107,11 +427,14 @@ export default function Users() {
           editingUser={user.editingUser}
           defaultRole={user.roles.find((role) => role.roleId === 0) ?? null}
           saving={user.saving}
-          uploadingAvatar={user.uploadingAvatar}
           onChange={user.updateForm}
-          onAvatarChange={user.uploadEditingAvatar}
           onClose={() => user.setFormOpen(false)}
-          onSubmit={user.submitUser}
+          onSubmit={async (event) => {
+            const created = await user.submitUser(event);
+            if (created) {
+              clearSelection();
+            }
+          }}
         />
       )}
 
@@ -124,76 +447,86 @@ export default function Users() {
         />
       )}
 
-      {user.confirmAction && confirm && (
-        <UserConfirmModal
-          title={confirm.title}
-          description={confirm.description}
-          actionLabel={confirm.actionLabel}
-          tone={confirm.tone}
-          saving={user.saving}
-          onClose={() => user.setConfirmAction(null)}
-          onConfirm={user.executeConfirmAction}
+      {bulkAction && bulkConfirm && (
+        <ConfirmDialog
+          open
+          onClose={() => setBulkAction(null)}
+          onConfirm={confirmBulkAction}
+          title={bulkConfirm.title}
+          message={bulkConfirm.message}
+          confirmText={bulkConfirm.confirmText}
+          cancelText="Hủy"
+          danger={bulkAction === 'lock'}
+          loading={user.saving}
+          buttonSize="compact"
+          cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+          confirmButtonStyle={bulkConfirm.confirmButtonStyle}
         />
       )}
-    </div>
+      {bulkDeleteOpen && (
+        <ConfirmDialog
+          open
+          onClose={() => setBulkDeleteOpen(false)}
+          onConfirm={confirmBulkDelete}
+          title={user.activeTab === 'deleted' ? 'Xóa vĩnh viễn tài khoản' : 'Xóa tài khoản'}
+          message={
+            user.activeTab === 'deleted'
+              ? `Xóa vĩnh viễn ${selectedUsers.length} tài khoản đã chọn? Thao tác này không thể khôi phục.`
+              : `Chuyển ${selectedUsers.length} tài khoản đã chọn vào danh sách đã xóa?`
+          }
+          confirmText="Xác nhận xóa"
+          cancelText="Hủy"
+          danger
+          loading={user.saving}
+          buttonSize="compact"
+          cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+          confirmButtonStyle={LIST_BUTTON_STYLES.danger}
+        />
+      )}
+    </ListPage>
   );
 }
 
-function getConfirmContent(action: UserConfirmAction | null) {
-  if (!action) return null;
-
-  const { user } = action;
-
-  if (action.type === 'status') {
+function getBulkConfirmContent(action: UserBulkAction, count: number) {
+  if (action === 'lock') {
     return {
-      title: user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
-      description: user.isActive
-        ? `Khóa đăng nhập của ${user.fullName}? Tài khoản vẫn còn trong danh sách và có thể mở khóa lại.`
-        : `Mở khóa tài khoản ${user.fullName}?`,
-      actionLabel: user.isActive ? 'Khóa' : 'Mở khóa',
-      tone: user.isActive ? ('danger' as const) : ('success' as const),
+      title: 'Khóa tài khoản đã chọn',
+      message: `Khóa ${count} tài khoản đã chọn? Các tài khoản này sẽ không thể đăng nhập cho đến khi được mở khóa.`,
+      confirmText: 'Khóa tài khoản',
+      confirmButtonStyle: LIST_BUTTON_STYLES.dangerLight,
     };
   }
 
-  if (action.type === 'reset-password') {
+  if (action === 'unlock') {
     return {
-      title: 'Reset mật khẩu',
-      description: `Đưa mật khẩu của ${user.fullName} về mặc định ${DEFAULT_USER_PASSWORD}?`,
-      actionLabel: 'Reset',
-      tone: 'primary' as const,
+      title: 'Mở khóa tài khoản đã chọn',
+      message: `Mở khóa ${count} tài khoản đã chọn để cho phép đăng nhập trở lại?`,
+      confirmText: 'Mở khóa',
+      confirmButtonStyle: LIST_BUTTON_STYLES.success,
     };
   }
 
-  if (action.type === 'soft-delete') {
+  if (action === 'reset-password') {
     return {
-      title: 'Xóa người dùng',
-      description: `Chuyển ${user.fullName} vào danh sách đã xóa? Có thể khôi phục lại sau.`,
-      actionLabel: 'Xóa',
-      tone: 'danger' as const,
-    };
-  }
-
-  if (action.type === 'restore') {
-    return {
-      title: 'Khôi phục tài khoản',
-      description: `Khôi phục ${user.fullName} về danh sách người dùng?`,
-      actionLabel: 'Khôi phục',
-      tone: 'success' as const,
+      title: 'Đặt lại mật khẩu',
+      message: `Đặt lại mật khẩu của ${count} tài khoản đã chọn về mặc định?`,
+      confirmText: 'Đặt lại mật khẩu',
+      confirmButtonStyle: LIST_BUTTON_STYLES.warningLight,
     };
   }
 
   return {
-    title: 'Xóa vĩnh viễn',
-    description: `Xóa vĩnh viễn ${user.fullName}? Thao tác này không thể khôi phục.`,
-    actionLabel: 'Xóa vĩnh viễn',
-    tone: 'danger' as const,
+    title: 'Khôi phục tài khoản đã chọn',
+    message: `Khôi phục ${count} tài khoản đã chọn về danh sách nhân viên?`,
+    confirmText: 'Khôi phục',
+    confirmButtonStyle: LIST_BUTTON_STYLES.success,
   };
 }
 
 function getResultLabel(tab: UserTab) {
   if (tab === 'customers') return 'khách hàng';
   if (tab === 'deleted') return 'tài khoản đã xóa';
-  return 'người dùng';
+  return 'nhân viên';
 }
 
 function isAuthError(message: string) {

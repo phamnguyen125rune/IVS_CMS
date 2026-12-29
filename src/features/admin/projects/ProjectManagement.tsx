@@ -1,137 +1,449 @@
 'use client';
 
 import { useState } from 'react';
-import { FolderPlus, Plus, Search } from 'lucide-react';
-import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
-import { Button, ConfirmDialog, Select } from '@/components/ui';
-import CategoryManagerModal from './components/CategoryManagerModal';
-import ProjectCreateModal from './components/ProjectCreateModal';
-import ProjectTable from './components/ProjectTable';
+import { ExternalLink } from 'lucide-react';
 import {
-  useProjectList,
-  type ProjectFeaturedFilter,
-  type ProjectStatusFilter,
-} from './hooks/useProjectList';
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  ListTabs,
+  type ListDataGridColumn,
+  type ListExtraAction,
+  type ListSearchField,
+} from '@/components/admin/list-management';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+import { useLocalizedNavigate as useNavigate } from '@/components/navigation/LocalizedLink';
+import { ConfirmDialog, useToast } from '@/components/ui';
+import type { ProjectCategoryRecord, ProjectRecord } from '@/types/project.type';
+import ProjectCategoryFormModal from './components/ProjectCategoryFormModal';
+import ProjectCreateModal from './components/ProjectCreateModal';
+import { type ProjectManagementTab, useProjectList } from './hooks/useProjectList';
 import { useProjectPermissions } from './hooks/useProjectPermissions';
-import type { ProjectRecord } from '@/types/project.type';
 
 export default function ProjectManagement() {
   const navigate = useNavigate();
+  const toast = useToast();
   const { perms, permsLoaded } = useProjectPermissions();
   const list = useProjectList(perms, permsLoaded);
 
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<ProjectRecord | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
+  const [createProjectOpen, setCreateProjectOpen] = useState(false);
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<ProjectCategoryRecord | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const isProjectsTab = list.activeTab === 'projects';
+
+  useAdminPageHeader({
+    title: 'Quản lý Dự án',
+    description: isProjectsTab ? 'Danh sách dự án' : 'Danh sách lĩnh vực dự án',
+  });
+
+  const visibleProjectIds = new Set(list.projects.map((item) => item.projectId));
+  const visibleCategoryIds = new Set(list.paginatedCategories.map((item) => item.categoryId));
+  const visibleIds = isProjectsTab ? visibleProjectIds : visibleCategoryIds;
+  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
+
+  const selectedProjects = list.projects.filter((item) =>
+    validSelectedIds.includes(item.projectId)
+  );
+  const selectedCategories = list.paginatedCategories.filter((item) =>
+    validSelectedIds.includes(item.categoryId)
+  );
+
+  function clearSelection() {
+    setSelectedIds([]);
+  }
+
+  function handleTabChange(nextTab: string) {
+    clearSelection();
+    list.setActiveTab(nextTab as ProjectManagementTab);
+  }
+
+  function handleToggleRow(rowKey: string | number) {
+    const id = Number(rowKey);
+    setSelectedIds((current) => {
+      const active = current.filter((item) => visibleIds.has(item));
+      return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+    });
+  }
+
+  function handleTogglePage(checked: boolean) {
+    if (isProjectsTab) {
+      setSelectedIds(checked ? list.projects.map((item) => item.projectId) : []);
+    } else {
+      setSelectedIds(checked ? list.paginatedCategories.map((item) => item.categoryId) : []);
+    }
+  }
+
+  function handleOpenPublicPage() {
+    if (selectedProjects.length !== 1) {
+      toast.warning('Vui lòng chọn đúng một dự án để xem trang công khai.');
+      return;
+    }
+    const target = selectedProjects[0];
+    const url = `/du-an/${target.slug || target.projectId}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async function confirmBulkDelete() {
+    const result = isProjectsTab
+      ? await list.deleteSelectedProjects(validSelectedIds)
+      : await list.deleteSelectedCategories(validSelectedIds);
+    if (!result) return;
+
+    setSelectedIds((current) =>
+      current.filter((id) => visibleIds.has(id) && !result.succeededIds.includes(id))
+    );
+    setBulkDeleteOpen(false);
+  }
+
+  const projectColumns: ListDataGridColumn<ProjectRecord>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-14',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Dự án',
+      align: 'left',
+      className: 'min-w-[240px]',
+      render: (project) => (
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-text" title={project.title}>
+            {project.title}
+          </div>
+          <div className="mt-0.5 truncate text-xs text-text-muted">
+            {project.clientName || '—'} · /{project.slug}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Lĩnh vực',
+      align: 'left',
+      className: 'min-w-[130px]',
+      render: (project) => (
+        <span className="block truncate text-text-secondary">{project.category}</span>
+      ),
+    },
+    {
+      key: 'year',
+      header: 'Năm',
+      align: 'center',
+      className: 'w-20',
+      nowrap: true,
+      render: (project) => <span className="text-text-secondary">{project.year || '—'}</span>,
+    },
+    {
+      key: 'featured',
+      header: 'Nổi bật',
+      align: 'center',
+      className: 'w-20',
+      render: (project) => (
+        <span className="text-text-secondary">{project.isFeatured ? 'Nổi bật' : '—'}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Hiển thị',
+      align: 'center',
+      className: 'w-28',
+      nowrap: true,
+      render: (project) => (
+        <span className="text-text-secondary">{project.isActive ? 'Hiển thị' : 'Đang ẩn'}</span>
+      ),
+    },
+  ];
+
+  const categoryColumns: ListDataGridColumn<ProjectCategoryRecord>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-14',
+      render: (_item, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'categoryName',
+      header: 'Tên lĩnh vực',
+      align: 'left',
+      className: 'min-w-[200px]',
+      render: (cat) => (
+        <span className="block truncate font-medium text-text" title={cat.categoryName}>
+          {cat.categoryName}
+        </span>
+      ),
+    },
+    {
+      key: 'slug',
+      header: 'Slug',
+      align: 'left',
+      className: 'min-w-[160px]',
+      render: (cat) => (
+        <span className="block truncate text-text-muted" title={cat.slug}>
+          {cat.slug}
+        </span>
+      ),
+    },
+    {
+      key: 'projectCount',
+      header: 'Dự án',
+      align: 'center',
+      className: 'w-24',
+      nowrap: true,
+      render: (cat) => (
+        <span className="tabular-nums text-text-secondary">{cat.projectCount ?? 0}</span>
+      ),
+    },
+    {
+      key: 'displayOrder',
+      header: 'Thứ tự',
+      align: 'center',
+      className: 'w-24',
+      nowrap: true,
+      render: (cat) => <span className="tabular-nums text-text-secondary">{cat.displayOrder}</span>,
+    },
+    {
+      key: 'isActive',
+      header: 'Hiển thị',
+      align: 'center',
+      className: 'w-28',
+      nowrap: true,
+      render: (cat) => (
+        <span className="text-text-secondary">{cat.isActive ? 'Hiển thị' : 'Đang ẩn'}</span>
+      ),
+    },
+  ];
+
+  const projectFilterFields: ListSearchField[] = [
+    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm kiếm dự án...' },
+    {
+      name: 'category',
+      label: 'Lĩnh vực',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả lĩnh vực' },
+        ...list.categoryOptions.map((c) => ({ value: c, label: c })),
+      ],
+    },
+    {
+      name: 'status',
+      label: 'Trạng thái',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả trạng thái' },
+        { value: 'ACTIVE', label: 'Đang hiển thị' },
+        { value: 'INACTIVE', label: 'Đang ẩn' },
+      ],
+    },
+    {
+      name: 'featured',
+      label: 'Mức độ',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả mức độ' },
+        { value: 'FEATURED', label: 'Nổi bật' },
+        { value: 'NORMAL', label: 'Thường' },
+      ],
+    },
+  ];
+
+  const categoryFilterFields: ListSearchField[] = [
+    { name: 'name', label: 'Tên lĩnh vực', type: 'text', placeholder: 'Nhập tên lĩnh vực...' },
+    { name: 'slug', label: 'Slug', type: 'text', placeholder: 'Nhập slug...' },
+    {
+      name: 'status',
+      label: 'Trạng thái',
+      type: 'select',
+      options: [
+        { value: 'ALL', label: 'Tất cả trạng thái' },
+        { value: 'ACTIVE', label: 'Đang hiển thị' },
+        { value: 'INACTIVE', label: 'Đang ẩn' },
+      ],
+    },
+  ];
+
+  const extraActions: ListExtraAction[] = isProjectsTab
+    ? [
+        {
+          key: 'open-public',
+          label: 'Xem công khai',
+          icon: ExternalLink,
+          onClick: handleOpenPublicPage,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.info,
+        },
+      ]
+    : [];
 
   if (permsLoaded && !perms.view) {
     return (
-      <div className="p-6">
+      <ListPage>
         <div
           role="alert"
-          className="rounded-2xl border border-border bg-surface p-6 text-sm text-text-secondary"
+          className="rounded-md border border-border bg-surface p-6 text-sm text-text-secondary"
         >
           Bạn không có quyền truy cập trang Quản lý Dự án.
         </div>
-      </div>
+      </ListPage>
     );
   }
 
+  const usedProjectsInSelectedCategories = selectedCategories.reduce(
+    (sum, cat) => sum + (cat.projectCount ?? 0),
+    0
+  );
+
   return (
-    <div className="space-y-5 p-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold text-text">Quản lý Dự án</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setCategoryModalOpen(true)}>
-            <FolderPlus size={15} /> Quản lý lĩnh vực
-          </Button>
-          {perms.create && (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus size={15} /> Thêm dự án
-            </Button>
-          )}
-        </div>
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={validSelectedIds.length}
+          onCreate={() => {
+            if (isProjectsTab) {
+              setCreateProjectOpen(true);
+            } else {
+              setEditingCategory(null);
+              setCategoryFormOpen(true);
+            }
+          }}
+          onView={
+            isProjectsTab
+              ? () => navigate(`/admin/du-an/${selectedProjects[0].projectId}`)
+              : undefined
+          }
+          onEdit={() => {
+            if (isProjectsTab) {
+              navigate(`/admin/du-an/${selectedProjects[0].projectId}`);
+            } else {
+              setEditingCategory(selectedCategories[0]);
+              setCategoryFormOpen(true);
+            }
+          }}
+          onDelete={() => setBulkDeleteOpen(true)}
+          canCreate={perms.create}
+          canView={isProjectsTab && perms.view && selectedProjects.length === 1}
+          canEdit={
+            perms.update &&
+            (isProjectsTab ? selectedProjects.length === 1 : selectedCategories.length === 1)
+          }
+          canDelete={perms.delete && validSelectedIds.length > 0}
+          extraActions={extraActions}
+        />
       </div>
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-surface p-4 md:grid-cols-12">
-        <div className="relative md:col-span-5">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            value={list.search}
-            onChange={(e) => {
-              list.setSearch(e.target.value);
-              list.setPage(1);
-            }}
-            placeholder="Tìm kiếm dự án..."
-            className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-3 text-sm text-text outline-none focus:border-primary"
-          />
-        </div>
-        <div className="md:col-span-3">
-          <Select
-            value={list.categoryFilter}
-            onChange={(e) => {
-              list.setCategoryFilter(e.target.value);
-              list.setPage(1);
-            }}
-            options={[
-              { value: 'ALL', label: 'Tất cả lĩnh vực' },
-              ...list.categoryOptions.map((c) => ({ value: c, label: c })),
+      <ListSearchFilters
+        fields={isProjectsTab ? projectFilterFields : categoryFilterFields}
+        values={isProjectsTab ? list.projectFilterValues : list.categoryFilterValues}
+        tabs={
+          <ListTabs
+            label="Phân loại quản lý dự án"
+            activeTab={list.activeTab}
+            onChange={handleTabChange}
+            tabs={[
+              { key: 'projects', label: 'Dự án', count: list.totalCount },
+              { key: 'categories', label: 'Lĩnh vực', count: list.categoryRecords.length },
             ]}
           />
-        </div>
-        <div className="md:col-span-2">
-          <Select
-            value={list.statusFilter}
-            onChange={(e) => {
-              list.setStatusFilter(e.target.value as ProjectStatusFilter);
-              list.setPage(1);
-            }}
-            options={[
-              { value: 'ALL', label: 'Tất cả trạng thái' },
-              { value: 'ACTIVE', label: 'Đang hiển thị' },
-              { value: 'INACTIVE', label: 'Đang ẩn' },
-            ]}
-          />
-        </div>
-        <div className="md:col-span-2">
-          <Select
-            value={list.featuredFilter}
-            onChange={(e) => {
-              list.setFeaturedFilter(e.target.value as ProjectFeaturedFilter);
-              list.setPage(1);
-            }}
-            options={[
-              { value: 'ALL', label: 'Tất cả mức độ' },
-              { value: 'FEATURED', label: 'Nổi bật' },
-              { value: 'NORMAL', label: 'Thường' },
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* Table */}
-      <ProjectTable
-        projects={list.projects}
-        loading={list.loading}
-        canUpdate={perms.update}
-        canDelete={perms.delete}
-        page={list.page}
-        totalPages={list.totalPages}
-        totalCount={list.totalCount}
-        onPageChange={list.setPage}
-        onDelete={setDeleteTarget}
+        }
+        onChange={isProjectsTab ? list.updateProjectFilter : list.updateCategoryFilter}
+        onSearch={() => {
+          clearSelection();
+          if (isProjectsTab) list.submitProjectSearch();
+          else list.submitCategorySearch();
+        }}
+        onReset={() => {
+          clearSelection();
+          if (isProjectsTab) list.resetProjectFilters();
+          else list.resetCategoryFilters();
+        }}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
+        compactFieldName={isProjectsTab ? 'search' : 'name'}
+        compactPlaceholder={isProjectsTab ? 'Tìm kiếm dự án...' : 'Tìm kiếm lĩnh vực...'}
       />
 
-      {/* Modals */}
+      {isProjectsTab ? (
+        <>
+          <ListDataGrid
+            rows={list.projects}
+            columns={projectColumns}
+            rowKey={(project) => project.projectId}
+            loading={list.loading}
+            emptyText="Không có dự án nào."
+            startIndex={(list.page - 1) * list.pageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="860px"
+            onToggleRow={handleToggleRow}
+            onTogglePage={handleTogglePage}
+          />
+
+          <ListPagination
+            totalItems={list.totalCount}
+            page={list.page}
+            pageSize={list.pageSize}
+            totalPages={list.totalPages}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              list.setPageSize(nextSize);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              list.setPage(nextPage);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <ListDataGrid
+            rows={list.paginatedCategories}
+            columns={categoryColumns}
+            rowKey={(cat) => cat.categoryId}
+            loading={list.loading}
+            emptyText="Chưa có lĩnh vực nào."
+            startIndex={(list.categoryPage - 1) * list.categoryPageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="760px"
+            onToggleRow={handleToggleRow}
+            onTogglePage={handleTogglePage}
+          />
+
+          <ListPagination
+            totalItems={list.filteredCategories.length}
+            page={list.categoryPage}
+            pageSize={list.categoryPageSize}
+            totalPages={list.categoryTotalPages}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              list.setCategoryPageSize(nextSize);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              list.setCategoryPage(nextPage);
+            }}
+          />
+        </>
+      )}
+
       <ProjectCreateModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        open={createProjectOpen}
+        onClose={() => setCreateProjectOpen(false)}
         categoryRecords={list.categoryRecords}
         onCreated={(projectId) => {
-          setCreateOpen(false);
+          setCreateProjectOpen(false);
           if (projectId) {
             navigate(`/admin/du-an/${projectId}`);
           } else {
@@ -140,32 +452,49 @@ export default function ProjectManagement() {
         }}
       />
 
-      <CategoryManagerModal
-        open={categoryModalOpen}
-        onClose={() => setCategoryModalOpen(false)}
-        canCreate={perms.create}
-        canUpdate={perms.update}
-        canDelete={perms.delete}
-        onChanged={() => void list.fetchData()}
-      />
+      {categoryFormOpen && (
+        <ProjectCategoryFormModal
+          key={editingCategory?.categoryId ?? 'new'}
+          open
+          editingCategory={editingCategory}
+          totalCategories={list.categoryRecords.length}
+          busy={list.busy}
+          onClose={() => {
+            setCategoryFormOpen(false);
+            setEditingCategory(null);
+          }}
+          onSubmit={list.saveCategory}
+        />
+      )}
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={async () => {
-          if (!deleteTarget) return;
-          const ok = await list.deleteProject(deleteTarget);
-          if (ok) setDeleteTarget(null);
-        }}
-        loading={list.busy}
-        danger
-        title="Xóa dự án?"
-        confirmText="Xóa"
-      >
-        <p>
-          Bạn có chắc muốn xóa dự án <strong>{deleteTarget?.title}</strong>?
-        </p>
-      </ConfirmDialog>
-    </div>
+      {bulkDeleteOpen && (
+        <ConfirmDialog
+          open
+          onClose={() => setBulkDeleteOpen(false)}
+          onConfirm={confirmBulkDelete}
+          loading={list.busy}
+          danger
+          title={isProjectsTab ? 'Xóa dự án' : 'Xóa lĩnh vực'}
+          confirmText="Xác nhận xóa"
+          cancelText="Hủy"
+          buttonSize="compact"
+          cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+          confirmButtonStyle={LIST_BUTTON_STYLES.danger}
+        >
+          <p>
+            Bạn có chắc muốn xóa{' '}
+            <strong>
+              {validSelectedIds.length} {isProjectsTab ? 'dự án' : 'lĩnh vực'}
+            </strong>{' '}
+            đã chọn?
+          </p>
+          {!isProjectsTab && usedProjectsInSelectedCategories > 0 && (
+            <p className="mt-1 text-error">
+              Có {usedProjectsInSelectedCategories} dự án đang sử dụng các lĩnh vực đã chọn.
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+    </ListPage>
   );
 }

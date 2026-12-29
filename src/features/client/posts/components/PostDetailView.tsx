@@ -176,7 +176,10 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
               className="bg-surface rounded-2xl border border-border p-4 shadow-sm"
               aria-labelledby="recent-posts-title"
             >
-              <h2 id="recent-posts-title" className="font-display font-bold text-text text-base mb-3">
+              <h2
+                id="recent-posts-title"
+                className="font-display font-bold text-text text-base mb-3"
+              >
                 {section.relatedTitle}
               </h2>
 

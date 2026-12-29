@@ -46,9 +46,7 @@ export default function PostCard({ post, basePath }: PostCardProps) {
           </h3>
 
           {post.summary && (
-            <p className="mt-1.5 line-clamp-1 text-sm text-text-secondary">
-              {post.summary}
-            </p>
+            <p className="mt-1.5 line-clamp-1 text-sm text-text-secondary">{post.summary}</p>
           )}
         </div>
       </article>

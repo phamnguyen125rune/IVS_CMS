@@ -240,7 +240,10 @@ export default function CommentApproval() {
     });
   }, [postSummaries, postFilter, postSearch, postsMap]);
 
-  const totalPostPages = Math.max(1, Math.ceil(filteredPostSummaries.length / ADMIN_POST_PAGE_SIZE));
+  const totalPostPages = Math.max(
+    1,
+    Math.ceil(filteredPostSummaries.length / ADMIN_POST_PAGE_SIZE)
+  );
   const paginatedPostSummaries = useMemo(
     () =>
       filteredPostSummaries.slice(
@@ -428,7 +431,10 @@ export default function CommentApproval() {
             </div>
 
             <div className="min-w-0 overflow-hidden lg:col-span-6">
-              <p className="break-words whitespace-pre-wrap text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <p
+                className="break-words whitespace-pre-wrap text-xs leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 {displayText}
               </p>
               {isLong && (
@@ -521,7 +527,10 @@ export default function CommentApproval() {
             </div>
           )}
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div
+            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"
+            style={{ color: 'var(--text-muted)' }}
+          >
             <span>ID #{item.commentId}</span>
             <span>Tạo: {formatPostDateTime(item.createdAt)}</span>
             {item.updatedAt && <span>Cập nhật: {formatPostDateTime(item.updatedAt)}</span>}

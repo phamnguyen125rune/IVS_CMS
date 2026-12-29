@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, useRef } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useRef } from 'react';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   ClassicEditor,
@@ -160,7 +160,7 @@ interface RichTextEditorProps {
   readOnly?: boolean;
 }
 
-const emptySubscribe = () => () => { };
+const emptySubscribe = () => () => {};
 export function useIsMounted() {
   return useSyncExternalStore(
     emptySubscribe,
@@ -183,17 +183,31 @@ export default function RichTextEditor({
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaItems, setMediaItems] = useState<Media[]>([]);
-  const openMediaLibraryRef = useRef<() => void>(() => {});
-  openMediaLibraryRef.current = () => void openMediaLibrary();
-
-  useEffect(() => {
-    const handler = () => openMediaLibraryRef.current();
-    window.addEventListener('ckeditor:open-media-library', handler);
-    return () => window.removeEventListener('ckeditor:open-media-library', handler);
+  const openMediaLibrary = useCallback(async () => {
+    setMediaModalOpen(true);
+    setMediaLoading(true);
+    try {
+      const res = await apiFetch<Media[] | { data?: Media[]; result?: Media[] }>('/api/v1/media');
+      const items = Array.isArray(res) ? res : res?.data || res?.result || [];
+      setMediaItems(Array.isArray(items) ? items : []);
+    } catch {
+      setMediaItems([]);
+    } finally {
+      setMediaLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    const handler = () => void openMediaLibrary();
+    window.addEventListener('ckeditor:open-media-library', handler);
+    return () => window.removeEventListener('ckeditor:open-media-library', handler);
+  }, [openMediaLibrary]);
+
   const registerPendingFileRef = useRef(onRegisterPendingFile);
-  registerPendingFileRef.current = onRegisterPendingFile;
+
+  useEffect(() => {
+    registerPendingFileRef.current = onRegisterPendingFile;
+  }, [onRegisterPendingFile]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -205,22 +219,6 @@ export default function RichTextEditor({
     window.addEventListener('ckeditor:register-pending-file', handler);
     return () => window.removeEventListener('ckeditor:register-pending-file', handler);
   }, []);
-
-  const openMediaLibrary = async () => {
-    setMediaModalOpen(true);
-    setMediaLoading(true);
-    try {
-      const res = await apiFetch<Media[] | { data?: Media[]; result?: Media[] }>(
-        '/api/v1/media'
-      );
-      const items = Array.isArray(res) ? res : res?.data || res?.result || [];
-      setMediaItems(Array.isArray(items) ? items : []);
-    } catch {
-      setMediaItems([]);
-    } finally {
-      setMediaLoading(false);
-    }
-  };
 
   const handleSelectMedia = (media: Media) => {
     const editor = editorRef.current;
