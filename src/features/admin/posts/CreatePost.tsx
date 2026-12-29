@@ -209,6 +209,7 @@ export default function PostEditor() {
             onChange={editor.handleChange}
             onContentChange={editor.setContent}
             onPendingChange={editor.setUploadingContentImage}
+            onRegisterPendingFile={editor.registerPendingMediaFile}
           />
 
           <PostSeoPanel

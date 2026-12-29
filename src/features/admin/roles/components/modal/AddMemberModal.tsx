@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent } from 'react';
+import { FormEvent, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 
 import { RolePermissions, RoleUser2 } from '@/types';
@@ -48,6 +48,15 @@ export default function AddMemberModal({
   onCancelMember,
   onComplete,
 }: AddMemberModalProps) {
+  const selectedListRef = useRef<HTMLDivElement>(null);
+
+  // Thành viên vừa chọn nằm đầu danh sách bên phải: cuộn lên đầu để người dùng thấy ngay
+  useEffect(() => {
+    if (selectedNewMembers.length > 0) {
+      selectedListRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [selectedNewMembers.length]);
+
   if (!open) {
     return null;
   }
@@ -126,45 +135,65 @@ export default function AddMemberModal({
           <div className={styles.selectedMembersPanel}>
             <div className={styles.panelTitle}>Thành viên trong role</div>
 
-            <div className={styles.selectedMembersList}>
+            <div className={styles.selectedMembersList} ref={selectedListRef}>
               {members.length === 0 && selectedNewMembers.length === 0 ? (
                 <div className={styles.emptyMemberList}>Chưa có thành viên</div>
               ) : (
                 <>
+                  {/* NEW: vừa chọn từ danh sách bên trái, có thể bỏ chọn trước khi lưu */}
+                  {selectedNewMembers.length > 0 && (
+                    <>
+                      <div className={styles.memberGroupTitle}>
+                        Vừa thêm ({selectedNewMembers.length})
+                      </div>
+
+                      {selectedNewMembers.map((user) => (
+                        <div
+                          key={`new-${user.userId}`}
+                          className={`${styles.selectedMemberItem} ${styles.newMemberItem}`}
+                        >
+                          <div>
+                            <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
+
+                            <div className={styles.memberFullName}>{user.fullName}</div>
+
+                            <div className={styles.memberEmail}>{user.email}</div>
+                          </div>
+
+                          <button
+                            type="button"
+                            className={styles.removeNewMemberBtn}
+                            onClick={() => onCancelMember(user)}
+                            aria-label={`Bỏ ${user.fullName} khỏi danh sách thêm`}
+                            title="Bỏ chọn"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    </>
+                  )}
+
                   {/* EXISTING */}
-                  {members.map((user) => (
-                    <div key={`existing-${user.userId}`} className={styles.selectedMemberItem}>
-                      <div>
-                        <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
-
-                        <div className={styles.memberFullName}>{user.fullName}</div>
-
-                        <div className={styles.memberEmail}>{user.email}</div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* NEW */}
-                  {selectedNewMembers.map((user) => (
-                    <div key={`new-${user.userId}`} className={styles.selectedMemberItem}>
-                      <div>
-                        <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
-
-                        <div className={styles.memberFullName}>{user.fullName}</div>
-
-                        <div className={styles.memberEmail}>{user.email}</div>
+                  {members.length > 0 && (
+                    <>
+                      <div className={styles.memberGroupTitle}>
+                        Đã có trong nhóm ({members.length})
                       </div>
 
-                      <button
-                        type="button"
-                        className={styles.cancelAddBtn}
-                        onClick={() => onCancelMember(user)}
-                      >
-                        <X size={14} />
-                        Hủy
-                      </button>
-                    </div>
-                  ))}
+                      {members.map((user) => (
+                        <div key={`existing-${user.userId}`} className={styles.selectedMemberItem}>
+                          <div>
+                            <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
+
+                            <div className={styles.memberFullName}>{user.fullName}</div>
+
+                            <div className={styles.memberEmail}>{user.email}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </>
               )}
             </div>

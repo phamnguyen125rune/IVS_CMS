@@ -29,7 +29,7 @@ const EDITABLE_STATUSES: PostStatus[] = ['DRAFT', 'REJECTED', 'UNPUBLISHED'];
 
 const ACTION_ALLOWED_STATUSES: Record<PostStatusAction, PostStatus[]> = {
   PENDING: ['DRAFT', 'REJECTED', 'UNPUBLISHED'],
-  DRAFT: ['PENDING'],
+  DRAFT: ['PENDING', 'APPROVED'],
   PUBLISHED: ['APPROVED'],
   UNPUBLISHED: ['PUBLISHED'],
 };
@@ -528,7 +528,7 @@ function getInvalidStatusMessage(status: PostStatusAction) {
     return 'Chỉ có thể gửi duyệt các bài viết ở trạng thái Bản nháp, Bị từ chối hoặc Ngừng xuất bản.';
   }
   if (status === 'DRAFT') {
-    return 'Chỉ có thể rút về Nháp các bài viết đang ở trạng thái Chờ duyệt.';
+    return 'Chỉ có thể rút về Nháp các bài viết đang ở trạng thái Chờ duyệt hoặc Đã duyệt.';
   }
   if (status === 'PUBLISHED') {
     return 'Chỉ có thể xuất bản các bài viết đang ở trạng thái Đã duyệt.';
@@ -540,7 +540,7 @@ function getStatusConfirmContent(status: PostStatusAction, count: number) {
   if (status === 'DRAFT') {
     return {
       title: 'Rút bài viết về Nháp',
-      message: `${count} bài viết đã chọn sẽ được rút khỏi hàng chờ kiểm duyệt và chuyển về Nháp.`,
+      message: `${count} bài viết đã chọn sẽ được chuyển về Nháp.`,
       confirmText: 'Rút về Nháp',
       confirmButtonStyle: LIST_BUTTON_STYLES.warningLight,
     };

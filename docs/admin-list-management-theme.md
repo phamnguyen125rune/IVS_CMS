@@ -25,10 +25,10 @@ Tài liệu này quy định cách xây dựng các trang Site Admin quản lý 
 
 Hai trang còn lại tạm ghi nhận trong [TODO.md](./TODO.md) để chuyển đổi ở đợt tiếp theo:
 
-| Nghiệp vụ            | Route                 | Ghi chú      |
-| -------------------- | --------------------- | ------------ |
-| Quản lý nhóm nhân sự | `/admin/nhom-nhan-su` | Đã note TODO |
-| Quản lý bình luận    | `/admin/binh-luan`    | Đã note TODO |
+| Nghiệp vụ              | Route                   | Ghi chú      |
+| ---------------------- | ----------------------- | ------------ |
+| Quản lý nhóm tài khoản | `/admin/nhom-tai-khoan` | Đã note TODO |
+| Quản lý bình luận      | `/admin/binh-luan`      | Đã note TODO |
 
 Routes được khai báo dưới `src/app/[language]/(admin)/admin/`; UI và logic nghiệp vụ thuộc `src/features/admin/<feature>/`.
 
@@ -163,7 +163,7 @@ Trang **Quản lý tài khoản** (`src/features/admin/users/UsersPage.tsx`) là
 
 Các hạng mục còn tồn đọng được theo dõi tại [TODO.md](./TODO.md):
 
-- Chuyển đổi 2 trang còn lại: **Quản lý nhóm nhân sự** (`/admin/nhom-nhan-su`) và **Quản lý bình luận** (`/admin/binh-luan`).
+- Chuyển đổi 2 trang còn lại: **Quản lý nhóm tài khoản** (`/admin/nhom-tai-khoan`) và **Quản lý bình luận** (`/admin/binh-luan`).
 - Rút gọn cột grid bài viết (`/admin/bai-viet`).
 - Refactor tiếp UI tải lên và chế độ lưới trang Media (`/admin/media`).
 - Chặn gửi thêm request trùng khi đang xử lý thao tác hàng loạt trên grid.
