@@ -44,6 +44,7 @@ import {
   TableToolbar,
   TableProperties,
   TableCellProperties,
+  TableColumnResize,
   SpecialCharacters,
   FindAndReplace,
   SelectAll,
@@ -62,7 +63,7 @@ class MediaUploadAdapter implements UploadAdapter {
   constructor(
     private loader: FileLoader,
     private onRegisterPendingFile?: (blobUrl: string, file: File) => void
-  ) {}
+  ) { }
 
   async upload() {
     const file = await this.loader.file;
@@ -160,7 +161,7 @@ interface RichTextEditorProps {
   readOnly?: boolean;
 }
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 export function useIsMounted() {
   return useSyncExternalStore(
     emptySubscribe,
@@ -334,6 +335,7 @@ export default function RichTextEditor({
             TableToolbar,
             TableProperties,
             TableCellProperties,
+            TableColumnResize,
             SpecialCharacters,
             FindAndReplace,
             SelectAll,

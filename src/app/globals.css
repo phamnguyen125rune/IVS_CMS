@@ -356,3 +356,107 @@ html.theme-transitioning *::after {
 .admin-appearance[data-layout] .max-w-5xl {
   max-width: var(--appearance-admin-content-width);
 }
+
+/* Rich-text content image alignment (Word-like text wrapping) */
+.content-html::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+
+.content-html figure.image {
+  margin: 1rem 0;
+}
+
+.content-html figure.image img {
+  border-radius: 0.75rem;
+  height: auto;
+  max-width: 100%;
+}
+
+.content-html figure.image figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+@media (min-width: 640px) {
+  .content-html .image-style-align-left {
+    float: left;
+    margin: 0.25rem 1.5rem 1rem 0;
+    max-width: 50%;
+  }
+
+  .content-html .image-style-align-right,
+  .content-html .image-style-side {
+    float: right;
+    margin: 0.25rem 0 1rem 1.5rem;
+    max-width: 50%;
+  }
+
+  .content-html .image-style-align-center {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Rich-text table spacing & image alignment */
+.content-html figure.table {
+  margin: 1.25rem 0;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.content-html table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.content-html th,
+.content-html td {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+}
+
+.content-html th > :first-child,
+.content-html td > :first-child {
+  margin-top: 0;
+}
+
+.content-html th > :last-child,
+.content-html td > :last-child {
+  margin-bottom: 0;
+}
+
+.content-html td figure.image,
+.content-html th figure.image {
+  margin: 0;
+}
+
+.content-html td img,
+.content-html th img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+/* Match CKEditor paragraph & blank-line spacing */
+.content-html p {
+  margin: 0.75em 0;
+}
+
+.content-html p:first-child {
+  margin-top: 0;
+}
+
+.content-html p:last-child {
+  margin-bottom: 0;
+}
+
+.content-html p:empty,
+.content-html p:has(> br:only-child) {
+  min-height: 1.5em;
+}
