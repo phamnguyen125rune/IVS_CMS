@@ -4,56 +4,22 @@ import { useCallback, useEffect, useState, useSyncExternalStore, useRef } from '
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
   ClassicEditor,
-  Essentials,
-  Paragraph,
-  Heading,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  Subscript,
-  Superscript,
-  Code,
-  RemoveFormat,
-  Highlight,
-  Alignment,
-  BlockQuote,
-  CodeBlock,
-  HorizontalLine,
-  List,
-  ListProperties,
-  TodoList,
-  Link,
-  AutoLink,
-  Image,
-  ImageInsert,
-  ImageUpload,
   FileRepository,
   PendingActions,
+  ButtonView,
   type FileLoader,
   type Editor,
   type UploadAdapter,
-  ImageCaption,
-  ImageResize,
-  ImageStyle,
-  ImageToolbar,
-  MediaEmbed,
-  GeneralHtmlSupport,
-  ButtonView,
-  Table,
-  TableToolbar,
-  TableProperties,
-  TableCellProperties,
-  TableColumnResize,
-  SpecialCharacters,
-  FindAndReplace,
-  SelectAll,
-  Undo,
-  PasteFromOffice,
 } from 'ckeditor5';
+import {
+  CKEDITOR_HEADING_CONFIG,
+  CKEDITOR_IMAGE_CONFIG,
+  CKEDITOR_PLUGINS,
+  CKEDITOR_TOOLBAR_ITEMS,
+} from './richTextEditor.config';
 
 import 'ckeditor5/ckeditor5.css';
-import { apiFetch } from '@/utils/api-client';
+import { mediaService } from '@/services/media.service';
 import type { Media } from '@/types/media.type';
 import PostMediaLibraryModal from './PostMediaLibraryModal';
 
@@ -98,18 +64,7 @@ class MediaUploadAdapter implements UploadAdapter {
       return { default: blobUrl };
     }
 
-    const body = new FormData();
-    body.append('file', file);
-
-    const media = await apiFetch<Media>('/api/v1/media/upload', {
-      method: 'POST',
-      body,
-      signal: this.controller.signal,
-    });
-
-    if (!media?.mediaId) {
-      throw new Error('Máy chủ không trả về thông tin ảnh hợp lệ.');
-    }
+    const media = await mediaService.uploadMedia(file, this.controller.signal);
 
     return {
       default: `/api/v1/media/${media.mediaId}/view`,
@@ -246,29 +201,16 @@ export default function RichTextEditor({
     setMediaLoading(true);
 
     try {
-      const params = new URLSearchParams({
+      const { items, meta } = await mediaService.getMediaList({
         fileType: 'image',
-        page: String(mediaPage),
-        size: String(mediaPageSize),
+        keyword: appliedMediaSearch,
+        page: mediaPage,
+        size: mediaPageSize,
       });
 
-      if (appliedMediaSearch.trim()) {
-        params.set('keyword', appliedMediaSearch.trim());
-      }
-
-      const res = await apiFetch<MediaResponse | Media[]>(`/api/v1/media?${params.toString()}`);
-
-      const items = Array.isArray(res) ? res : res?.result || res?.data || [];
-
       setMediaItems(items);
-
-      if (Array.isArray(res)) {
-        setMediaTotal(items.length);
-        setMediaTotalPages(1);
-      } else {
-        setMediaTotal(res?.meta?.total ?? items.length);
-        setMediaTotalPages(Math.max(1, res?.meta?.pages ?? 1));
-      }
+      setMediaTotal(meta?.total ?? items.length);
+      setMediaTotalPages(Math.max(1, meta?.pages ?? 1));
     } catch {
       setMediaItems([]);
       setMediaTotal(0);
@@ -443,130 +385,14 @@ export default function RichTextEditor({
             ],
           },
           licenseKey: 'GPL',
-          plugins: [
-            Essentials,
-            Paragraph,
-            Heading,
-            Bold,
-            Italic,
-            Underline,
-            Strikethrough,
-            Subscript,
-            Superscript,
-            Code,
-            RemoveFormat,
-            Highlight,
-            Alignment,
-            BlockQuote,
-            CodeBlock,
-            HorizontalLine,
-            List,
-            ListProperties,
-            TodoList,
-            Link,
-            AutoLink,
-            Image,
-            ImageInsert,
-            ImageUpload,
-            PendingActions,
-            ImageCaption,
-            ImageResize,
-            ImageStyle,
-            ImageToolbar,
-            MediaEmbed,
-            GeneralHtmlSupport,
-            Table,
-            TableToolbar,
-            TableProperties,
-            TableCellProperties,
-            TableColumnResize,
-            SpecialCharacters,
-            FindAndReplace,
-            SelectAll,
-            Undo,
-            PasteFromOffice,
-          ],
+          plugins: CKEDITOR_PLUGINS,
           toolbar: {
-            items: [
-              'undo',
-              'redo',
-              '|',
-              'heading',
-              '|',
-              'bold',
-              'italic',
-              'underline',
-              'strikethrough',
-              'removeFormat',
-              '|',
-              'highlight',
-              'alignment',
-              '|',
-              'link',
-              'insertImage',
-              'insertFromMedia',
-              'uploadVideo',
-              'mediaEmbed',
-              'insertTable',
-              '|',
-              'bulletedList',
-              'numberedList',
-              'todoList',
-              '|',
-              'blockQuote',
-              'codeBlock',
-              'horizontalLine',
-              '|',
-              'specialCharacters',
-              'findAndReplace',
-              'selectAll',
-            ],
+            items: CKEDITOR_TOOLBAR_ITEMS,
             shouldNotGroupWhenFull: true,
           },
           placeholder: placeholder || 'Viết nội dung bài viết...',
-          heading: {
-            options: [
-              {
-                model: 'paragraph',
-                title: 'Paragraph',
-                class: 'ck-heading_paragraph',
-              },
-              {
-                model: 'heading2',
-                view: 'h2',
-                title: 'Heading 2 (H2)',
-                class: 'ck-heading_heading2',
-              },
-              {
-                model: 'heading3',
-                view: 'h3',
-                title: 'Heading 3 (H3)',
-                class: 'ck-heading_heading3',
-              },
-              {
-                model: 'heading4',
-                view: 'h4',
-                title: 'Heading 4 (H4)',
-                class: 'ck-heading_heading4',
-              },
-            ],
-          },
-          image: {
-            upload: {
-              types: ['jpeg', 'png', 'gif', 'webp'],
-            },
-            insert: {
-              type: 'auto',
-            },
-            toolbar: [
-              'imageTextAlternative',
-              'toggleImageCaption',
-              '|',
-              'imageStyle:inline',
-              'imageStyle:block',
-              'imageStyle:side',
-            ],
-          },
+          heading: CKEDITOR_HEADING_CONFIG,
+          image: CKEDITOR_IMAGE_CONFIG,
           table: {
             contentToolbar: [
               'tableColumn',

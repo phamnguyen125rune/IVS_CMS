@@ -7,10 +7,11 @@ import { useLocalizedNavigate as useNavigate } from '@/components/navigation/Loc
 import { useToast } from '@/components/ui';
 import { RECRUITMENT_CATEGORY_ID } from '@/config/post-sections';
 import { categoryService } from '@/services/category.service';
+import { mediaService } from '@/services/media.service';
 import { postService } from '@/services/post.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
-import type { Media, MediaResponse } from '@/types/media.type';
+import type { Media } from '@/types/media.type';
 import type {
   PostStatus,
   ReqPostCreateDTO,
@@ -18,7 +19,7 @@ import type {
   ResPostReviewDTO,
 } from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
-import { apiFetch, ApiError } from '@/utils/api-client';
+import { ApiError } from '@/utils/api-client';
 import { preparePostPayload } from '@/features/posts/shared/utils/post-payload';
 
 const EMPTY_FORM: ReqPostCreateDTO = {
@@ -211,19 +212,11 @@ export function usePostEditor() {
       return;
     }
 
-    const uploadData = new FormData();
-    uploadData.append('file', file);
     setUploadingImage(true);
     setFormError('');
 
     try {
-      const response = await apiFetch<Media | { data: Media }>('/api/v1/media/upload', {
-        method: 'POST',
-        body: uploadData,
-      });
-      const result =
-        response && typeof response === 'object' && 'data' in response ? response.data : response;
-      if (!result?.mediaId) throw new Error('Máy chủ không trả về ID ảnh hợp lệ.');
+      const result = await mediaService.uploadMedia(file);
 
       setFormData((previous) => ({
         ...previous,
@@ -243,15 +236,12 @@ export function usePostEditor() {
     setFormError('');
 
     try {
-      const query = new URLSearchParams({
+      const { items, meta } = await mediaService.getMediaList({
         fileType: 'image',
-        keyword: keyword.trim(),
-        page: String(page),
-        size: String(size),
+        keyword,
+        page,
+        size,
       });
-      const response = await apiFetch<MediaResponse>(`/api/v1/media?${query.toString()}`);
-      const items = Array.isArray(response) ? response : response.result || response.data || [];
-      const meta = Array.isArray(response) ? undefined : response.meta;
 
       setMediaItems(items);
       setMediaTotal(meta?.total ?? items.length);
@@ -367,16 +357,7 @@ export function usePostEditor() {
           pendingMediaFilesRef.current.delete(blobUrl);
           continue;
         }
-        const uploadBody = new FormData();
-        uploadBody.append('file', file);
-        const media = await apiFetch<Media | { data: Media }>('/api/v1/media/upload', {
-          method: 'POST',
-          body: uploadBody,
-        });
-        const uploaded = 'data' in media ? media.data : media;
-        if (!uploaded?.mediaId) {
-          throw new Error('Máy chủ không trả về thông tin media hợp lệ.');
-        }
+        const uploaded = await mediaService.uploadMedia(file);
         const realUrl = `/api/v1/media/${uploaded.mediaId}/view`;
         resolvedContent = resolvedContent.split(blobUrl).join(realUrl);
         URL.revokeObjectURL(blobUrl);
