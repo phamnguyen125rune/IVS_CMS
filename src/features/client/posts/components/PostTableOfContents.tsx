@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { slugify } from '@/features/posts/shared/utils/slug';
 
 interface TocItem {
   id: string;
@@ -15,14 +16,7 @@ interface PostTableOfContentsProps {
 }
 
 function toSlug(text: string, index: number): string {
-  const base = text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-');
+  const base = slugify(text);
   return base ? `${base}-${index}` : `section-${index}`;
 }
 
@@ -36,42 +30,50 @@ export default function PostTableOfContents({
     const container = document.querySelector(contentSelector);
     if (!container) return;
 
-    const headings = Array.from(container.querySelectorAll('h2, h3'));
-    if (headings.length === 0) {
-      setItems([]);
-      return;
-    }
-
-    let h2Count = 0;
-    let h3Count = 0;
-
-    const tocItems: TocItem[] = headings.map((el, index) => {
-      const text = (el.textContent || '').trim();
-      const id = el.id || toSlug(text, index + 1);
-      if (!el.id) {
-        el.id = id;
-      }
-      (el as HTMLElement).style.scrollMarginTop = '96px';
-
-      const level: 2 | 3 = el.tagName === 'H3' ? 3 : 2;
-      if (level === 2) {
-        h2Count += 1;
-        h3Count = 0;
-      } else {
-        h3Count += 1;
+    const buildToc = () => {
+      const headings = Array.from(container.querySelectorAll('h2, h3'));
+      if (headings.length === 0) {
+        setItems([]);
+        return;
       }
 
-      const numberLabel = level === 2 ? `${h2Count}.` : `${Math.max(h2Count, 1)}.${h3Count}.`;
+      let h2Count = 0;
+      let h3Count = 0;
 
-      return {
-        id,
-        text,
-        level,
-        numberLabel,
-      };
-    });
+      const tocItems: TocItem[] = headings.map((el, index) => {
+        const text = (el.textContent || '').trim();
+        const id = el.id || toSlug(text, index + 1);
+        if (!el.id) {
+          el.id = id;
+        }
+        (el as HTMLElement).style.scrollMarginTop = '96px';
 
-    setItems(tocItems);
+        const level: 2 | 3 = el.tagName === 'H3' ? 3 : 2;
+        if (level === 2) {
+          h2Count += 1;
+          h3Count = 0;
+        } else {
+          h3Count += 1;
+        }
+
+        const numberLabel = level === 2 ? `${h2Count}.` : `${Math.max(h2Count, 1)}.${h3Count}.`;
+
+        return {
+          id,
+          text,
+          level,
+          numberLabel,
+        };
+      });
+
+      setItems(tocItems);
+    };
+
+    buildToc();
+
+    const observer = new MutationObserver(buildToc);
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [contentSelector]);
 
   if (items.length === 0) return null;

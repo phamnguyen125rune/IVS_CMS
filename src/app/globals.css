@@ -460,3 +460,17 @@ html.theme-transitioning *::after {
 .content-html p:has(> br:only-child) {
   min-height: 1.5em;
 }
+
+/* CKEditor editable surface */
+.ck-editor__editable_inline {
+  min-height: 600px !important;
+  padding: 2rem !important;
+  font-size: 1rem !important;
+  line-height: 1.75 !important;
+}
+
+.ck-editor__editable_inline:focus {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}

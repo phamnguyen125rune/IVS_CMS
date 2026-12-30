@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/ui';
-import { apiFetch } from '@/utils/api-client';
+import { mediaService } from '@/services/media.service';
 import { LIST_PAGE_SIZE_OPTIONS } from '@/components/admin/list-management';
-import { Media, MediaResponse } from '@/types/media.type';
+import { Media } from '@/types/media.type';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const DEFAULT_PAGE_SIZE = LIST_PAGE_SIZE_OPTIONS[0];
@@ -49,47 +49,24 @@ export function useMedia() {
     try {
       setLoading(true);
 
-      const params = new URLSearchParams();
+      const { items: result, meta } = await mediaService.getMediaList({
+        keyword,
+        fileType: filter,
+        page: currentPage,
+        size: currentPageSize,
+      });
 
-      if (keyword.trim()) {
-        params.set('keyword', keyword.trim());
-      }
-
-      if (filter && filter !== 'all') {
-        params.set('fileType', filter);
-      }
-
-      params.set('page', String(currentPage));
-      params.set('size', String(currentPageSize));
-
-      const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
-
-      if (Array.isArray(data)) {
-        setMediaList(data);
+      setMediaList(result);
+      if (!meta) {
         setPage(1);
         setPageSize(currentPageSize);
-        setTotal(data.length);
-        setTotalPages(data.length > 0 ? 1 : 0);
+        setTotal(result.length);
+        setTotalPages(result.length > 0 ? 1 : 0);
       } else {
-        const result = Array.isArray(data.result)
-          ? data.result
-          : Array.isArray(data.data)
-            ? data.data
-            : [];
-
-        setMediaList(result);
-
-        if (data.meta) {
-          setPage(data.meta.page);
-          setPageSize(data.meta.size);
-          setTotal(data.meta.total);
-          setTotalPages(data.meta.pages);
-        } else {
-          setPage(currentPage);
-          setPageSize(currentPageSize);
-          setTotal(result.length);
-          setTotalPages(result.length > 0 ? 1 : 0);
-        }
+        setPage(meta.page);
+        setPageSize(meta.size);
+        setTotal(meta.total);
+        setTotalPages(meta.pages);
       }
 
       setSearch(keyword);
@@ -112,43 +89,26 @@ export function useMedia() {
     setGridLoadingMore(false);
 
     try {
-      const params = new URLSearchParams();
-
-      if (keyword.trim()) {
-        params.set('keyword', keyword.trim());
-      }
-
-      if (filter && filter !== 'all') {
-        params.set('fileType', filter);
-      }
-
-      params.set('page', '1');
-      params.set('size', String(GRID_BATCH_SIZE));
-
-      const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
+      const { items: result, meta } = await mediaService.getMediaList({
+        keyword,
+        fileType: filter,
+        page: 1,
+        size: GRID_BATCH_SIZE,
+      });
 
       // Bỏ qua response cũ nếu có yêu cầu tải mới hơn
       if (requestId !== gridRequestIdRef.current) return;
 
-      if (Array.isArray(data)) {
-        setGridMediaList(data);
+      if (!meta) {
+        setGridMediaList(result);
         gridPageRef.current = 1;
         setGridHasMore(false);
         return;
       }
-
-      const result = Array.isArray(data.result)
-        ? data.result
-        : Array.isArray(data.data)
-          ? data.data
-          : [];
-
       setGridMediaList(result);
       gridPageRef.current = 1;
 
-      const hasMore = data.meta
-        ? data.meta.page < data.meta.pages
-        : result.length >= GRID_BATCH_SIZE;
+      const hasMore = meta.page < meta.pages;
 
       setGridHasMore(hasMore);
     } finally {
@@ -172,37 +132,22 @@ export function useMedia() {
     setGridLoadingMore(true);
 
     try {
-      const params = new URLSearchParams();
-
-      if (search.trim()) {
-        params.set('keyword', search.trim());
-      }
-
-      if (fileFilter && fileFilter !== 'all') {
-        params.set('fileType', fileFilter);
-      }
-
-      params.set('page', String(nextPage));
-      params.set('size', String(GRID_BATCH_SIZE));
-
-      const data = await apiFetch<MediaResponse>(`/api/v1/media?${params.toString()}`);
+      const { items: result, meta } = await mediaService.getMediaList({
+        keyword: search,
+        fileType: fileFilter,
+        page: nextPage,
+        size: GRID_BATCH_SIZE,
+      });
 
       // Không nối dữ liệu của điều kiện tìm kiếm cũ
       if (requestId !== gridRequestIdRef.current) return;
 
-      if (Array.isArray(data)) {
-        setGridMediaList(data);
+      if (!meta) {
+        setGridMediaList(result);
         gridPageRef.current = nextPage;
         setGridHasMore(false);
         return;
       }
-
-      const result = Array.isArray(data.result)
-        ? data.result
-        : Array.isArray(data.data)
-          ? data.data
-          : [];
-
       setGridMediaList((current) => {
         const existingIds = new Set(current.map((item) => item.mediaId));
 
@@ -211,9 +156,7 @@ export function useMedia() {
 
       gridPageRef.current = nextPage;
 
-      const hasMore = data.meta
-        ? data.meta.page < data.meta.pages
-        : result.length >= GRID_BATCH_SIZE;
+      const hasMore = meta.page < meta.pages;
 
       setGridHasMore(hasMore);
     } finally {
@@ -260,13 +203,7 @@ export function useMedia() {
       setUploading(true);
 
       for (const file of validFiles) {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        await apiFetch('/api/v1/media/upload', {
-          method: 'POST',
-          body: formData,
-        });
+        await mediaService.uploadMedia(file);
       }
 
       await Promise.all([
@@ -306,9 +243,7 @@ export function useMedia() {
 
     try {
       for (const id of idsToDelete) {
-        await apiFetch(`/api/v1/media/${id}`, {
-          method: 'DELETE',
-        });
+        await mediaService.deleteMedia(id);
       }
 
       const remainingTotal = Math.max(0, total - idsToDelete.length);

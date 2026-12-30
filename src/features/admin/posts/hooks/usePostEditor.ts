@@ -7,10 +7,11 @@ import { useLocalizedNavigate as useNavigate } from '@/components/navigation/Loc
 import { useToast } from '@/components/ui';
 import { RECRUITMENT_CATEGORY_ID } from '@/config/post-sections';
 import { categoryService } from '@/services/category.service';
+import { mediaService } from '@/services/media.service';
 import { postService } from '@/services/post.service';
 import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
-import type { Media, MediaResponse } from '@/types/media.type';
+import type { Media } from '@/types/media.type';
 import type {
   PostStatus,
   ReqPostCreateDTO,
@@ -18,8 +19,10 @@ import type {
   ResPostReviewDTO,
 } from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
-import { apiFetch, ApiError } from '@/utils/api-client';
+import { ApiError } from '@/utils/api-client';
+import { getMediaViewUrl, validateImageFile } from '@/utils/media';
 import { preparePostPayload } from '@/features/posts/shared/utils/post-payload';
+import { slugify } from '@/features/posts/shared/utils/slug';
 
 const EMPTY_FORM: ReqPostCreateDTO = {
   title: '',
@@ -54,6 +57,16 @@ export function usePostEditor() {
 
   const registerPendingMediaFile = useCallback((blobUrl: string, file: File) => {
     pendingMediaFilesRef.current.set(blobUrl, file);
+  }, []);
+
+  useEffect(() => {
+    const pendingFiles = pendingMediaFilesRef.current;
+    return () => {
+      for (const blobUrl of pendingFiles.keys()) {
+        URL.revokeObjectURL(blobUrl);
+      }
+      pendingFiles.clear();
+    };
   }, []);
 
   const [categories, setCategories] = useState<PostCategory[]>([]);
@@ -134,7 +147,10 @@ export function usePostEditor() {
             publishedAt: post.publishedAt ? post.publishedAt.slice(0, 16) : '',
             allowComments: post.allowComments ?? true,
           });
-          setFeaturedImageUrl(featuredId ? `/api/v1/media/${featuredId}/view` : null);
+          const featuredMedia = post.mediaList?.find((media) => media.id === featuredId);
+          setFeaturedImageUrl(
+            featuredId ? getMediaViewUrl(featuredId, featuredMedia?.filePath) : null
+          );
         })
         .catch((error) => {
           if (!cancelled) {
@@ -203,34 +219,24 @@ export function usePostEditor() {
     event.target.value = '';
     if (!file) return;
 
-    if (
-      !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type) ||
-      file.size > 10 * 1024 * 1024
-    ) {
-      setFormError('Chọn ảnh JPEG, PNG, GIF hoặc WebP không quá 10 MB.');
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
-    const uploadData = new FormData();
-    uploadData.append('file', file);
     setUploadingImage(true);
     setFormError('');
 
     try {
-      const response = await apiFetch<Media | { data: Media }>('/api/v1/media/upload', {
-        method: 'POST',
-        body: uploadData,
-      });
-      const result =
-        response && typeof response === 'object' && 'data' in response ? response.data : response;
-      if (!result?.mediaId) throw new Error('Máy chủ không trả về ID ảnh hợp lệ.');
+      const result = await mediaService.uploadMedia(file);
 
       setFormData((previous) => ({
         ...previous,
         featuredMediaId: result.mediaId,
         mediaIds: [...new Set([...(previous.mediaIds || []), result.mediaId])],
       }));
-      setFeaturedImageUrl(`/api/v1/media/${result.mediaId}/view`);
+      setFeaturedImageUrl(getMediaViewUrl(result.mediaId, result.filePath));
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Lỗi khi upload ảnh.');
     } finally {
@@ -243,15 +249,12 @@ export function usePostEditor() {
     setFormError('');
 
     try {
-      const query = new URLSearchParams({
+      const { items, meta } = await mediaService.getMediaList({
         fileType: 'image',
-        keyword: keyword.trim(),
-        page: String(page),
-        size: String(size),
+        keyword,
+        page,
+        size,
       });
-      const response = await apiFetch<MediaResponse>(`/api/v1/media?${query.toString()}`);
-      const items = Array.isArray(response) ? response : response.result || response.data || [];
-      const meta = Array.isArray(response) ? undefined : response.meta;
 
       setMediaItems(items);
       setMediaTotal(meta?.total ?? items.length);
@@ -310,7 +313,7 @@ export function usePostEditor() {
     }));
 
     if (mediaTarget === 'featured') {
-      setFeaturedImageUrl(`/api/v1/media/${media.mediaId}/view`);
+      setFeaturedImageUrl(getMediaViewUrl(media.mediaId, media.filePath));
     }
 
     closeMediaLibrary();
@@ -367,17 +370,8 @@ export function usePostEditor() {
           pendingMediaFilesRef.current.delete(blobUrl);
           continue;
         }
-        const uploadBody = new FormData();
-        uploadBody.append('file', file);
-        const media = await apiFetch<Media | { data: Media }>('/api/v1/media/upload', {
-          method: 'POST',
-          body: uploadBody,
-        });
-        const uploaded = 'data' in media ? media.data : media;
-        if (!uploaded?.mediaId) {
-          throw new Error('Máy chủ không trả về thông tin media hợp lệ.');
-        }
-        const realUrl = `/api/v1/media/${uploaded.mediaId}/view`;
+        const uploaded = await mediaService.uploadMedia(file);
+        const realUrl = getMediaViewUrl(uploaded.mediaId, uploaded.filePath);
         resolvedContent = resolvedContent.split(blobUrl).join(realUrl);
         URL.revokeObjectURL(blobUrl);
         pendingMediaFilesRef.current.delete(blobUrl);
@@ -505,15 +499,4 @@ export function usePostEditor() {
     changeMediaPage,
     changeMediaPageSize,
   };
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/[^a-z0-9]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
 }

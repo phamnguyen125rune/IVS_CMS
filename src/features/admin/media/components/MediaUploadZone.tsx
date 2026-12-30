@@ -30,7 +30,7 @@ export default function MediaUploadZone({
         ref={inputRef}
         type="file"
         multiple
-        accept="*/*"
+        accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.mp4,.webm,.mov,.m4v,.avi,.mkv"
         className="media-upload-zone__input"
         onChange={(e) => {
           if (e.target.files) {

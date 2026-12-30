@@ -92,7 +92,7 @@ export default function PostDetailView({ post, section, recentPosts = [] }: Post
 
           {displayTags.length > 0 && (
             <section
-              className="mt-10 pt-6 border-t border-slate-200"
+              className="mt-10 pt-6 border-t border-border"
               aria-labelledby="post-tags-title"
             >
               <div className="flex items-center gap-2 mb-4">
