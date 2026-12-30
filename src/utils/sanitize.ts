@@ -57,7 +57,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
       'text-align': [/^left$|^right$|^center$|^justify$/],
       'vertical-align': [/^top$|^middle$|^bottom$|^baseline$/],
       'background-color': [/^#[0-9a-fA-F]{3,8}$|^rgb\([\d\s,]+?\)$|^rgba\([\d\s,.]+?\)$|^transparent$/],
-      border: [/^none$|^0$|^[\d.]+px\s+(solid|dashed|dotted|none)\s+.+$/],
+      border: [/^none$|^0$|^[\d.]+px\s+(solid|dashed|dotted|none)\s+(#[0-9a-fA-F]{3,8}|rgb\([\d\s,]+?\)|rgba\([\d\s,.]+?\)|transparent|currentColor)$/],
       'border-style': [/^none$|^solid$|^dashed$|^dotted$/],
       'border-width': [/^\d+(\.\d+)?px$/],
       'border-color': [/^#[0-9a-fA-F]{3,8}$|^rgb\([\d\s,]+?\)$|^transparent$/],
