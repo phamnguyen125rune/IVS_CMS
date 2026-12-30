@@ -1,9 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
-
 import {
   ListActionBar,
   ListDataGrid,
@@ -19,7 +17,6 @@ import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-co
 import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
 import { ConfirmDialog, Skeleton, SkeletonGroup, useToast } from '@/components/ui';
 import type { Media, ViewMode } from '@/types/media.type';
-
 import MediaGrid from './components/MediaGrid';
 import MediaUploadZone from './components/MediaUploadZone';
 import MediaPreview from './components/preview/MediaPreview';
@@ -42,12 +39,30 @@ const FILE_TYPE_OPTIONS = [
 export default function MediaPage() {
   const toast = useToast();
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const gridSentinelRef = useRef<HTMLDivElement>(null);
+
   const {
     mediaList,
     loading,
     uploading,
     deleting,
     pendingDeleteCount,
+    page,
+    pageSize,
+    total,
+    totalPages,
+    pageSizeOptions,
+
+    // Grid data
+    gridMediaList,
+    gridLoading,
+    gridLoadingMore,
+    gridHasMore,
+    loadMoreGridMedia,
+
+    // Actions
+    changePage,
+    changePageSize,
     uploadFiles,
     deleteMedia,
     deleteMultipleMedia,
@@ -61,33 +76,25 @@ export default function MediaPage() {
   const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
 
   useAdminPageHeader({
     title: 'Quản lý Media',
-    description: `${mediaList.length.toLocaleString('vi-VN')} tệp`,
+    description: `${viewMode === 'grid' ? gridMediaList.length : mediaList.length} tệp đang hiển thị`,
   });
 
-  const totalPages = Math.max(1, Math.ceil(mediaList.length / pageSize));
-  const paginatedMedia = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return mediaList.slice(start, start + pageSize);
-  }, [mediaList, page, pageSize]);
+  // IDs thuộc trang hiện tại của danh sách
+  const visibleIds = new Set(mediaList.map((item) => item.mediaId));
 
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const visibleIds = new Set(paginatedMedia.map((item) => item.mediaId));
   const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
-  const selectedItems = paginatedMedia.filter((item) => validSelectedIds.includes(item.mediaId));
 
+  const selectedItems = mediaList.filter((item) => validSelectedIds.includes(item.mediaId));
+
+  // Nhóm media theo ngày tải lên
   const groupedMedia = useMemo(() => {
     const groups: Record<string, Media[]> = {};
 
-    mediaList.forEach((item) => {
+    gridMediaList.forEach((item) => {
       const key = item.uploadedAt
         ? new Date(item.uploadedAt).toLocaleDateString('vi-VN', {
             day: '2-digit',
@@ -104,66 +111,118 @@ export default function MediaPage() {
     });
 
     return Object.entries(groups);
-  }, [mediaList]);
+  }, [gridMediaList]);
 
+  // Tải file
   const handleDownload = (item: Media) => {
     const link = document.createElement('a');
+
     link.href = `/api/v1/media/${item.mediaId}/download`;
     link.download = item.fileName;
+
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
+  // Xóa lựa chọn
   function clearSelection() {
     setSelectedIds([]);
   }
 
+  // Chuyển chế độ xem
   function handleViewModeChange(nextMode: string) {
     clearSelection();
     setViewMode(nextMode as ViewMode);
   }
 
+  // Cập nhật bộ lọc
   function handleUpdateFilter(name: string, value: string) {
-    setFilterValues((current) => ({ ...current, [name]: value }));
+    setFilterValues((current) => ({
+      ...current,
+      [name]: value,
+    }));
   }
 
+  // Tìm kiếm
   function handleSearch() {
     clearSelection();
-    setPage(1);
+
     void searchAndFilter(filterValues.keyword.trim(), filterValues.fileType || 'all');
   }
 
+  // Reset bộ lọc
   function handleReset() {
     clearSelection();
     setFilterValues(EMPTY_FILTERS);
-    setPage(1);
+
     void searchAndFilter('', 'all');
   }
 
+  // Chọn tất cả media trong trang hiện tại
   function togglePageSelection(checked: boolean) {
-    setSelectedIds(checked ? paginatedMedia.map((item) => item.mediaId) : []);
+    setSelectedIds(checked ? mediaList.map((item) => item.mediaId) : []);
   }
 
+  // Tải xuống nhiều file
   function handleDownloadSelected() {
     if (viewMode !== 'list') {
       toast.warning('Vui lòng chuyển sang tab Danh sách để chọn tệp tải xuống.');
       return;
     }
+
     if (validSelectedIds.length === 0) {
       toast.warning('Vui lòng chọn ít nhất một tệp để tải xuống.');
       return;
     }
+
     downloadMultipleMedia(validSelectedIds);
   }
 
+  // Xác nhận xóa
   async function handleConfirmDelete() {
     const deleted = await confirmDelete();
+
     if (deleted) {
       clearSelection();
     }
   }
 
+  // Tự động tải thêm khi cuộn gần cuối danh sách grid
+  useEffect(() => {
+    if (
+      viewMode !== 'grid' ||
+      gridLoading ||
+      gridLoadingMore ||
+      !gridHasMore ||
+      !gridSentinelRef.current
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+
+        if (entry?.isIntersecting) {
+          void loadMoreGridMedia();
+        }
+      },
+      {
+        root: null,
+        rootMargin: '300px',
+        threshold: 0,
+      }
+    );
+
+    observer.observe(gridSentinelRef.current);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [viewMode, gridLoading, gridLoadingMore, gridHasMore, loadMoreGridMedia]);
+
+  // Các cột của danh sách
   const columns: ListDataGridColumn<Media>[] = [
     {
       key: 'index',
@@ -208,6 +267,7 @@ export default function MediaPage() {
           >
             {getFileName(item)}
           </span>
+
           <span className="shrink-0 text-xs uppercase text-text-muted">
             {getFileTypeLabel(item)}
           </span>
@@ -232,6 +292,7 @@ export default function MediaPage() {
     },
   ];
 
+  // Bộ lọc tìm kiếm
   const filterFields: ListSearchField[] = [
     {
       name: 'keyword',
@@ -247,6 +308,7 @@ export default function MediaPage() {
     },
   ];
 
+  // Các thao tác bổ sung
   const extraActions: ListExtraAction[] = [
     {
       key: 'download',
@@ -260,6 +322,7 @@ export default function MediaPage() {
 
   return (
     <ListPage>
+      {/* Action bar */}
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={viewMode === 'list' ? validSelectedIds.length : 0}
@@ -271,6 +334,7 @@ export default function MediaPage() {
         />
       </div>
 
+      {/* Search and filters */}
       <ListSearchFilters
         fields={filterFields}
         values={filterValues}
@@ -294,27 +358,45 @@ export default function MediaPage() {
         compactPlaceholder="Tìm kiếm tệp..."
       />
 
+      {/* Upload */}
       <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
 
+      {/* Grid mode */}
       {viewMode === 'grid' ? (
-        loading ? (
-          <MediaGridSkeleton />
-        ) : mediaList.length === 0 ? (
-          <div className="rounded-lg border border-border bg-surface p-12 text-center text-sm text-text-muted">
-            Không có file nào
-          </div>
-        ) : (
-          <MediaGrid
-            groups={groupedMedia}
-            onPreview={setPreviewFile}
-            onDownload={handleDownload}
-            onDelete={deleteMedia}
-          />
-        )
+        <>
+          {gridLoading ? (
+            <MediaGridSkeleton />
+          ) : gridMediaList.length === 0 ? (
+            <div className="rounded-lg border border-border bg-surface p-12 text-center text-sm text-text-muted">
+              Không có file nào
+            </div>
+          ) : (
+            <>
+              <MediaGrid
+                groups={groupedMedia}
+                onPreview={setPreviewFile}
+                onDownload={handleDownload}
+                onDelete={deleteMedia}
+              />
+
+              {/* Infinite scroll sentinel */}
+              <div ref={gridSentinelRef} className="flex min-h-12 items-center justify-center py-4">
+                {gridLoadingMore && (
+                  <span className="text-sm text-text-muted">Đang tải thêm media...</span>
+                )}
+
+                {!gridHasMore && (
+                  <span className="text-sm text-text-muted">Đã hiển thị tất cả</span>
+                )}
+              </div>
+            </>
+          )}
+        </>
       ) : (
+        /* List mode */
         <>
           <ListDataGrid
-            rows={paginatedMedia}
+            rows={mediaList}
             columns={columns}
             rowKey={(item) => item.mediaId}
             loading={loading}
@@ -324,32 +406,37 @@ export default function MediaPage() {
             minWidth="760px"
             onToggleRow={(mediaId) => {
               const id = Number(mediaId);
+
               setSelectedIds((current) => {
                 const active = current.filter((item) => visibleIds.has(item));
+
                 return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
               });
             }}
             onTogglePage={togglePageSelection}
           />
 
-          <ListPagination
-            totalItems={mediaList.length}
-            page={page}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            onPageSizeChange={(nextSize) => {
-              clearSelection();
-              setPageSize(nextSize);
-              setPage(1);
-            }}
-            onPageChange={(nextPage) => {
-              clearSelection();
-              setPage(nextPage);
-            }}
-          />
+          {!loading && total > 0 && (
+            <ListPagination
+              totalItems={total}
+              page={page}
+              pageSize={pageSize}
+              totalPages={totalPages}
+              pageSizeOptions={pageSizeOptions}
+              onPageChange={(nextPage) => {
+                clearSelection();
+                void changePage(nextPage);
+              }}
+              onPageSizeChange={(nextSize) => {
+                clearSelection();
+                void changePageSize(nextSize);
+              }}
+            />
+          )}
         </>
       )}
 
+      {/* Preview */}
       {previewFile && (
         <MediaPreview
           file={previewFile}
@@ -358,6 +445,7 @@ export default function MediaPage() {
         />
       )}
 
+      {/* Delete confirmation */}
       <ConfirmDialog
         open={pendingDeleteCount > 0}
         onClose={cancelDelete}
@@ -380,10 +468,12 @@ export default function MediaPage() {
   );
 }
 
+// Skeleton loading
 function MediaGridSkeleton() {
   return (
     <SkeletonGroup label="Đang tải danh sách media...">
       <Skeleton className="mb-3 h-5 w-28 rounded-md" />
+
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {Array.from({ length: 10 }, (_, index) => (
           <div
@@ -392,6 +482,7 @@ function MediaGridSkeleton() {
             aria-hidden="true"
           >
             <Skeleton variant="block" className="aspect-square w-full" />
+
             <Skeleton className="mt-2 h-4 w-3/4" />
             <Skeleton className="mt-1 h-3 w-1/2" />
           </div>
