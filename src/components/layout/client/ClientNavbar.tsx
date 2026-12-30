@@ -15,9 +15,11 @@ import {
   Phone,
   Mail,
   LogOut,
+  UserRound,
 } from 'lucide-react';
 import { settingService } from '@/services/setting.service';
 import type { GeneralInfo } from '@/types/setting.type';
+import { resolveAssetUrl } from '@/utils/asset-url';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 
 interface MenuItem {
@@ -154,6 +156,13 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userSummary, setUserSummary] = useState<{
+    fullName?: string;
+    email?: string;
+    avatarUrl?: string | null;
+  } | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [generalInfo, setGeneralInfo] = useState<GeneralInfo>(() => ({
     ...defaultGeneralInfo,
     ...(initialGeneralInfo ?? {}),
@@ -165,29 +174,63 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/auth/profile', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return false;
-        const profile = await res.json();
-        return profile?.authenticated !== false;
-      })
-      .then((authenticated) => {
-        if (!cancelled) setIsAuthenticated(authenticated);
-      })
-      .catch(() => {
-        if (!cancelled) setIsAuthenticated(false);
-      });
+    const loadProfile = () => {
+      fetch('/api/auth/profile', { cache: 'no-store' })
+        .then(async (res) => {
+          if (!res.ok) return null;
+          const profile = await res.json();
+          if (profile?.authenticated === false) return null;
+          return profile;
+        })
+        .then((profile) => {
+          if (cancelled) return;
+          setIsAuthenticated(Boolean(profile));
+          setUserSummary(
+            profile
+              ? {
+                  fullName: profile.fullName,
+                  email: profile.email,
+                  avatarUrl: profile.avatarUrl,
+                }
+              : null
+          );
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setIsAuthenticated(false);
+            setUserSummary(null);
+          }
+        });
+    };
+
+    loadProfile();
+    window.addEventListener('profile-updated', loadProfile);
     return () => {
       cancelled = true;
+      window.removeEventListener('profile-updated', loadProfile);
     };
   }, [pathname]);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [userMenuOpen]);
 
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       setIsAuthenticated(false);
-      window.location.reload();
+      setUserSummary(null);
+      setUserMenuOpen(false);
+      router.push(`/${language}`);
+      router.refresh();
     }
   };
 
@@ -612,30 +655,65 @@ export default function ClientNavbar({ language, initialGeneralInfo }: ClientNav
           )}
 
           {isAuthenticated && (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="
-                hidden
-                items-center
-                gap-1.5
-                rounded-lg
-                border
-                border-[var(--border)]
-                px-3
-                py-2
-                text-sm
-                font-medium
-                transition-colors
-                hover:bg-[var(--hover)]
-                hover:text-[var(--primary)]
-                md:flex
-              "
-              title="Đăng xuất"
-            >
-              <LogOut size={16} />
-              <span>Đăng xuất</span>
-            </button>
+            <div ref={userMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                className={`flex items-center gap-1.5 rounded-full border border-border p-1 pr-2 text-sm font-medium text-text transition-colors hover:bg-hover ${
+                  userMenuOpen ? 'bg-active border-primary' : 'bg-surface'
+                }`}
+                aria-label="Menu tài khoản cá nhân"
+                aria-expanded={userMenuOpen}
+                title="Hồ sơ cá nhân"
+              >
+                {userSummary?.avatarUrl ? (
+                  <img
+                    src={resolveAssetUrl(userSummary.avatarUrl)}
+                    alt={userSummary.fullName || 'Avatar'}
+                    className="h-7 w-7 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-light text-primary-text">
+                    <UserRound size={15} />
+                  </span>
+                )}
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform ${userMenuOpen ? 'rotate-180 text-primary' : 'text-text-secondary'}`}
+                />
+              </button>
+
+              {userMenuOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-xl">
+                  {(userSummary?.fullName || userSummary?.email) && (
+                    <div className="border-b border-border px-4 py-2.5">
+                      <div className="truncate text-sm font-semibold text-text">
+                        {userSummary.fullName || 'Tài khoản'}
+                      </div>
+                      {userSummary.email && (
+                        <div className="truncate text-xs text-text-muted">{userSummary.email}</div>
+                      )}
+                    </div>
+                  )}
+                  <Link
+                    href={`/${language}/profile`}
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-text transition-colors hover:bg-hover hover:text-primary"
+                  >
+                    <UserRound size={16} />
+                    <span>Hồ sơ cá nhân</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-error transition-colors hover:bg-error-light"
+                  >
+                    <LogOut size={16} />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           <button

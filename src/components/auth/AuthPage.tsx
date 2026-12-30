@@ -2,37 +2,17 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Globe2,
-  KeyRound,
-  Mail,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Check, Eye, EyeOff, Globe2, Languages, Palette } from 'lucide-react';
 import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { permissionService } from '@/services/permission.service';
 import { securityService } from '@/services/security.service';
 import type { PublicSecurityPolicy } from '@/types/security.type';
 import { clearUserSessionToken } from '@/utils/session-auth';
+import ForgotPasswordModal from './ForgotPasswordModal';
+import OtpVerificationModal from './OtpVerificationModal';
 
-type ModalStep =
-  | 'forgot-email'
-  | 'forgot-otp'
-  | 'reset-password'
-  | 'reset-success'
-  | 'mfa-verify'
-  | 'mfa-setup'
-  | null;
-
-interface ResetVerifyResponse {
-  email: string;
-  resetToken: string;
-}
+type MfaStep = 'mfa-verify' | 'mfa-setup' | null;
 
 interface MfaSetupTicketResponse {
   secret: string;
@@ -56,8 +36,6 @@ interface UserLoginResponse {
   };
 }
 
-const emptyOtp = ['', '', '', '', '', ''];
-
 export default function AuthPage() {
   const router = useRouter();
   const params = useParams();
@@ -68,15 +46,11 @@ export default function AuthPage() {
 
   const [loginId, setLoginId] = useState('cms@gmail.com');
   const [loginPassword, setLoginPassword] = useState('123456');
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [resetToken, setResetToken] = useState('');
-  const [otp, setOtp] = useState(emptyOtp);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [modalStep, setModalStep] = useState<ModalStep>(null);
-  const [countdown, setCountdown] = useState(0);
+  const [selectedTheme, setSelectedTheme] = useState('default');
+  const [selectedLanguage, setSelectedLanguage] = useState(language);
+  const [mfaStep, setMfaStep] = useState<MfaStep>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(
     lockedReason ? 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.' : null
   );
@@ -87,14 +61,8 @@ export default function AuthPage() {
   const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
   const [loginCaptchaToken, setLoginCaptchaToken] = useState('');
   const [loginCaptchaResetSignal, setLoginCaptchaResetSignal] = useState(0);
-  const [forgotCaptchaToken, setForgotCaptchaToken] = useState('');
-  const [forgotCaptchaResetSignal, setForgotCaptchaResetSignal] = useState(0);
   const [mfaTicket, setMfaTicket] = useState('');
-  const [mfaCode, setMfaCode] = useState('');
   const [mfaSetupData, setMfaSetupData] = useState<MfaSetupTicketResponse | null>(null);
-  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
-
-  const otpValue = useMemo(() => otp.join(''), [otp]);
 
   const showLoginCaptcha = Boolean(
     publicPolicy?.captchaEnabled &&
@@ -103,19 +71,9 @@ export default function AuthPage() {
       (publicPolicy.captchaLoginMode === 'AFTER_FAILS' &&
         (failedLoginCount >= publicPolicy.captchaLoginFailThreshold || requireLoginCaptcha)))
   );
-  const showForgotCaptcha = Boolean(
-    publicPolicy?.captchaEnabled &&
-    publicPolicy.captchaSiteKey &&
-    publicPolicy.captchaForgotPassword
-  );
 
   const handleLoginCaptchaVerify = useCallback((token: string) => setLoginCaptchaToken(token), []);
   const handleLoginCaptchaExpire = useCallback(() => setLoginCaptchaToken(''), []);
-  const handleForgotCaptchaVerify = useCallback(
-    (token: string) => setForgotCaptchaToken(token),
-    []
-  );
-  const handleForgotCaptchaExpire = useCallback(() => setForgotCaptchaToken(''), []);
 
   useEffect(() => {
     let active = true;
@@ -133,20 +91,6 @@ export default function AuthPage() {
   }, []);
 
   useEffect(() => {
-    if (countdown <= 0) {
-      return;
-    }
-    const timer = window.setTimeout(() => setCountdown((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [countdown]);
-
-  useEffect(() => {
-    if (modalStep === 'forgot-otp') {
-      window.setTimeout(() => otpRefs.current[0]?.focus(), 80);
-    }
-  }, [modalStep]);
-
-  useEffect(() => {
     if (lockedReason) {
       clearUserSessionToken();
     }
@@ -160,7 +104,6 @@ export default function AuthPage() {
         ...options.headers,
       },
     });
-
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data?.message || 'Có lỗi xảy ra, vui lòng thử lại');
@@ -168,28 +111,15 @@ export default function AuthPage() {
     return data as T;
   };
 
-  const startOtpCountdown = () => setCountdown(60);
-
   const resetFeedback = () => {
     setError(null);
     setNotice(null);
   };
 
-  const openModal = (step: ModalStep) => {
-    resetFeedback();
-    setOtp(emptyOtp);
-    if (step === 'forgot-email' || step === 'forgot-otp') {
-      setForgotCaptchaToken('');
-      setForgotCaptchaResetSignal((value) => value + 1);
-    }
-    setModalStep(step);
-  };
-
-  const closeModal = () => {
-    setModalStep(null);
-    setOtp(emptyOtp);
-    setCountdown(0);
-    setForgotCaptchaToken('');
+  const closeMfaModal = () => {
+    setMfaStep(null);
+    setMfaTicket('');
+    setMfaSetupData(null);
     resetFeedback();
   };
 
@@ -198,8 +128,8 @@ export default function AuthPage() {
     setRequireLoginCaptcha(false);
     setLoginCaptchaToken('');
     setMfaTicket('');
-    setMfaCode('');
     setMfaSetupData(null);
+    setMfaStep(null);
     permissionService.clearPermissionCache();
     clearUserSessionToken();
     const isAdmin = isAdminRoleName(data.user?.role?.name);
@@ -218,7 +148,6 @@ export default function AuthPage() {
       return;
     }
     setIsLoading(true);
-
     try {
       const data = await request<UserLoginResponse>('/api/auth/login', {
         method: 'POST',
@@ -230,21 +159,17 @@ export default function AuthPage() {
       });
       if (data.mfaRequired && data.mfaTicket) {
         setMfaTicket(data.mfaTicket);
-        setMfaCode('');
-        startOtpCountdown();
-        openModal('mfa-verify');
+        setMfaStep('mfa-verify');
         return;
       }
       if (data.mfaSetupRequired && data.mfaTicket) {
         setMfaTicket(data.mfaTicket);
-        setMfaCode('');
         const setup = await request<MfaSetupTicketResponse>('/api/auth/mfa/setup-ticket/begin', {
           method: 'POST',
           body: JSON.stringify({ mfaTicket: data.mfaTicket }),
         });
         setMfaSetupData(setup);
-        startOtpCountdown();
-        openModal('mfa-setup');
+        setMfaStep('mfa-setup');
         return;
       }
       finishAuthenticatedLogin(data);
@@ -262,35 +187,40 @@ export default function AuthPage() {
     }
   };
 
-  const handleVerifyMfa = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleVerifyMfa = async (code: string) => {
     resetFeedback();
     setIsLoading(true);
     try {
-      const data = await request<UserLoginResponse>('/api/auth/mfa/verify', {
+      const endpoint =
+        mfaStep === 'mfa-setup' ? '/api/auth/mfa/setup-ticket/confirm' : '/api/auth/mfa/verify';
+      const data = await request<UserLoginResponse>(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
+        body: JSON.stringify({ mfaTicket, code: code.trim() }),
       });
       finishAuthenticatedLogin(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Mã xác thực 6 số không hợp lệ');
+      setError(
+        err instanceof Error
+          ? err.message
+          : mfaStep === 'mfa-setup'
+            ? 'Không thể xác nhận thiết lập 2FA'
+            : 'Mã xác thực 6 số không hợp lệ'
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResendMfa = async () => {
-    if (countdown > 0) return;
     resetFeedback();
     setIsLoading(true);
     try {
       const endpoint =
-        modalStep === 'mfa-setup' ? '/api/auth/mfa/setup-ticket/begin' : '/api/auth/mfa/resend';
+        mfaStep === 'mfa-setup' ? '/api/auth/mfa/setup-ticket/begin' : '/api/auth/mfa/resend';
       await request(endpoint, {
         method: 'POST',
         body: JSON.stringify({ mfaTicket }),
       });
-      startOtpCountdown();
       setNotice('Đã gửi lại mã 6 số về email của bạn.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể gửi lại mã xác thực');
@@ -299,149 +229,59 @@ export default function AuthPage() {
     }
   };
 
-  const handleConfirmMfaSetup = async (event: FormEvent) => {
-    event.preventDefault();
-    resetFeedback();
-    setIsLoading(true);
-    try {
-      const data = await request<UserLoginResponse>('/api/auth/mfa/setup-ticket/confirm', {
-        method: 'POST',
-        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
-      });
-      finishAuthenticatedLogin(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xác nhận thiết lập 2FA');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const requestForgotOtp = async (event?: FormEvent) => {
-    event?.preventDefault();
-    resetFeedback();
-    if (showForgotCaptcha && !forgotCaptchaToken) {
-      setError('Vui lòng hoàn thành xác minh CAPTCHA.');
-      return;
-    }
-    setIsLoading(true);
-
-    try {
-      await request('/api/auth/forgot-password/request-otp', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: forgotEmail,
-          ...(showForgotCaptcha ? { captchaToken: forgotCaptchaToken } : {}),
-        }),
-      });
-      setForgotCaptchaToken('');
-      setForgotCaptchaResetSignal((value) => value + 1);
-      startOtpCountdown();
-      openModal('forgot-otp');
-    } catch (err) {
-      setForgotCaptchaToken('');
-      setForgotCaptchaResetSignal((value) => value + 1);
-      setError(err instanceof Error ? err.message : 'Không gửi được mã xác minh');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const verifyOtp = async () => {
-    resetFeedback();
-    if (otpValue.length !== 6) {
-      setError('Vui lòng nhập đủ 6 chữ số OTP');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const data = await request<ResetVerifyResponse>('/api/auth/forgot-password/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email: forgotEmail, otp: otpValue }),
-      });
-      setResetToken(data.resetToken);
-      openModal('reset-password');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Mã OTP không hợp lệ');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const resetForgotPassword = async (event: FormEvent) => {
-    event.preventDefault();
-    resetFeedback();
-
-    if (newPassword !== confirmNewPassword) {
-      setError('Mật khẩu xác nhận không khớp');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      await request('/api/auth/forgot-password/reset', {
-        method: 'PUT',
-        body: JSON.stringify({
-          email: forgotEmail,
-          resetToken,
-          newPassword,
-          confirmPassword: confirmNewPassword,
-        }),
-      });
-      setNewPassword('');
-      setConfirmNewPassword('');
-      openModal('reset-success');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không đặt lại được mật khẩu');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const resendOtp = async () => {
-    if (countdown > 0) {
-      return;
-    }
-    await requestForgotOtp();
-  };
-
-  const updateOtp = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const nextOtp = [...otp];
-    nextOtp[index] = digit;
-    setOtp(nextOtp);
-    if (digit && index < emptyOtp.length - 1) {
-      otpRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Backspace' && !otp[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleOtpPaste = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 6).split('');
-    if (digits.length === 0) {
-      return;
-    }
-    const nextOtp = emptyOtp.map((_, index) => digits[index] || '');
-    setOtp(nextOtp);
-    otpRefs.current[Math.min(digits.length, 5)]?.focus();
-  };
-
   return (
-    <main className="min-h-screen bg-[#0f172a] px-4 py-10 text-slate-900">
-      <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-xl flex-col items-center justify-center gap-6">
-        <section className="w-full max-w-[448px] rounded-2xl bg-white px-8 py-8 shadow-2xl shadow-blue-950/30">
-          <BrandHeader title="Đăng nhập nhân sự" subtitle="Dành cho nhân viên và quản lý CMS" />
+    <main className="relative min-h-screen bg-[#0f172a] px-4 py-10 text-slate-900">
+      <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-xl flex-col items-center justify-center gap-4">
+        {/* Top-right default selectors for Theme & Language */}
+        <div className="flex w-full max-w-[448px] flex-wrap items-center justify-end gap-2">
+          <label className="relative flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs text-slate-200">
+            <Palette size={14} className="shrink-0 text-sky-400" />
+            <span className="sr-only">Chọn giao diện</span>
+            <select
+              value={selectedTheme}
+              onChange={(event) => setSelectedTheme(event.target.value)}
+              aria-label="Chọn giao diện"
+              className="cursor-pointer bg-transparent pr-1 text-xs font-medium text-slate-100 outline-none"
+            >
+              <option value="default" className="bg-slate-800 text-slate-100">
+                Giao diện: Mặc định
+              </option>
+            </select>
+          </label>
 
-          {error && !modalStep && <Alert tone="error" message={error} />}
-          {notice && !modalStep && <Alert tone="success" message={notice} />}
+          <label className="relative flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs text-slate-200">
+            <Languages size={14} className="shrink-0 text-sky-400" />
+            <span className="sr-only">Chọn ngôn ngữ</span>
+            <select
+              value={selectedLanguage}
+              onChange={(event) => setSelectedLanguage(event.target.value)}
+              aria-label="Chọn ngôn ngữ"
+              className="cursor-pointer bg-transparent pr-1 text-xs font-medium text-slate-100 outline-none"
+            >
+              <option value="vi" className="bg-slate-800 text-slate-100">
+                Tiếng Việt
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <section className="w-full max-w-[448px] rounded-2xl bg-white px-8 py-8 shadow-2xl shadow-blue-950/30">
+          <div className="text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-blue-600 text-3xl font-bold text-white shadow-lg shadow-blue-600/30">
+              C
+            </div>
+            <h1 className="mt-5 text-2xl font-bold text-slate-950">Đăng nhập nhân sự</h1>
+            <p className="mt-2 text-sm text-slate-500">Dành cho nhân viên và quản lý CMS</p>
+          </div>
+
+          {error && !mfaStep && !forgotOpen && <Alert tone="error" message={error} />}
+          {notice && !mfaStep && !forgotOpen && <Alert tone="success" message={notice} />}
 
           <form className="mt-8 space-y-5" onSubmit={handleLogin}>
-            <Field label="Email hoặc mã nhân viên">
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-slate-700">
+                Email hoặc mã nhân viên
+              </span>
               <input
                 type="text"
                 value={loginId}
@@ -450,28 +290,44 @@ export default function AuthPage() {
                 placeholder="cms@gmail.com hoặc EMP0001"
                 required
               />
-            </Field>
-            <Field label="Mật khẩu">
-              <PasswordInput
-                value={loginPassword}
-                onChange={setLoginPassword}
-                placeholder="Nhập mật khẩu"
-                visible={showLoginPassword}
-                onToggle={() => setShowLoginPassword((value) => !value)}
-              />
-            </Field>
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-slate-700">Mật khẩu</span>
+              <div className="relative">
+                <input
+                  type={showLoginPassword ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(event) => setLoginPassword(event.target.value)}
+                  className={`${inputClass} pr-12`}
+                  placeholder="Nhập mật khẩu"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((value) => !value)}
+                  aria-label={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  title={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showLoginPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </label>
+
             <div className="flex justify-start text-sm">
               <button
                 type="button"
                 onClick={() => {
-                  setForgotEmail(loginId.includes('@') ? loginId : '');
-                  openModal('forgot-email');
+                  resetFeedback();
+                  setForgotOpen(true);
                 }}
                 className="font-medium text-blue-600 hover:text-blue-700"
               >
                 Quên mật khẩu?
               </button>
             </div>
+
             {showLoginCaptcha && publicPolicy && (
               <div className="flex justify-center">
                 <TurnstileWidget
@@ -484,7 +340,15 @@ export default function AuthPage() {
                 />
               </div>
             )}
-            <PrimaryButton loading={isLoading}>Đăng nhập</PrimaryButton>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="flex h-12 w-full items-center justify-center rounded-lg bg-blue-600 px-4 text-base font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
+            >
+              {isLoading ? 'Đang xử lý...' : 'Đăng nhập'}
+            </button>
+
             <p className="text-center text-xs text-slate-400">
               Tài khoản demo: <span className="font-semibold text-slate-600">cms@gmail.com</span> /{' '}
               <span className="font-semibold text-slate-600">123456</span>
@@ -492,17 +356,17 @@ export default function AuthPage() {
             <p className="text-center text-sm text-slate-500">
               Khách hàng?{' '}
               <Link
-                href={`/${language}/register`}
+                href={`/${language}/dang-nhap`}
                 className="font-semibold text-blue-600 hover:text-blue-700"
               >
-                Đăng nhập bằng Google
+                Đăng nhập khách hàng
               </Link>
             </p>
           </form>
         </section>
 
         <Link
-          href={`/${language}/about`}
+          href={`/${language}`}
           className="flex items-center gap-2 text-sm font-medium text-sky-200 hover:text-white"
         >
           <Globe2 size={16} />
@@ -510,229 +374,35 @@ export default function AuthPage() {
         </Link>
       </div>
 
-      {modalStep && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#020617]/70 px-4 backdrop-blur-sm">
-          <section className="relative w-full max-w-[384px] rounded-2xl bg-white px-6 py-6 shadow-2xl shadow-blue-950/40">
-            {modalStep !== 'reset-success' && (
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Đóng"
-                title="Đóng"
-                className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={20} />
-              </button>
-            )}
+      {/* Shared OTP Modal for Admin 2FA verify / forced setup */}
+      <OtpVerificationModal
+        open={mfaStep !== null}
+        title={mfaStep === 'mfa-setup' ? 'Bắt buộc bật xác thực 2 lớp' : 'Xác thực 2 lớp qua Email'}
+        subtitle={
+          mfaStep === 'mfa-setup' && mfaSetupData
+            ? `Nhập mã 6 chữ số đã gửi về ${mfaSetupData.secret} để hoàn tất.`
+            : 'Chúng tôi đã gửi mã 6 chữ số về email tài khoản của bạn.'
+        }
+        submitLabel={mfaStep === 'mfa-setup' ? 'Kích hoạt và đăng nhập' : 'Xác nhận đăng nhập'}
+        loading={isLoading}
+        error={error}
+        notice={notice}
+        onClose={closeMfaModal}
+        onVerify={handleVerifyMfa}
+        onResend={handleResendMfa}
+      />
 
-            {modalStep === 'forgot-email' && (
-              <form className="space-y-5 pt-2" onSubmit={requestForgotOtp}>
-                <ModalHeader
-                  icon={<KeyRound size={24} />}
-                  title="Quên mật khẩu?"
-                  subtitle="Nhập email đã đăng ký để nhận mã xác minh khôi phục mật khẩu."
-                />
-                {error && <Alert tone="error" message={error} />}
-                <Field label="Email khôi phục">
-                  <input
-                    type="email"
-                    value={forgotEmail}
-                    onChange={(event) => setForgotEmail(event.target.value)}
-                    className={inputClass}
-                    placeholder="cms@gmail.com"
-                    required
-                  />
-                </Field>
-                {showForgotCaptcha && publicPolicy && (
-                  <div className="flex justify-center">
-                    <TurnstileWidget
-                      siteKey={publicPolicy.captchaSiteKey}
-                      onVerify={handleForgotCaptchaVerify}
-                      onExpire={handleForgotCaptchaExpire}
-                      onError={handleForgotCaptchaExpire}
-                      resetSignal={forgotCaptchaResetSignal}
-                      theme="light"
-                    />
-                  </div>
-                )}
-                <PrimaryButton loading={isLoading}>Gửi mã xác minh</PrimaryButton>
-              </form>
-            )}
-
-            {modalStep === 'mfa-verify' && (
-              <form className="space-y-5 pt-2" onSubmit={handleVerifyMfa}>
-                <ModalHeader
-                  icon={<ShieldCheck size={24} />}
-                  title="Xác thực 2 lớp qua Email"
-                  subtitle="Chúng tôi đã gửi mã 6 chữ số về email tài khoản của bạn."
-                />
-                {error && <Alert tone="error" message={error} />}
-                {notice && <Alert tone="success" message={notice} />}
-                <Field label="Mã xác thực 6 số">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(event) =>
-                      setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                    }
-                    className={`${inputClass} text-center font-mono tracking-[0.2em]`}
-                    placeholder="000000"
-                    autoFocus
-                    required
-                  />
-                </Field>
-                <PrimaryButton loading={isLoading}>Xác nhận đăng nhập</PrimaryButton>
-                <button
-                  type="button"
-                  disabled={countdown > 0 || isLoading}
-                  onClick={handleResendMfa}
-                  className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
-                >
-                  {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
-                </button>
-              </form>
-            )}
-
-            {modalStep === 'mfa-setup' && mfaSetupData && (
-              <form className="space-y-4 pt-2" onSubmit={handleConfirmMfaSetup}>
-                <ModalHeader
-                  icon={<ShieldCheck size={24} />}
-                  title="Bắt buộc bật xác thực 2 lớp"
-                  subtitle={`Nhập mã 6 chữ số đã gửi về ${mfaSetupData.secret} để hoàn tất.`}
-                />
-                {error && <Alert tone="error" message={error} />}
-                {notice && <Alert tone="success" message={notice} />}
-                <Field label="Mã xác thực 6 số">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(event) =>
-                      setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                    }
-                    className={`${inputClass} text-center font-mono tracking-[0.2em]`}
-                    placeholder="000000"
-                    autoFocus
-                    required
-                  />
-                </Field>
-                <PrimaryButton loading={isLoading}>Kích hoạt và đăng nhập</PrimaryButton>
-                <button
-                  type="button"
-                  disabled={countdown > 0 || isLoading}
-                  onClick={handleResendMfa}
-                  className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
-                >
-                  {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
-                </button>
-              </form>
-            )}
-
-            {modalStep === 'forgot-otp' && (
-              <div className="space-y-5 pt-2">
-                <ModalHeader
-                  icon={<ShieldCheck size={24} />}
-                  title="Nhập mã xác minh"
-                  subtitle="Mã xác minh khôi phục đã gửi tới:"
-                  email={forgotEmail}
-                />
-                {error && <Alert tone="error" message={error} />}
-                <OtpInput
-                  value={otp}
-                  refs={otpRefs}
-                  onChange={updateOtp}
-                  onKeyDown={handleOtpKeyDown}
-                  onPaste={handleOtpPaste}
-                />
-                <PrimaryButton loading={isLoading} onClick={verifyOtp}>
-                  Xác minh mã
-                </PrimaryButton>
-                {showForgotCaptcha && countdown <= 0 && publicPolicy && (
-                  <div className="flex justify-center">
-                    <TurnstileWidget
-                      siteKey={publicPolicy.captchaSiteKey}
-                      onVerify={handleForgotCaptchaVerify}
-                      onExpire={handleForgotCaptchaExpire}
-                      onError={handleForgotCaptchaExpire}
-                      resetSignal={forgotCaptchaResetSignal}
-                      theme="light"
-                    />
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={resendOtp}
-                  disabled={
-                    countdown > 0 || isLoading || (showForgotCaptcha && !forgotCaptchaToken)
-                  }
-                  className="mx-auto block text-sm font-medium text-slate-400 disabled:cursor-not-allowed enabled:text-blue-600 enabled:hover:text-blue-700"
-                >
-                  {countdown > 0 ? `Gửi lại mã xác nhận sau ${countdown}s` : 'Gửi lại mã xác nhận'}
-                </button>
-              </div>
-            )}
-
-            {modalStep === 'reset-password' && (
-              <form className="space-y-5 pt-2" onSubmit={resetForgotPassword}>
-                <ModalHeader
-                  icon={<KeyRound size={24} />}
-                  title="Đặt lại mật khẩu"
-                  subtitle={`Tạo mật khẩu mới cho tài khoản ${forgotEmail}`}
-                />
-                {error && <Alert tone="error" message={error} />}
-                <Field label="Mật khẩu mới">
-                  <PasswordInput
-                    value={newPassword}
-                    onChange={setNewPassword}
-                    placeholder="Nhập mật khẩu mới"
-                    visible={showNewPassword}
-                    onToggle={() => setShowNewPassword((value) => !value)}
-                  />
-                </Field>
-                <Field label="Xác nhận mật khẩu mới">
-                  <input
-                    type="password"
-                    value={confirmNewPassword}
-                    onChange={(event) => setConfirmNewPassword(event.target.value)}
-                    className={inputClass}
-                    placeholder="Nhập lại mật khẩu mới"
-                    required
-                  />
-                </Field>
-                <PrimaryButton loading={isLoading}>Lưu mật khẩu mới</PrimaryButton>
-              </form>
-            )}
-
-            {modalStep === 'reset-success' && (
-              <div className="space-y-5 py-3 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                  <CheckCircle2 size={30} />
-                </div>
-                <div>
-                  <h2 className="text-2xl font-bold text-slate-950">Thành công!</h2>
-                  <p className="mt-2 text-sm leading-5 text-slate-500">
-                    Mật khẩu của bạn đã được cập nhật thành công. Vui lòng sử dụng mật khẩu mới để
-                    đăng nhập.
-                  </p>
-                </div>
-                <PrimaryButton
-                  loading={false}
-                  onClick={() => {
-                    setLoginId(forgotEmail);
-                    closeModal();
-                    setNotice('Bạn có thể đăng nhập bằng mật khẩu mới.');
-                  }}
-                >
-                  Quay lại đăng nhập
-                </PrimaryButton>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      {/* Shared Forgot Password Modal */}
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialEmail={loginId.includes('@') ? loginId : ''}
+        publicPolicy={publicPolicy}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={(email) => {
+          setLoginId(email);
+          setNotice('Bạn có thể đăng nhập bằng mật khẩu mới.');
+        }}
+      />
     </main>
   );
 }
@@ -740,112 +410,6 @@ export default function AuthPage() {
 function isAdminRoleName(roleName?: string | null) {
   const normalizedRoleName = roleName?.trim().toUpperCase();
   return normalizedRoleName === 'ADMIN' || normalizedRoleName === 'SUPER_ADMIN';
-}
-
-function BrandHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div className="text-center">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-blue-600 text-3xl font-bold text-white shadow-lg shadow-blue-600/30">
-        C
-      </div>
-      <h1 className="mt-5 text-2xl font-bold text-slate-950">{title}</h1>
-      <p className="mt-2 text-sm text-slate-500">{subtitle}</p>
-    </div>
-  );
-}
-
-function ModalHeader({
-  icon,
-  title,
-  subtitle,
-  email,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  email?: string;
-}) {
-  return (
-    <div className="text-center">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-600">
-        {icon}
-      </div>
-      <h2 className="mt-4 text-2xl font-bold text-slate-950">{title}</h2>
-      <p className="mt-2 text-sm leading-5 text-slate-500">{subtitle}</p>
-      {email && (
-        <span className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
-          <Mail size={13} />
-          <span className="truncate">{email}</span>
-        </span>
-      )}
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-2 block text-sm font-semibold text-slate-700">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function PasswordInput({
-  value,
-  onChange,
-  placeholder,
-  visible,
-  onToggle,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  visible: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="relative">
-      <input
-        type={visible ? 'text' : 'password'}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${inputClass} pr-12`}
-        placeholder={placeholder}
-        required
-      />
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-        title={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-      >
-        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button>
-    </div>
-  );
-}
-
-function PrimaryButton({
-  children,
-  loading,
-  onClick,
-}: {
-  children: React.ReactNode;
-  loading: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type={onClick ? 'button' : 'submit'}
-      onClick={onClick}
-      disabled={loading}
-      className="flex h-12 w-full items-center justify-center rounded-lg bg-blue-600 px-4 text-base font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
-    >
-      {loading ? 'Đang xử lý...' : children}
-    </button>
-  );
 }
 
 function Alert({ tone, message }: { tone: 'error' | 'success'; message: string }) {
@@ -860,43 +424,6 @@ function Alert({ tone, message }: { tone: 'error' | 'success'; message: string }
     >
       {!isError && <Check size={16} className="mt-0.5 shrink-0" />}
       <span>{message}</span>
-    </div>
-  );
-}
-
-function OtpInput({
-  value,
-  refs,
-  onChange,
-  onKeyDown,
-  onPaste,
-}: {
-  value: string[];
-  refs: React.MutableRefObject<Array<HTMLInputElement | null>>;
-  onChange: (index: number, value: string) => void;
-  onKeyDown: (index: number, event: KeyboardEvent<HTMLInputElement>) => void;
-  onPaste: (value: string) => void;
-}) {
-  return (
-    <div className="grid grid-cols-6 gap-3">
-      {value.map((digit, index) => (
-        <input
-          key={index}
-          ref={(element) => {
-            refs.current[index] = element;
-          }}
-          value={digit}
-          onChange={(event) => onChange(index, event.target.value)}
-          onKeyDown={(event) => onKeyDown(index, event)}
-          onPaste={(event) => {
-            event.preventDefault();
-            onPaste(event.clipboardData.getData('text'));
-          }}
-          inputMode="numeric"
-          maxLength={1}
-          className="h-12 w-full rounded-xl border border-slate-300 text-center text-xl font-bold text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-        />
-      ))}
     </div>
   );
 }
