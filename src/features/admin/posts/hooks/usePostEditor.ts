@@ -63,6 +63,11 @@ export function usePostEditor() {
   const [showTagDropdown, setShowTagDropdown] = useState(false);
   const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
   const [mediaItems, setMediaItems] = useState<Media[]>([]);
+  const [mediaSearch, setMediaSearch] = useState('');
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaPageSize, setMediaPageSize] = useState(10);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
   const [mediaTarget, setMediaTarget] = useState<PostMediaTarget>('featured');
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
@@ -233,15 +238,31 @@ export function usePostEditor() {
     }
   };
 
-  const fetchMediaLibrary = async () => {
+  const fetchMediaLibrary = async (keyword: string, page: number, size: number) => {
     setLoadingMedia(true);
     setFormError('');
+
     try {
-      const response = await apiFetch<MediaResponse>('/api/v1/media?fileType=image');
-      const items = Array.isArray(response) ? response : response.data || response.result || [];
-      setMediaItems(Array.isArray(items) ? items : []);
+      const query = new URLSearchParams({
+        fileType: 'image',
+        keyword: keyword.trim(),
+        page: String(page),
+        size: String(size),
+      });
+      const response = await apiFetch<MediaResponse>(`/api/v1/media?${query.toString()}`);
+      const items = Array.isArray(response) ? response : response.result || response.data || [];
+      const meta = Array.isArray(response) ? undefined : response.meta;
+
+      setMediaItems(items);
+      setMediaTotal(meta?.total ?? items.length);
+      setMediaTotalPages(meta?.pages ?? 1);
+      setMediaPage(meta?.page ?? page);
+      setMediaPageSize(meta?.size ?? size);
     } catch (error) {
       setMediaItems([]);
+      setMediaTotal(0);
+      setMediaTotalPages(1);
+
       setFormError(error instanceof Error ? error.message : 'Không thể tải thư viện ảnh.');
     } finally {
       setLoadingMedia(false);
@@ -251,12 +272,34 @@ export function usePostEditor() {
   const openMediaLibrary = (target: PostMediaTarget) => {
     setMediaTarget(target);
     setIsMediaModalOpen(true);
-    void fetchMediaLibrary();
+    setMediaPage(1);
+
+    void fetchMediaLibrary(mediaSearch, 1, mediaPageSize);
   };
 
   const closeMediaLibrary = () => {
     setIsMediaModalOpen(false);
     setMediaTarget('featured');
+  };
+
+  const searchMediaLibrary = (keyword: string) => {
+    setMediaSearch(keyword);
+    setMediaPage(1);
+
+    void fetchMediaLibrary(keyword, 1, mediaPageSize);
+  };
+
+  const changeMediaPage = (page: number) => {
+    if (page < 1 || page > mediaTotalPages || page === mediaPage) return;
+
+    void fetchMediaLibrary(mediaSearch, page, mediaPageSize);
+  };
+
+  const changeMediaPageSize = (size: number) => {
+    setMediaPageSize(size);
+    setMediaPage(1);
+
+    void fetchMediaLibrary(mediaSearch, 1, size);
   };
 
   const handleSelectFromLibrary = (media: Media) => {
@@ -265,9 +308,11 @@ export function usePostEditor() {
       ...(mediaTarget === 'og' ? { ogImageId: media.mediaId } : { featuredMediaId: media.mediaId }),
       mediaIds: [...new Set([...(previous.mediaIds || []), media.mediaId])],
     }));
+
     if (mediaTarget === 'featured') {
       setFeaturedImageUrl(`/api/v1/media/${media.mediaId}/view`);
     }
+
     closeMediaLibrary();
   };
 
@@ -431,6 +476,11 @@ export function usePostEditor() {
     isFullscreen,
     filteredTags,
     selectedTags,
+    mediaSearch,
+    mediaPage,
+    mediaPageSize,
+    mediaTotal,
+    mediaTotalPages,
     navigate,
     setTagSearch,
     setShowTagDropdown,
@@ -450,6 +500,10 @@ export function usePostEditor() {
     removeFeaturedImage,
     removeOgImage,
     submit,
+    setMediaSearch,
+    searchMediaLibrary,
+    changeMediaPage,
+    changeMediaPageSize,
   };
 }
 

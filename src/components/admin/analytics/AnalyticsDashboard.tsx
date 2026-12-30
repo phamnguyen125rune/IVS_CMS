@@ -20,11 +20,7 @@ import {
   Users,
 } from 'lucide-react';
 
-import type {
-  AnalyticsRange,
-  BreakdownsResponse,
-  OverviewResponse,
-} from '@/types/analytics.type';
+import type { AnalyticsRange, BreakdownsResponse, OverviewResponse } from '@/types/analytics.type';
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -65,9 +61,11 @@ export default function AnalyticsDashboard({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const initialRange = (['7d', '30d', '90d'].includes(searchParams.get('range') || '')
-    ? searchParams.get('range')
-    : '7d') as AnalyticsRange;
+  const initialRange = (
+    ['7d', '30d', '90d'].includes(searchParams.get('range') || '')
+      ? searchParams.get('range')
+      : '7d'
+  ) as AnalyticsRange;
 
   const [range, setRange] = useState<AnalyticsRange>(initialRange);
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -96,37 +94,40 @@ export default function AnalyticsDashboard({
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const fetchAll = useCallback(async (targetRange: AnalyticsRange) => {
-    setLoading(true);
-    const [ovRes, rtRes] = await Promise.allSettled([
-      fetch(`/api/v1/admin/analytics/overview?range=${targetRange}`, { cache: 'no-store' }),
-      fetch('/api/v1/admin/analytics/realtime', { cache: 'no-store' }),
-    ]);
+  const fetchAll = useCallback(
+    async (targetRange: AnalyticsRange) => {
+      setLoading(true);
+      const [ovRes, rtRes] = await Promise.allSettled([
+        fetch(`/api/v1/admin/analytics/overview?range=${targetRange}`, { cache: 'no-store' }),
+        fetch('/api/v1/admin/analytics/realtime', { cache: 'no-store' }),
+      ]);
 
-    const nextErrors: { overview?: string; breakdowns?: string } = {};
+      const nextErrors: { overview?: string; breakdowns?: string } = {};
 
-    if (ovRes.status === 'fulfilled' && ovRes.value.ok) {
-      const ovData: OverviewResponse = await ovRes.value.json();
-      setOverview(ovData);
-      setBreakdowns({
-        channels: ovData.channels || [],
-        devices: ovData.devices || [],
-      });
-      if (ovData.systemStats && onSystemStats) {
-        onSystemStats(ovData.systemStats);
+      if (ovRes.status === 'fulfilled' && ovRes.value.ok) {
+        const ovData: OverviewResponse = await ovRes.value.json();
+        setOverview(ovData);
+        setBreakdowns({
+          channels: ovData.channels || [],
+          devices: ovData.devices || [],
+        });
+        if (ovData.systemStats && onSystemStats) {
+          onSystemStats(ovData.systemStats);
+        }
+      } else {
+        nextErrors.overview = 'Không thể tải KPI tổng quan';
+        nextErrors.breakdowns = 'Không thể tải nguồn truy cập & thiết bị';
       }
-    } else {
-      nextErrors.overview = 'Không thể tải KPI tổng quan';
-      nextErrors.breakdowns = 'Không thể tải nguồn truy cập & thiết bị';
-    }
 
-    if (rtRes.status === 'fulfilled' && rtRes.value.ok) {
-      setRealtime(await rtRes.value.json());
-    }
+      if (rtRes.status === 'fulfilled' && rtRes.value.ok) {
+        setRealtime(await rtRes.value.json());
+      }
 
-    setErrors(nextErrors);
-    setLoading(false);
-  }, [onSystemStats]);
+      setErrors(nextErrors);
+      setLoading(false);
+    },
+    [onSystemStats]
+  );
 
   useEffect(() => {
     void fetchAll(range);
@@ -187,9 +188,7 @@ export default function AnalyticsDashboard({
       series
         .map((p, idx) => {
           const x =
-            series.length === 1
-              ? width / 2
-              : pad + (idx / (series.length - 1)) * (width - pad * 2);
+            series.length === 1 ? width / 2 : pad + (idx / (series.length - 1)) * (width - pad * 2);
           const y = height - pad - (p[key] / maxVal) * (height - pad * 2);
           return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
         })
@@ -249,7 +248,8 @@ export default function AnalyticsDashboard({
             <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-600">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               <span className="tabular-nums">
-                Online (30p): <strong>{realtime.activeUsers}</strong> · {realtime.pageViews} lượt xem
+                Online (30p): <strong>{realtime.activeUsers}</strong> · {realtime.pageViews} lượt
+                xem
               </span>
             </div>
           )}

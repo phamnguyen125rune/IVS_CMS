@@ -573,11 +573,127 @@ export default function FormTemplateManagement() {
                 <div className="mb-1.5 text-sm font-medium text-text">
                   Tải CV (PDF, DOC, DOCX - tối đa 5MB) <span className="text-error">*</span>
                 </div>
-                <div className="rounded-xl border border-dashed border-border bg-surface-secondary p-6 text-center">
-                  <UploadCloud size={24} className="mx-auto text-primary" aria-hidden="true" />
-                  <div className="mt-2 text-sm text-text-secondary">
-                    Kéo thả hoặc nhấn để chọn CV
-                  </div>
+                ) : (
+                <div className="pointer-events-none select-none">
+                  <h2
+                    className="mb-2 font-display text-2xl font-bold"
+                    style={{ color: 'var(--text)' }}
+                  >
+                    Ứng tuyển vị trí
+                  </h2>
+                  <p className="mb-6 text-sm" style={{ color: 'var(--text-muted)' }}>
+                    Gửi hồ sơ ứng tuyển đến đội ngũ tuyển dụng của chúng tôi.
+                  </p>
+                  <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <Input label="Họ và tên" required readOnly placeholder="Nguyễn Văn A" />
+                      <Input
+                        label="Email"
+                        required
+                        readOnly
+                        placeholder="email@company.vn"
+                        type="email"
+                      />
+                      <Input label="Số điện thoại" required readOnly placeholder="0900 000 000" />
+                      <div>
+                        <label
+                          className="mb-1.5 block text-xs font-medium"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Vị trí ứng tuyển <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                          style={{
+                            background: 'var(--surface)',
+                            color: 'var(--text)',
+                            borderColor: 'var(--border)',
+                          }}
+                        >
+                          <option>-- Chọn vị trí --</option>
+                          <option>Frontend Developer</option>
+                          <option>Backend Developer</option>
+                          <option>Digital Marketing</option>
+                          <option>UI/UX Designer</option>
+                          <option>Tester/QA</option>
+                          <option>Khác</option>
+                        </select>
+                      </div>
+                      <Input
+                        label="Portfolio / LinkedIn / GitHub"
+                        readOnly
+                        placeholder="https://..."
+                      />
+                      <Input
+                        label="Mức lương mong muốn"
+                        readOnly
+                        placeholder="15 - 20 triệu hoặc Thỏa thuận"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        className="mb-1.5 block text-xs font-medium"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Tải CV (PDF - tối đa 5MB) <span className="text-red-500">*</span>
+                      </label>
+                      <div
+                        className="rounded-xl border border-dashed p-6 text-center"
+                        style={{
+                          borderColor: 'var(--border)',
+                          background: 'var(--surface-secondary)',
+                        }}
+                      >
+                        <UploadCloud
+                          size={24}
+                          className="mx-auto"
+                          style={{ color: 'var(--primary)' }}
+                        />
+                        <div className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                          Kéo thả hoặc nhấn để chọn CV
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        className="mb-1.5 block text-xs font-medium"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Giới thiệu ngắn / Ghi chú
+                      </label>
+                      <textarea
+                        rows={4}
+                        placeholder="Chia sẻ ngắn gọn kinh nghiệm và lý do ứng tuyển..."
+                        className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                        style={{
+                          background: 'var(--surface)',
+                          color: 'var(--text)',
+                          borderColor: 'var(--border)',
+                        }}
+                      />
+                    </div>
+                    <label
+                      className="flex items-start gap-2 text-xs"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <input type="checkbox" className="mt-0.5" />
+                      <span>
+                        Tôi đồng ý cho công ty xử lý thông tin cá nhân phục vụ tuyển dụng.
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled
+                      className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold shadow-md"
+                      style={{
+                        background: 'var(--primary)',
+                        color: 'var(--primary-foreground)',
+                        opacity: 0.9,
+                      }}
+                    >
+                      <Send size={16} /> Gửi hồ sơ
+                    </button>
+                  </form>
                 </div>
               </div>
               <Textarea
