@@ -1,227 +1,78 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, ChevronUp, Edit2, LogIn, MessageSquare, Send, Trash2 } from 'lucide-react';
 
-import { commentService } from '@/services/comment.service';
 import type { ResCommentDTO } from '@/types/comment.type';
 import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
+
+import { COMMENTS_PAGE_SIZE, usePostComments } from '../hooks/usePostComments';
 
 interface PostCommentsProps {
   postId: number;
   allowComments?: boolean;
 }
 
-const PAGE_SIZE = 5;
 const MAX_VISUAL_DEPTH = 3;
 
 export default function PostComments({ postId, allowComments = true }: PostCommentsProps) {
   const pathname = usePathname();
-  const [comments, setComments] = useState<ResCommentDTO[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [expandedReplies, setExpandedReplies] = useState<Record<number, boolean>>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
-  const [commentText, setCommentText] = useState('');
-  const [replyTo, setReplyTo] = useState<ResCommentDTO | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editingText, setEditingText] = useState('');
-  const [actionBusyId, setActionBusyId] = useState<number | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
 
-  const loadComments = useCallback(
-    async (targetPage = 0, append = false) => {
-      if (append) {
-        setLoadingMore(true);
-      }
-      try {
-        const data = await commentService.getPostComments(
-          postId,
-          'approved',
-          targetPage,
-          PAGE_SIZE
-        );
-        const list = Array.isArray(data) ? data : [];
-        setComments((prev) => (append ? [...prev, ...list] : list));
-        setPage(targetPage);
-        setHasMore(list.length === PAGE_SIZE);
-      } catch {
-        if (!append) setComments([]);
-        setHasMore(false);
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [postId]
-  );
+  const {
+    comments,
+    loading,
+    loadingMore,
+    page,
+    hasMore,
+    expandedReplies,
+    isAuthenticated,
+    currentUserId,
+    commentText,
+    replyTo,
+    editingId,
+    editingText,
+    actionBusyId,
+    submitting,
+    notice,
+    error,
+    setCommentText,
+    setReplyTo,
+    setEditingText,
+    loadComments,
+    handleSaveEdit,
+    handleDeleteComment,
+    handleSubmit,
+    toggleReplies,
+    startEdit,
+    cancelEdit,
+  } = usePostComments(postId);
 
   useEffect(() => {
-    void loadComments(0, false);
-    fetch('/api/auth/profile', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) {
-          setIsAuthenticated(false);
-          setCurrentUserId(null);
-          return;
-        }
-        const profile = (await res.json().catch(() => null)) as {
-          id?: number;
-          userId?: number;
-        } | null;
-        setIsAuthenticated(true);
-        setCurrentUserId(profile?.userId ?? profile?.id ?? null);
-      })
-      .catch(() => {
-        setIsAuthenticated(false);
-        setCurrentUserId(null);
-      });
-  }, [loadComments]);
-
-  const appendPendingComment = (
-    list: ResCommentDTO[],
-    created: ResCommentDTO,
-    parentId?: number
-  ): ResCommentDTO[] => {
-    if (!parentId) {
-      return [created, ...list];
-    }
-    return list.map((item) => {
-      if (item.commentId === parentId) {
-        return { ...item, replies: [...(item.replies ?? []), created] };
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
       }
-      if (item.replies?.length) {
-        return { ...item, replies: appendPendingComment(item.replies, created, parentId) };
-      }
-      return item;
-    });
-  };
-
-  const updateCommentInTree = (
-    list: ResCommentDTO[],
-    commentId: number,
-    updatedText: string,
-    updatedStatus?: ResCommentDTO['status']
-  ): ResCommentDTO[] =>
-    list.map((item) => {
-      if (item.commentId === commentId) {
-        return {
-          ...item,
-          commentText: updatedText,
-          ...(updatedStatus ? { status: updatedStatus } : {}),
-        };
-      }
-      if (item.replies?.length) {
-        return {
-          ...item,
-          replies: updateCommentInTree(item.replies, commentId, updatedText, updatedStatus),
-        };
-      }
-      return item;
-    });
-
-  const removeCommentInTree = (list: ResCommentDTO[], commentId: number): ResCommentDTO[] =>
-    list
-      .filter((item) => item.commentId !== commentId)
-      .map((item) =>
-        item.replies?.length
-          ? { ...item, replies: removeCommentInTree(item.replies, commentId) }
-          : item
-      );
+    };
+  }, []);
 
   const handleReplyClick = (item: ResCommentDTO) => {
     setReplyTo(item);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(() => {
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = window.setTimeout(() => {
       textareaRef.current?.focus();
     }, 150);
   };
 
-  const handleSaveEdit = async (commentId: number) => {
-    const text = editingText.trim();
-    if (!text || actionBusyId === commentId) return;
-    setActionBusyId(commentId);
-    setError('');
-    setNotice('');
-    try {
-      const updated = await commentService.updateComment(commentId, { commentText: text });
-      setComments((prev) =>
-        updateCommentInTree(prev, commentId, updated.commentText ?? text, updated.status)
-      );
-      setEditingId(null);
-      setEditingText('');
-      if (updated.status && updated.status !== 'approved') {
-        setNotice('Bình luận đã được cập nhật và đang chờ duyệt lại.');
-      }
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể cập nhật bình luận.');
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
-  const handleDeleteComment = async (commentId: number) => {
-    if (actionBusyId === commentId) return;
-    setActionBusyId(commentId);
-    setError('');
-    try {
-      await commentService.deleteComment(commentId);
-      setComments((prev) => removeCommentInTree(prev, commentId));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể xóa bình luận.');
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const text = commentText.trim();
-    if (!text || submitting) return;
-
-    const parentId = replyTo?.commentId;
-    setSubmitting(true);
-    setError('');
-    setNotice('');
-    try {
-      const created = await commentService.createComment({
-        postId,
-        parentId,
-        commentText: text,
-      });
-      setCommentText('');
-      setReplyTo(null);
-      if (created.status === 'approved') {
-        await loadComments(0, false);
-      } else {
-        setComments((prev) => appendPendingComment(prev, created, parentId));
-        if (parentId) {
-          setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
-        }
-        setNotice('Bình luận của bạn đã được gửi và đang chờ duyệt.');
-      }
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể gửi bình luận.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const locale = pathname?.split('/')[1] || 'vi';
   const loginHref = `/${locale}/dang-nhap?callbackUrl=${encodeURIComponent(pathname || `/${locale}/bai-viet`)}`;
-
-  const toggleReplies = (commentId: number) => {
-    setExpandedReplies((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
-  };
 
   const renderComment = (item: ResCommentDTO, depth = 0) => {
     const replies = item.replies ?? [];
@@ -259,6 +110,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                   value={editingText}
                   onChange={(e) => setEditingText(e.target.value)}
                   rows={2}
+                  aria-label="Nội dung chỉnh sửa bình luận"
                   className="w-full rounded-lg border border-border bg-surface p-2 text-sm text-text outline-none focus:border-blue-500"
                 />
                 <div className="flex items-center gap-2">
@@ -272,10 +124,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingId(null);
-                      setEditingText('');
-                    }}
+                    onClick={cancelEdit}
                     className="rounded-lg border border-border px-3 py-1 text-xs font-medium text-text-muted hover:text-text"
                   >
                     Hủy
@@ -302,10 +151,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingId(item.commentId);
-                      setEditingText(item.commentText);
-                    }}
+                    onClick={() => startEdit(item)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text"
                   >
                     <Edit2 size={12} />
@@ -396,7 +242,11 @@ export default function PostComments({ postId, allowComments = true }: PostComme
             className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none focus:border-blue-500"
             required
           />
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-xs text-red-600">
+              {error}
+            </p>
+          )}
           {notice && <p className="text-xs font-medium text-emerald-600">{notice}</p>}
           <div className="flex justify-end">
             <button
@@ -418,7 +268,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
           <div className="divide-y divide-border">
             {comments.map((item) => renderComment(item))}
           </div>
-          {(hasMore || comments.length > PAGE_SIZE) && (
+          {(hasMore || comments.length > COMMENTS_PAGE_SIZE) && (
             <div className="mt-4 flex items-center gap-4">
               {hasMore && (
                 <button
@@ -430,7 +280,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                   {loadingMore ? 'Đang tải...' : 'Xem thêm bình luận'}
                 </button>
               )}
-              {comments.length > PAGE_SIZE && (
+              {comments.length > COMMENTS_PAGE_SIZE && (
                 <button
                   type="button"
                   onClick={() => void loadComments(0, false)}

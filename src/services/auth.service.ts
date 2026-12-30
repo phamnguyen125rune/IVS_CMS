@@ -19,6 +19,13 @@ export interface IAuthService {
   verifyForgotPasswordOtp(email: string, otp: string): Promise<ForgotPasswordVerifyResponse>;
 
   resetForgotPassword(payload: ResetPasswordPayload): Promise<void>;
+
+  getSessionProfile(): Promise<SessionProfile | null>;
+}
+
+export interface SessionProfile {
+  id?: number;
+  userId?: number;
 }
 
 export interface ForgotPasswordVerifyResponse {
@@ -82,6 +89,14 @@ export class AuthService implements IAuthService {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
+  }
+
+  async getSessionProfile(): Promise<SessionProfile | null> {
+    const res = await fetch('/api/auth/profile', { cache: 'no-store' });
+    if (!res.ok) {
+      return null;
+    }
+    return (await res.json().catch(() => null)) as SessionProfile | null;
   }
 }
 

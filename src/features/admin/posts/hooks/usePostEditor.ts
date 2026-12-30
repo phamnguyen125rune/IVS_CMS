@@ -20,7 +20,9 @@ import type {
 } from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
 import { ApiError } from '@/utils/api-client';
+import { getMediaViewUrl, validateImageFile } from '@/utils/media';
 import { preparePostPayload } from '@/features/posts/shared/utils/post-payload';
+import { slugify } from '@/features/posts/shared/utils/slug';
 
 const EMPTY_FORM: ReqPostCreateDTO = {
   title: '',
@@ -55,6 +57,16 @@ export function usePostEditor() {
 
   const registerPendingMediaFile = useCallback((blobUrl: string, file: File) => {
     pendingMediaFilesRef.current.set(blobUrl, file);
+  }, []);
+
+  useEffect(() => {
+    const pendingFiles = pendingMediaFilesRef.current;
+    return () => {
+      for (const blobUrl of pendingFiles.keys()) {
+        URL.revokeObjectURL(blobUrl);
+      }
+      pendingFiles.clear();
+    };
   }, []);
 
   const [categories, setCategories] = useState<PostCategory[]>([]);
@@ -135,7 +147,10 @@ export function usePostEditor() {
             publishedAt: post.publishedAt ? post.publishedAt.slice(0, 16) : '',
             allowComments: post.allowComments ?? true,
           });
-          setFeaturedImageUrl(featuredId ? `/api/v1/media/${featuredId}/view` : null);
+          const featuredMedia = post.mediaList?.find((media) => media.id === featuredId);
+          setFeaturedImageUrl(
+            featuredId ? getMediaViewUrl(featuredId, featuredMedia?.filePath) : null
+          );
         })
         .catch((error) => {
           if (!cancelled) {
@@ -204,11 +219,9 @@ export function usePostEditor() {
     event.target.value = '';
     if (!file) return;
 
-    if (
-      !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type) ||
-      file.size > 10 * 1024 * 1024
-    ) {
-      setFormError('Chọn ảnh JPEG, PNG, GIF hoặc WebP không quá 10 MB.');
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -223,7 +236,7 @@ export function usePostEditor() {
         featuredMediaId: result.mediaId,
         mediaIds: [...new Set([...(previous.mediaIds || []), result.mediaId])],
       }));
-      setFeaturedImageUrl(`/api/v1/media/${result.mediaId}/view`);
+      setFeaturedImageUrl(getMediaViewUrl(result.mediaId, result.filePath));
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Lỗi khi upload ảnh.');
     } finally {
@@ -300,7 +313,7 @@ export function usePostEditor() {
     }));
 
     if (mediaTarget === 'featured') {
-      setFeaturedImageUrl(`/api/v1/media/${media.mediaId}/view`);
+      setFeaturedImageUrl(getMediaViewUrl(media.mediaId, media.filePath));
     }
 
     closeMediaLibrary();
@@ -358,7 +371,7 @@ export function usePostEditor() {
           continue;
         }
         const uploaded = await mediaService.uploadMedia(file);
-        const realUrl = `/api/v1/media/${uploaded.mediaId}/view`;
+        const realUrl = getMediaViewUrl(uploaded.mediaId, uploaded.filePath);
         resolvedContent = resolvedContent.split(blobUrl).join(realUrl);
         URL.revokeObjectURL(blobUrl);
         pendingMediaFilesRef.current.delete(blobUrl);
@@ -486,15 +499,4 @@ export function usePostEditor() {
     changeMediaPage,
     changeMediaPageSize,
   };
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/[^a-z0-9]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
 }
