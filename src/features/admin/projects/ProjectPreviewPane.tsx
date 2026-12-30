@@ -49,7 +49,8 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
     if (!scrollEl) return;
 
     const update = () => {
-      setContainerWidth(Math.max(0, scrollEl.clientWidth - PANE_PADDING));
+      const next = Math.max(0, scrollEl.clientWidth - PANE_PADDING);
+      setContainerWidth((prev) => (prev === next ? prev : next));
     };
     update();
 
@@ -62,7 +63,10 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
     const contentEl = contentRef.current;
     if (!contentEl) return;
 
-    const update = () => setContentHeight(contentEl.scrollHeight);
+    const update = () => {
+      const next = contentEl.scrollHeight;
+      setContentHeight((prev) => (prev === next ? prev : next));
+    };
     update();
 
     const observer = new ResizeObserver(update);
@@ -166,7 +170,7 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
         )}
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto p-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto p-3 [scrollbar-gutter:stable]">
         {previewMode === 'card' ? (
           <div className="mx-auto max-w-xs py-6">
             <p className="mb-3 text-center text-xs text-text-muted">
