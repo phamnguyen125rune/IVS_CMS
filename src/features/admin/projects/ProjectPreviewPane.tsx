@@ -81,15 +81,15 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
   const scalePercent = Math.round(scale * 100);
 
   return (
-    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-secondary">
+    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-lg border border-border bg-surface-secondary">
       <div className="shrink-0 space-y-2 border-b border-border bg-surface px-3 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5 text-xs font-semibold">
+            <div className="inline-flex items-center rounded-md border border-border bg-surface-secondary p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setPreviewMode('detail')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-sm px-2.5 py-1 transition-colors ${
                   previewMode === 'detail'
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'
@@ -100,7 +100,7 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
               <button
                 type="button"
                 onClick={() => setPreviewMode('card')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-sm px-2.5 py-1 transition-colors ${
                   previewMode === 'card'
                     ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'
@@ -110,7 +110,7 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
               </button>
             </div>
             {previewMode === 'detail' && (
-              <span className="rounded-md bg-surface-tertiary px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              <span className="rounded-md bg-surface-tertiary px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
                 {targetWidth}px · {scalePercent}%
               </span>
             )}
@@ -118,16 +118,16 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
 
           {previewMode === 'detail' && (
             <div className="flex items-center gap-1.5">
-              <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5">
+              <div className="inline-flex items-center rounded-md border border-border bg-surface-secondary p-0.5">
                 {PRESETS.map(({ key, width, icon: Icon, title }) => (
                   <button
                     key={key}
                     type="button"
                     title={title}
                     onClick={() => setTargetWidth(width)}
-                    className={`rounded-lg p-1.5 transition-colors ${
+                    className={`rounded-sm p-1.5 transition-colors ${
                       targetWidth === width
-                        ? 'bg-primary-light text-primary-text'
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-text-muted hover:text-text'
                     }`}
                   >
@@ -140,7 +140,7 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
                 type="button"
                 title={fitMode ? 'Xem tỷ lệ thật (100%)' : 'Thu vừa khung'}
                 onClick={() => setFitMode((v) => !v)}
-                className={`rounded-lg border p-1.5 transition-colors ${
+                className={`rounded-md border p-1.5 transition-colors ${
                   fitMode
                     ? 'border-primary bg-primary-light text-primary-text'
                     : 'border-border bg-surface-secondary text-text-muted hover:text-text'
@@ -236,7 +236,7 @@ export default function ProjectPreviewPane({ data }: ProjectPreviewPaneProps) {
           </div>
         ) : (
           <div
-            className="relative mx-auto overflow-hidden rounded-xl border border-border bg-background shadow-sm"
+            className="relative mx-auto overflow-hidden rounded-md border border-border bg-background"
             style={{
               width: `${scaledWidth}px`,
               height: scaledHeight ? `${scaledHeight}px` : undefined,

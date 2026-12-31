@@ -26,7 +26,7 @@ export default function AboutColorPicker({
             disabled={disabled}
             onClick={() => onChange(key)}
             title={meta.label}
-            className={`inline-flex items-center gap-2 rounded-xl border bg-surface-secondary px-3 py-1.5 text-xs font-medium text-text transition-all disabled:opacity-50 ${
+            className={`inline-flex items-center gap-2 rounded-md border bg-surface-secondary px-3 py-1.5 text-xs font-medium text-text transition-colors disabled:opacity-50 ${
               selected ? 'border-primary ring-2 ring-primary' : 'border-border hover:bg-hover'
             }`}
           >

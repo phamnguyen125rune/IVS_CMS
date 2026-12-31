@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -20,7 +20,12 @@ import {
   UserCheck,
   type LucideIcon,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
+import {
+  ClientPageCollectionItem,
+  ClientPageEmptyState,
+  ClientPageSectionCard,
+  LIST_BUTTON_STYLES,
+} from '@/components/admin/client-page-management';
 import { Button, ConfirmDialog, Input, Modal, Textarea, useToast } from '@/components/ui';
 import type { LegalDocumentHighlight, LegalValuesSettings } from '@/types/legal-document.type';
 
@@ -36,6 +41,7 @@ const ICON_OPTIONS: { value: LegalDocumentHighlight['icon']; label: string }[] =
   { value: 'ShieldCheck', label: 'Bảo vệ' },
   { value: 'Eye', label: 'Theo dõi' },
 ];
+
 const VALUE_ICONS: Record<LegalDocumentHighlight['icon'], LucideIcon> = {
   Database,
   LockKeyhole,
@@ -163,10 +169,9 @@ export default function LegalValuesTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Tiêu đề &amp; Bố cục khu vực Giá trị</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Tiêu đề & Bố cục khu vực Giá trị">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Input
             label="Nhãn nhỏ (values_badge)"
             value={settings.badge}
@@ -187,7 +192,7 @@ export default function LegalValuesTab({
           disabled={disabled}
           onChange={(event) => onChangeSettings({ description: event.target.value })}
         />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-text-secondary">
               Nền khu vực (values_bg_style)
@@ -198,7 +203,7 @@ export default function LegalValuesTab({
               onChange={(event) =>
                 onChangeSettings({ bgStyle: event.target.value as LegalValuesSettings['bgStyle'] })
               }
-              className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text disabled:opacity-50"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text disabled:opacity-50"
             >
               <option value="background">Nền chính</option>
               <option value="surface">Nền phụ</option>
@@ -216,7 +221,7 @@ export default function LegalValuesTab({
                   columns: Number(event.target.value) as LegalValuesSettings['columns'],
                 })
               }
-              className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text disabled:opacity-50"
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text disabled:opacity-50"
             >
               {[2, 3, 4].map((columns) => (
                 <option key={columns} value={columns}>
@@ -226,107 +231,108 @@ export default function LegalValuesTab({
             </select>
           </div>
         </div>
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-text">Giá trị ({items.length})</h3>
-          <Button size="sm" disabled={disabled} onClick={openCreate}>
+      <ClientPageSectionCard
+        title={`Giá trị (${items.length})`}
+        actions={
+          <Button
+            size="compact"
+            disabled={disabled}
+            style={LIST_BUTTON_STYLES.primary}
+            onClick={openCreate}
+          >
             <Plus size={14} /> Thêm giá trị
           </Button>
-        </div>
-
+        }
+      >
         {orderedItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-text-muted">
-            Chưa có thẻ giá trị nào.
-          </div>
+          <ClientPageEmptyState message="Chưa có thẻ giá trị nào." />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {orderedItems.map((item, index) => {
               const Icon = VALUE_ICONS[item.icon] ?? FileText;
               return (
-                <div
+                <ClientPageCollectionItem
                   key={item.id}
-                  className={`flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center ${
-                    item.isActive ? '' : 'opacity-60'
-                  }`}
+                  hidden={!item.isActive}
+                  actions={
+                    <>
+                      <button
+                        type="button"
+                        title="Lên"
+                        aria-label="Di chuyển lên"
+                        disabled={disabled || index === 0}
+                        onClick={() => moveItem(index, -1)}
+                        className="rounded-md border border-border bg-surface p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Xuống"
+                        aria-label="Di chuyển xuống"
+                        disabled={disabled || index === orderedItems.length - 1}
+                        onClick={() => moveItem(index, 1)}
+                        className="rounded-md border border-border bg-surface p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        title={item.isActive ? 'Ẩn' : 'Hiện'}
+                        disabled={disabled}
+                        onClick={() => toggleItem(item)}
+                        className="rounded-md border border-border bg-surface p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
+                      >
+                        {item.isActive ? <Eye size={14} /> : <EyeOff size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        title="Sửa"
+                        disabled={disabled}
+                        onClick={() => openEdit(item)}
+                        className="rounded-md border border-border bg-surface p-1.5 text-primary-text hover:bg-hover disabled:opacity-40"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Xóa"
+                        disabled={disabled}
+                        onClick={() => setDeleteId(item.id)}
+                        className="rounded-md border border-border bg-surface p-1.5 text-error hover:bg-error-light disabled:opacity-40"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  }
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-tertiary"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-tertiary"
                       style={{ color: item.iconColor }}
                     >
-                      <Icon size={18} />
+                      <Icon size={17} />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-text">{item.title}</span>
                         {!item.isActive && (
-                          <span className="rounded-full bg-surface-tertiary px-2 py-0.5 text-[10px] font-medium text-text-muted">
-                            Đang ẩn
-                          </span>
+                          <span className="text-xs text-text-muted">· Đang ẩn</span>
                         )}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-text-muted">
+                      <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">
                         {item.description}
                       </p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      title="Lên"
-                      aria-label="Di chuyển lên"
-                      disabled={disabled || index === 0}
-                      onClick={() => moveItem(index, -1)}
-                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                    >
-                      <ArrowUp size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Xuống"
-                      aria-label="Di chuyển xuống"
-                      disabled={disabled || index === orderedItems.length - 1}
-                      onClick={() => moveItem(index, 1)}
-                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                    >
-                      <ArrowDown size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      title={item.isActive ? 'Ẩn' : 'Hiện'}
-                      disabled={disabled}
-                      onClick={() => toggleItem(item)}
-                      className="rounded-lg border border-border p-1.5 text-text-secondary hover:bg-hover disabled:opacity-40"
-                    >
-                      {item.isActive ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </button>
-                    <button
-                      type="button"
-                      title="Sửa"
-                      disabled={disabled}
-                      onClick={() => openEdit(item)}
-                      className="rounded-lg border border-border p-1.5 text-primary-text hover:bg-hover disabled:opacity-40"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Xóa"
-                      disabled={disabled}
-                      onClick={() => setDeleteId(item.id)}
-                      className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light disabled:opacity-40"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
+                </ClientPageCollectionItem>
               );
             })}
           </div>
         )}
-      </div>
+      </ClientPageSectionCard>
 
       <Modal
         open={modalOpen}
@@ -352,7 +358,7 @@ export default function LegalValuesTab({
               setForm((current) => ({ ...current, description: event.target.value }))
             }
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-text-secondary">Icon</label>
               <select
@@ -364,7 +370,7 @@ export default function LegalValuesTab({
                     icon: event.target.value as LegalDocumentHighlight['icon'],
                   }))
                 }
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text"
+                className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text"
               >
                 {ICON_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -384,7 +390,7 @@ export default function LegalValuesTab({
                 onChange={(event) =>
                   setForm((current) => ({ ...current, iconColor: event.target.value }))
                 }
-                className="h-10 w-full cursor-pointer rounded-xl border border-border bg-surface p-1"
+                className="h-10 w-full cursor-pointer rounded-lg border border-border bg-surface p-1"
               />
             </div>
           </div>
@@ -401,10 +407,17 @@ export default function LegalValuesTab({
             Đang hiện
           </label>
           <div className="flex justify-end gap-2 border-t border-border pt-3">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+            <Button
+              type="button"
+              size="compact"
+              style={LIST_BUTTON_STYLES.secondary}
+              onClick={() => setModalOpen(false)}
+            >
               Hủy
             </Button>
-            <Button type="submit">{editingId ? 'Cập nhật' : 'Tạo mới'}</Button>
+            <Button type="submit" size="compact" style={LIST_BUTTON_STYLES.success}>
+              {editingId ? 'Cập nhật' : 'Tạo mới'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -416,6 +429,9 @@ export default function LegalValuesTab({
         confirmText="Xóa"
         cancelText="Hủy"
         danger
+        buttonSize="compact"
+        cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+        confirmButtonStyle={LIST_BUTTON_STYLES.danger}
         onClose={() => setDeleteId(null)}
         onConfirm={confirmDelete}
       />

@@ -1,8 +1,9 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { Input, Textarea } from '@/components/ui';
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import ImagePicker from '@/components/shared/ImagePicker';
+import { Input, Textarea } from '@/components/ui';
 import type { ProjectDraft, ProjectSettings } from '@/types/project.type';
 
 interface SeoTabProps {
@@ -26,10 +27,8 @@ export default function SeoTab({ draft, disabled = false, onPatchSettings }: Seo
   );
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">SEO</h3>
-
+    <div className="space-y-3">
+      <ClientPageSectionCard title="SEO">
         <Input
           label="Meta Title"
           hint={`${titleLen}/70 ký tự khuyến nghị`}
@@ -55,11 +54,10 @@ export default function SeoTab({ draft, disabled = false, onPatchSettings }: Seo
           disabled={disabled}
           onChange={(url) => onPatchSettings({ seoOgImageUrl: url })}
         />
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-2 rounded-2xl border border-border bg-surface p-5">
-        <div className="text-xs font-medium text-text-muted">Xem trước tìm kiếm</div>
-        <div className="space-y-1 rounded-xl border border-border bg-background p-4">
+      <ClientPageSectionCard title="Xem trước tìm kiếm">
+        <div className="space-y-1 rounded-md border border-border bg-background p-3">
           <div className="text-xs text-text-muted">
             {origin}/vi/du-an/{previewSlug}
           </div>
@@ -70,7 +68,7 @@ export default function SeoTab({ draft, disabled = false, onPatchSettings }: Seo
             {settings.seoDescription || draft.summary || 'Mô tả ngắn dự án sẽ hiển thị tại đây.'}
           </p>
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

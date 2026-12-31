@@ -1,5 +1,6 @@
 'use client';
 
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import { Input, Select, Textarea } from '@/components/ui';
 import ImagePicker from '@/components/shared/ImagePicker';
 import AboutColorPicker from '@/features/admin/about/AboutColorPicker';
@@ -7,7 +8,12 @@ import AboutIconPicker from '@/features/admin/about/AboutIconPicker';
 import CategorySelectField from '@/features/admin/projects/components/CategorySelectField';
 import { isSafeUrl } from '@/features/about/about.constants';
 import { slugifyProject } from '@/features/projects/project.constants';
-import type { ProjectDraft, ProjectHeroBgMode, ProjectMetaItem, ProjectSettings } from '@/types/project.type';
+import type {
+  ProjectDraft,
+  ProjectHeroBgMode,
+  ProjectMetaItem,
+  ProjectSettings,
+} from '@/types/project.type';
 
 interface HeroMetaTabProps {
   draft: ProjectDraft;
@@ -34,10 +40,8 @@ export default function HeroMetaTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Thông tin chính của dự án</h3>
-
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Thông tin chính của dự án">
         <Input
           label="Tiêu đề dự án"
           value={draft.title}
@@ -170,11 +174,10 @@ export default function HeroMetaTab({
             Đưa lên Dự án nổi bật (Trang chủ)
           </label>
         </div>
-      </div>
+      </ClientPageSectionCard>
 
       {/* Hero Background Mode (matches About HeroTab) */}
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Giao diện nền Hero</h3>
+      <ClientPageSectionCard title="Giao diện nền Hero">
         <Select
           label="Kiểu nền"
           value={settings.heroBgMode || 'theme'}
@@ -229,14 +232,16 @@ export default function HeroMetaTab({
             />
           </div>
         )}
-      </div>
+      </ClientPageSectionCard>
 
       {/* Meta Bar Icon & Color customization */}
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">4 thẻ thông số nổi bật (Meta Bar)</h3>
-        <div className="space-y-4">
+      <ClientPageSectionCard title="4 thẻ thông số nổi bật (Meta Bar)">
+        <div className="space-y-3">
           {metaItems.map((item, idx) => (
-            <div key={`${item.key}-${idx}`} className="space-y-3 rounded-xl border border-border bg-surface-secondary p-4">
+            <div
+              key={`${item.key}-${idx}`}
+              className="space-y-3 rounded-lg border border-border bg-background p-3"
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">Thẻ #{idx + 1}</span>
                 <label className="inline-flex items-center gap-1.5 text-xs text-text-muted">
@@ -261,7 +266,9 @@ export default function HeroMetaTab({
                   label="Giá trị ghi đè (mặc định tự đồng bộ từ thông tin dự án)"
                   value={item.value}
                   disabled={disabled}
-                  placeholder={item.key === 'custom' ? 'Nhập giá trị...' : 'Tự đồng bộ từ thông tin chính'}
+                  placeholder={
+                    item.key === 'custom' ? 'Nhập giá trị...' : 'Tự đồng bộ từ thông tin chính'
+                  }
                   onChange={(e) => updateMeta(idx, { value: e.target.value })}
                 />
               </div>
@@ -285,7 +292,7 @@ export default function HeroMetaTab({
             </div>
           ))}
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

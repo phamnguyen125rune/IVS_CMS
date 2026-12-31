@@ -6,6 +6,7 @@ import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 
 import '@/features/admin/collaborators/styles/Collaborator.css';
 
+import { ClientPageActionBar } from '@/components/admin/client-page-management';
 import {
   ListActionBar,
   ListDataGrid,
@@ -711,21 +712,38 @@ export default function CollaboratorPage() {
 
   return (
     <ListPage>
-      <div className="flex w-full justify-end">
-        <ListActionBar
-          selectedCount={isListView ? validSelectedIds.length : 0}
-          busy={saving || reorder.savingOrder}
-          onCreate={!isReordering ? openCreateModal : undefined}
-          onView={!isReordering ? () => setDetailItem(selectedItems[0]) : undefined}
-          onEdit={!isReordering ? () => openEditModal(selectedItems[0]) : undefined}
-          onDelete={!isReordering ? () => setBulkDeleteOpen(true) : undefined}
-          canCreate={!isReordering}
-          canView={isListView && !isReordering && selectedItems.length === 1}
-          canEdit={isListView && !isReordering && selectedItems.length === 1}
-          canDelete={isListView && !isReordering && validSelectedIds.length > 0}
-          extraActions={extraActions}
+      {isListView ? (
+        <div className="flex w-full justify-end">
+          <ListActionBar
+            selectedCount={validSelectedIds.length}
+            busy={saving || reorder.savingOrder}
+            onCreate={!isReordering ? openCreateModal : undefined}
+            onView={!isReordering ? () => setDetailItem(selectedItems[0]) : undefined}
+            onEdit={!isReordering ? () => openEditModal(selectedItems[0]) : undefined}
+            onDelete={!isReordering ? () => setBulkDeleteOpen(true) : undefined}
+            canCreate={!isReordering}
+            canView={!isReordering && selectedItems.length === 1}
+            canEdit={!isReordering && selectedItems.length === 1}
+            canDelete={!isReordering && validSelectedIds.length > 0}
+            extraActions={extraActions}
+          />
+        </div>
+      ) : (
+        <ClientPageActionBar
+          liveHref="/doi-tac"
+          busy={settingsSaving}
+          extraActions={[
+            {
+              key: 'save-settings',
+              label: settingsSaving ? 'Đang lưu...' : 'Lưu',
+              icon: Save,
+              loading: settingsSaving,
+              style: LIST_BUTTON_STYLES.success,
+              onClick: saveSettings,
+            },
+          ]}
         />
-      </div>
+      )}
 
       {isReordering && (
         <div
@@ -814,7 +832,6 @@ export default function CollaboratorPage() {
           collaborators={collaborators}
           settings={settings}
           onSettingsChange={updateSettings}
-          onSave={saveSettings}
           saving={settingsSaving}
         />
       )}

@@ -1,6 +1,11 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
+import {
+  ClientPageEmptyState,
+  ClientPageSectionCard,
+  LIST_BUTTON_STYLES,
+} from '@/components/admin/client-page-management';
 import { Button, Input, Select } from '@/components/ui';
 import ReorderButtons from '@/components/shared/ReorderButtons';
 import { createItemId } from '@/features/projects/project.constants';
@@ -30,9 +35,8 @@ export default function ResultsTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Cấu hình khối Kết quả nổi bật</h3>
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Cấu hình khối Kết quả nổi bật">
         <Input
           label="Tiêu đề khối"
           value={settings.resultsTitle || ''}
@@ -45,7 +49,9 @@ export default function ResultsTab({
             label="Số cột"
             value={String(settings.resultsColumns || 4)}
             disabled={disabled}
-            onChange={(e) => onPatchSettings({ resultsColumns: Number(e.target.value) as 2 | 3 | 4 })}
+            onChange={(e) =>
+              onPatchSettings({ resultsColumns: Number(e.target.value) as 2 | 3 | 4 })
+            }
             options={[
               { value: '2', label: '2 cột' },
               { value: '3', label: '3 cột' },
@@ -56,7 +62,9 @@ export default function ResultsTab({
             label="Chủ đề màu nền"
             value={settings.resultsTheme || 'dark'}
             disabled={disabled}
-            onChange={(e) => onPatchSettings({ resultsTheme: e.target.value as ProjectResultsTheme })}
+            onChange={(e) =>
+              onPatchSettings({ resultsTheme: e.target.value as ProjectResultsTheme })
+            }
             options={[
               { value: 'dark', label: 'Tối sang trọng (Slate Dark)' },
               { value: 'primary', label: 'Màu thương hiệu (Primary)' },
@@ -64,33 +72,35 @@ export default function ResultsTab({
             ]}
           />
         </div>
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-text">Danh sách chỉ số ({items.length})</h3>
-          {!disabled && (
+      <ClientPageSectionCard
+        title={`Danh sách chỉ số (${items.length})`}
+        actions={
+          !disabled ? (
             <Button
-              size="sm"
+              size="compact"
+              style={LIST_BUTTON_STYLES.primary}
               onClick={() =>
-                onChange([...items, { id: createItemId('res'), metric: '', label: '', isActive: true }])
+                onChange([
+                  ...items,
+                  { id: createItemId('res'), metric: '', label: '', isActive: true },
+                ])
               }
             >
               <Plus size={14} /> Thêm chỉ số
             </Button>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-text-muted">
-            Chưa có chỉ số kết quả nào. Bấm &ldquo;Thêm chỉ số&rdquo; để bắt đầu.
-          </p>
+          <ClientPageEmptyState message='Chưa có chỉ số kết quả nào. Bấm "Thêm chỉ số" để bắt đầu.' />
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {items.map((item, idx) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-2 rounded-xl border border-border bg-surface-secondary p-3 sm:flex-row sm:items-end"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-end"
               >
                 <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
                   <Input
@@ -99,7 +109,9 @@ export default function ResultsTab({
                     value={item.metric}
                     disabled={disabled}
                     onChange={(e) =>
-                      onChange(items.map((r, i) => (i === idx ? { ...r, metric: e.target.value } : r)))
+                      onChange(
+                        items.map((r, i) => (i === idx ? { ...r, metric: e.target.value } : r))
+                      )
                     }
                   />
                   <div className="sm:col-span-2">
@@ -109,18 +121,25 @@ export default function ResultsTab({
                       value={item.label}
                       disabled={disabled}
                       onChange={(e) =>
-                        onChange(items.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r)))
+                        onChange(
+                          items.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r))
+                        )
                       }
                     />
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <ReorderButtons index={idx} total={items.length} disabled={disabled} onMove={move} />
+                  <ReorderButtons
+                    index={idx}
+                    total={items.length}
+                    disabled={disabled}
+                    onMove={move}
+                  />
                   {!disabled && (
                     <button
                       type="button"
                       onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                      className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light"
+                      className="rounded-md border border-border bg-surface p-1.5 text-error hover:bg-error-light"
                       title="Xóa chỉ số"
                     >
                       <Trash2 size={14} />
@@ -131,7 +150,7 @@ export default function ResultsTab({
             ))}
           </div>
         )}
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

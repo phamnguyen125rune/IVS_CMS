@@ -1,7 +1,8 @@
 'use client';
 
-import { Input, Textarea } from '@/components/ui';
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import ImagePicker from '@/components/shared/ImagePicker';
+import { Input, Textarea } from '@/components/ui';
 import type { AboutSettings } from '@/types/about.type';
 
 interface SeoTabProps {
@@ -15,10 +16,8 @@ export default function SeoTab({ settings, disabled = false, onChange }: SeoTabP
   const descLen = (settings.seoDescription || '').length;
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">SEO</h3>
-
+    <div className="space-y-3">
+      <ClientPageSectionCard title="SEO">
         <Input
           label="Meta Title"
           hint={`${titleLen}/70 ký tự khuyến nghị`}
@@ -44,11 +43,10 @@ export default function SeoTab({ settings, disabled = false, onChange }: SeoTabP
           disabled={disabled}
           onChange={(url) => onChange({ seoOgImageUrl: url })}
         />
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-2 rounded-2xl border border-border bg-surface p-5">
-        <div className="text-xs font-medium text-text-muted">Xem trước tìm kiếm</div>
-        <div className="space-y-1 rounded-xl border border-border bg-background p-4">
+      <ClientPageSectionCard title="Xem trước tìm kiếm">
+        <div className="space-y-1 rounded-md border border-border bg-background p-3">
           <div className="text-xs text-text-muted">https://example.com/about</div>
           <div className="text-base font-medium text-blue-600 dark:text-blue-400">
             {settings.seoTitle || settings.heroTitle}
@@ -57,7 +55,7 @@ export default function SeoTab({ settings, disabled = false, onChange }: SeoTabP
             {settings.seoDescription || settings.heroDescription}
           </p>
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }
