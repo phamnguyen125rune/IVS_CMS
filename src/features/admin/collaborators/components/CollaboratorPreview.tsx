@@ -1,136 +1,171 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Image as ImageIcon, Save } from 'lucide-react';
-import { useToast } from '@/components/ui';
+import { useCallback, useState } from 'react';
+import { ExternalLink, Layers, Megaphone, Save, Sparkles, Users } from 'lucide-react';
+
+import { LocalizedLink as Link } from '@/components/navigation/LocalizedLink';
 import type { Collaborator } from '@/types/collaborator.type';
-import { apiFetch } from '@/utils/api-client';
+
+import CollaboratorPreviewPane from './CollaboratorPreviewPane';
+import CollaboratorLayoutTab from './tabs/CollaboratorLayoutTab';
+import CollaboratorHeroTab from './tabs/CollaboratorHeroTab';
+import CollaboratorListTab from './tabs/CollaboratorListTab';
+import CollaboratorCtaTab from './tabs/CollaboratorCtaTab';
+
+export interface CollaboratorSettings {
+  heroEyebrow: string;
+  heroTitle: string;
+  heroDescription: string;
+  heroBgMode: 'theme' | 'image' | 'custom_gradient';
+  heroBgColorStart: string;
+  heroBgColorEnd: string;
+  heroBgImageUrl: string;
+  heroBgOverlayOpacity: number;
+
+  columnsPerRow: number;
+  showHero: boolean;
+  showCollaborators: boolean;
+  showCta: boolean;
+  sectionOrder: string[];
+
+  ctaTitle: string;
+  ctaDescription: string;
+
+  ctaBgMode: 'theme' | 'image' | 'custom_gradient';
+  ctaBgColorStart: string;
+  ctaBgColorEnd: string;
+  ctaBgImageUrl: string;
+  ctaBgOverlayOpacity: number;
+
+  ctaButtonText: string;
+  ctaButtonUrl: string;
+
+  [key: string]: unknown;
+}
 
 interface Props {
   collaborators: Collaborator[];
-  columnsPerRow: number;
-  onColumnsChange: (value: number) => void;
+  settings: CollaboratorSettings;
+  onSettingsChange: (settings: Partial<CollaboratorSettings>) => void;
+  onSave: () => void;
+  saving: boolean;
 }
 
-interface CollaboratorSettingResponse {
-  settingId: number;
-  columnsPerRow: number;
-  updatedAt: string;
-  updatedBy: number | null;
-}
+type TabKey = 'layout' | 'hero' | 'collaborators' | 'cta';
+
+const TABS = [
+  { key: 'layout', label: 'Bố cục', icon: Layers },
+  { key: 'hero', label: 'Hero', icon: Sparkles },
+  { key: 'collaborators', label: 'Đối tác', icon: Users },
+  { key: 'cta', label: 'CTA', icon: Megaphone },
+] as const;
 
 export default function CollaboratorPreview({
   collaborators,
-  columnsPerRow,
-  onColumnsChange,
+  settings,
+  onSettingsChange,
+  onSave,
+  saving,
 }: Props) {
-  const toast = useToast();
-  const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabKey>('layout');
 
-  const visibleCollaborators = collaborators
-    .filter((item) => item.visible)
-    .sort((a, b) => a.position - b.position);
+  const visibleCount = collaborators.filter((item) => item.visible).length;
 
-  useEffect(() => {
-    const loadSetting = async () => {
-      try {
-        const result = await apiFetch<CollaboratorSettingResponse>(
-          '/api/v1/collaborator-settings',
-          {
-            method: 'GET',
-          }
-        );
-
-        onColumnsChange(result.columnsPerRow);
-      } catch (error) {
-        console.error('Load collaborator setting error:', error);
-        toast.error('Không thể lấy cấu hình.');
-      }
-    };
-
-    loadSetting();
-  }, [onColumnsChange, toast]);
-
-  const handleSave = async () => {
-    try {
-      setSaving(true);
-
-      await apiFetch<CollaboratorSettingResponse>('/api/v1/collaborator-settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          columnsPerRow,
-        }),
-      });
-
-      toast.success('Đã lưu cấu hình thành công.');
-    } catch (error) {
-      console.error('Save collaborator setting error:', error);
-      toast.error('Lưu cấu hình thất bại.');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const update = useCallback(
+    (patch: Partial<CollaboratorSettings>) => {
+      onSettingsChange(patch);
+    },
+    [onSettingsChange]
+  );
 
   return (
-    <div className="collaborator-preview">
-      <div className="preview-header">
+    <div className="min-w-0 space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2>Review giao diện khách hàng</h2>
-          <p>Đây là cách danh sách đối tác sẽ hiển thị ở trang khách hàng.</p>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-text">
+            Cấu hình trang đối tác
+          </h2>
         </div>
 
-        <div className="preview-columns">
-          <label htmlFor="columnsPerRow">Số công ty / dòng</label>
-
-          <select
-            id="columnsPerRow"
-            value={columnsPerRow}
-            onChange={(e) => onColumnsChange(Number(e.target.value))}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Link
+            to="/doi-tac"
+            target="_blank"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-transparent px-3 text-xs font-medium text-text transition-colors hover:bg-hover"
           >
-            <option value={2}>2 công ty</option>
-            <option value={3}>3 công ty</option>
-            <option value={4}>4 công ty</option>
-            <option value={5}>5 công ty</option>
-            <option value={6}>6 công ty</option>
-          </select>
+            <ExternalLink size={14} />
+            Xem trang thật
+          </Link>
 
-          <button type="button" className="btn-save-setting" onClick={handleSave} disabled={saving}>
-            <Save size={16} />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onSave}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Save size={15} />
             {saving ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
       </div>
 
-      {visibleCollaborators.length === 0 ? (
-        <div className="preview-empty">Chưa có đối tác nào đang hiển thị.</div>
-      ) : (
-        <div
-          className="preview-grid"
-          style={
-            {
-              '--columns-per-row': columnsPerRow,
-            } as React.CSSProperties
-          }
-        >
-          {visibleCollaborators.map((partner) => (
-            <div key={partner.collabId} className="preview-card">
-              <div className="preview-card-image">
-                {partner.companyImage ? (
-                  <img src={partner.companyImage} alt={partner.collabName} />
-                ) : (
-                  <ImageIcon size={32} />
-                )}
-              </div>
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border pb-1">
+        {TABS.map(({ key, label, icon: Icon }) => {
+          const active = activeTab === key;
 
-              <div className="preview-card-name">{partner.collabName}</div>
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActiveTab(key)}
+              role="tab"
+              aria-selected={active}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-xl border-b-2 px-3.5 py-2 text-sm font-medium transition-colors ${
+                active
+                  ? 'border-primary bg-primary-light text-primary-text'
+                  : 'border-transparent text-text-secondary hover:bg-hover hover:text-text'
+              }`}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
-              {partner.description && (
-                <div className="preview-card-description">{partner.description}</div>
-              )}
-            </div>
-          ))}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,45%)]">
+        <div className="min-w-0">
+          {activeTab === 'layout' && (
+            <CollaboratorLayoutTab settings={settings} disabled={saving} onChange={update} />
+          )}
+
+          {activeTab === 'hero' && (
+            <CollaboratorHeroTab settings={settings} disabled={saving} onChange={update} />
+          )}
+
+          {activeTab === 'collaborators' && (
+            <CollaboratorListTab
+              settings={settings}
+              visibleCount={visibleCount}
+              disabled={saving}
+              onChange={update}
+            />
+          )}
+
+          {activeTab === 'cta' && (
+            <CollaboratorCtaTab settings={settings} disabled={saving} onChange={update} />
+          )}
         </div>
-      )}
+
+        <div className="min-w-0">
+          <CollaboratorPreviewPane
+            data={{
+              collaborators,
+              settings,
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -34,8 +34,12 @@ export default function CollaboratorPage() {
     setForm,
     editingId,
     viewMode,
-    columnsPerRow,
-    setColumnsPerRow,
+
+    settings,
+    updateSettings,
+    saveSettings,
+    settingsSaving,
+
     isListView,
 
     filterValues,
@@ -351,8 +355,10 @@ export default function CollaboratorPage() {
       ) : (
         <CollaboratorPreview
           collaborators={collaborators}
-          columnsPerRow={columnsPerRow}
-          onColumnsChange={setColumnsPerRow}
+          settings={settings}
+          onSettingsChange={updateSettings}
+          onSave={saveSettings}
+          saving={settingsSaving}
         />
       )}
 
