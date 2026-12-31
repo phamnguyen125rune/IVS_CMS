@@ -1,5 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 
+import { KeyRound, Lock, Pencil, Trash2, Unlock } from 'lucide-react';
+
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { Button, Modal, Skeleton, SkeletonGroup } from '@/components/ui';
 import type { UserResponse } from '@/types/user.type';
 import { resolveAssetUrl } from '@/utils/asset-url';
@@ -15,18 +18,31 @@ interface UserDetailModalProps {
   user: UserResponse | null;
   userDirectory: UserResponse[];
   loading: boolean;
+  isDeleted?: boolean;
+  busy?: boolean;
   onClose: () => void;
+  onEdit?: (user: UserResponse) => void;
+  onToggleLock?: (user: UserResponse) => void;
+  onResetPassword?: (user: UserResponse) => void;
+  onDelete?: (user: UserResponse) => void;
 }
 
 export default function UserDetailModal({
   user,
   userDirectory,
   loading,
+  isDeleted = false,
+  busy = false,
   onClose,
+  onEdit,
+  onToggleLock,
+  onResetPassword,
+  onDelete,
 }: UserDetailModalProps) {
   if (!loading && !user) return null;
 
   const userNames = new Map(userDirectory.map((item) => [item.userId, item.fullName]));
+  const showActions = !loading && Boolean(user) && !isDeleted;
 
   return (
     <Modal
@@ -36,9 +52,91 @@ export default function UserDetailModal({
       title="Chi tiết người dùng"
       description="Dữ liệu lấy trực tiếp từ API chi tiết User."
       footer={
-        <Button type="button" variant="outline" size="compact" onClick={onClose}>
-          Đóng
-        </Button>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showActions && user && (
+              <>
+                {onEdit && (
+                  <Button
+                    type="button"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onEdit(user)}
+                    style={LIST_BUTTON_STYLES.warning}
+                    className="hover:brightness-90"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+
+                {onToggleLock && (
+                  <Button
+                    type="button"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onToggleLock(user)}
+                    style={
+                      user.isActive ? LIST_BUTTON_STYLES.dangerLight : LIST_BUTTON_STYLES.success
+                    }
+                    className="hover:brightness-90"
+                  >
+                    {user.isActive ? (
+                      <>
+                        <Lock className="h-3.5 w-3.5" />
+                        Khóa
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="h-3.5 w-3.5" />
+                        Mở khóa
+                      </>
+                    )}
+                  </Button>
+                )}
+
+                {onResetPassword && (
+                  <Button
+                    type="button"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onResetPassword(user)}
+                    style={LIST_BUTTON_STYLES.warningLight}
+                    className="hover:brightness-90"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Đặt lại mật khẩu
+                  </Button>
+                )}
+
+                {onDelete && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onDelete(user)}
+                    style={LIST_BUTTON_STYLES.danger}
+                    className="hover:brightness-90"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Xóa
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            onClick={onClose}
+            className="ml-auto"
+          >
+            Đóng
+          </Button>
+        </div>
       }
     >
       {loading ? (
@@ -62,10 +160,6 @@ export default function UserDetailModal({
               <div className="truncate text-lg font-bold text-text">{user.fullName}</div>
 
               <div className="truncate text-sm text-text-muted">{user.email}</div>
-
-              <div className="mt-1 text-xs font-medium text-primary">
-                {user.employeeCode || 'Chưa có mã nhân viên'} · {getRoleLabel(user.role)}
-              </div>
             </div>
           </div>
 
@@ -78,7 +172,7 @@ export default function UserDetailModal({
 
             <Info label="Trạng thái" value={user.isActive ? 'Hoạt động' : 'Bị khóa'} />
 
-            <Info label="Tài khoản hệ thống" value={user.isSystem ? 'Có' : 'Không'} />
+            <Info label="Mã tài khoản" value={user.employeeCode || 'Chưa có mã tài khoản'} />
 
             <Info label="Nhóm người dùng" value={getRoleLabel(user.role)} />
 

@@ -5,6 +5,7 @@ interface PostEditorHeaderProps {
   id: number | null;
   canEdit: boolean;
   disabled: boolean;
+  showActions?: boolean;
   onBack: () => void;
   onSaveDraft: () => void;
   onSubmitReview: () => void;
@@ -15,6 +16,7 @@ export default function PostEditorHeader({
   id,
   canEdit,
   disabled,
+  showActions = true,
   onBack,
   onSaveDraft,
   onSubmitReview,
@@ -54,7 +56,7 @@ export default function PostEditorHeader({
         </div>
       </div>
 
-      {canEdit && (
+      {showActions && canEdit && (
         <div className="flex items-center gap-2.5">
           <button
             type="button"

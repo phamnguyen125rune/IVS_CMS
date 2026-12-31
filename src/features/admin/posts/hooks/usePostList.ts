@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getDefaultDateRange } from '@/components/admin/list-management';
 import { useToast } from '@/components/ui';
 import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
@@ -26,14 +27,17 @@ export interface PostBulkActionResult {
   failed: number;
 }
 
-const EMPTY_FILTERS: PostListFilters = {
-  keyword: '',
-  status: '',
-  categoryId: '',
-  authorName: '',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyFilters(): PostListFilters {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    keyword: '',
+    status: '',
+    categoryId: '',
+    authorName: '',
+    fromDate,
+    toDate,
+  };
+}
 
 const STATUS_ACTION_LABELS: Record<PostStatusAction, string> = {
   PENDING: 'gửi duyệt',
@@ -51,8 +55,8 @@ export function usePostList(enabled = true) {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [categoryError, setCategoryError] = useState('');
-  const [filterValues, setFilterValues] = useState<PostListFilters>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<PostListFilters>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<PostListFilters>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<PostListFilters>(createEmptyFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeState] = useState(POST_PAGE_SIZE);
   const [total, setTotal] = useState(0);
@@ -79,6 +83,12 @@ export function usePostList(enabled = true) {
       );
 
       if (currentRequest !== requestId.current) return;
+      const serverPageSize = response.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSizeState(serverPageSize);
+        setPage(1);
+        return;
+      }
       const pages = Math.max(1, response.meta?.pages || 1);
       if (page > pages) {
         setPage(pages);
@@ -184,8 +194,9 @@ export function usePostList(enabled = true) {
   }, [filterValues]);
 
   const resetFilters = useCallback(() => {
-    setFilterValues(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    const nextFilters = createEmptyFilters();
+    setFilterValues(nextFilters);
+    setAppliedFilters(nextFilters);
     setPage(1);
   }, []);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export interface ListDataGridColumn<T> {
@@ -25,6 +25,7 @@ export interface ListDataGridProps<T> {
   onToggleRow?: (rowKey: string | number) => void;
   onTogglePage?: (checked: boolean) => void;
   minWidth?: string;
+  rowProps?: (row: T, index: number) => HTMLAttributes<HTMLTableRowElement>;
 }
 
 const CHECKBOX_COLUMN_WIDTH = '40px';
@@ -56,6 +57,7 @@ export function ListDataGrid<T>({
   onToggleRow,
   onTogglePage,
   minWidth = '820px',
+  rowProps,
 }: ListDataGridProps<T>) {
   const allVisibleSelected =
     rows.length > 0 && rows.every((row) => selectedRowKeys.includes(rowKey(row)));
@@ -183,14 +185,21 @@ export function ListDataGrid<T>({
             rows.map((row, index) => {
               const key = rowKey(row);
               const selected = selectedRowKeys.includes(key);
+              const extraRowProps = rowProps?.(row, startIndex + index);
+              const { className: extraRowClassName, ...restRowProps } = extraRowProps ?? {};
 
               return (
                 <tr
                   key={key}
-                  className={`border-t transition-colors hover:bg-hover ${
-                    selected ? 'bg-surface-secondary' : ''
-                  }`}
-                  style={{ borderColor: 'var(--border)' }}
+                  {...restRowProps}
+                  className={[
+                    'border-t transition-colors hover:bg-hover',
+                    selected ? 'bg-surface-secondary' : '',
+                    extraRowClassName,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{ borderColor: 'var(--border)', ...extraRowProps?.style }}
                 >
                   <td className="w-10 px-2 py-3 text-center" style={CHECKBOX_COLUMN_STYLE}>
                     {onToggleRow && (

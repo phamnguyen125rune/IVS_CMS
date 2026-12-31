@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { LogIn, Mail } from 'lucide-react';
+import { Check, Eye, EyeOff, LogIn, Mail, UserPlus } from 'lucide-react';
 import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { securityService } from '@/services/security.service';
 import type { PublicSecurityPolicy } from '@/types/security.type';
+import ForgotPasswordModal from './ForgotPasswordModal';
+import OtpVerificationModal from './OtpVerificationModal';
 
 export default function UserLoginView() {
   const params = useParams();
@@ -13,21 +16,25 @@ export default function UserLoginView() {
   const searchParams = useSearchParams();
   const language = typeof params?.language === 'string' ? params.language : 'vi';
   const callbackUrl = searchParams.get('callbackUrl') || `/${language}/bai-viet`;
+  const registeredSuccess = searchParams.get('registered') === '1';
+  const registeredEmail = searchParams.get('email') || '';
 
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState(registeredEmail);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [countdown, setCountdown] = useState(0);
+  const [notice, setNotice] = useState(
+    registeredSuccess ? 'Tạo tài khoản thành công! Bạn có thể đăng nhập ngay.' : ''
+  );
   const [publicPolicy, setPublicPolicy] = useState<PublicSecurityPolicy | null>(null);
   const [failedLoginCount, setFailedLoginCount] = useState(0);
   const [requireLoginCaptcha, setRequireLoginCaptcha] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [mfaTicket, setMfaTicket] = useState('');
-  const [mfaCode, setMfaCode] = useState('');
-  const [mfaMode, setMfaMode] = useState<'none' | 'verify'>('none');
+  const [mfaOpen, setMfaOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const showLoginCaptcha = Boolean(
     publicPolicy?.captchaEnabled &&
@@ -55,15 +62,10 @@ export default function UserLoginView() {
     };
   }, []);
 
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = window.setTimeout(() => setCountdown((v) => v - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [countdown]);
-
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
+    setNotice('');
     if (showLoginCaptcha && !captchaToken) {
       setError('Vui lòng hoàn thành xác minh CAPTCHA.');
       return;
@@ -74,21 +76,18 @@ export default function UserLoginView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          loginId: email.trim(),
+          loginId: loginId.trim(),
           password,
           ...(showLoginCaptcha ? { captchaToken } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.message || 'Email hoặc mật khẩu không đúng.');
+        throw new Error(data?.message || 'Tài khoản hoặc mật khẩu không đúng.');
       }
       if (data?.mfaRequired && data?.mfaTicket) {
         setMfaTicket(data.mfaTicket);
-        setMfaCode('');
-        setNotice('');
-        setCountdown(60);
-        setMfaMode('verify');
+        setMfaOpen(true);
         return;
       }
       if (data?.mfaSetupRequired) {
@@ -115,23 +114,21 @@ export default function UserLoginView() {
     }
   };
 
-  const handleVerifyMfa = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const handleVerifyMfa = async (code: string) => {
     setError('');
     setLoading(true);
     try {
       const res = await fetch('/api/auth/mfa/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mfaTicket, code: mfaCode.trim() }),
+        body: JSON.stringify({ mfaTicket, code: code.trim() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.message || 'Mã xác thực 2FA không hợp lệ.');
       }
-      setMfaMode('none');
+      setMfaOpen(false);
       setMfaTicket('');
-      setMfaCode('');
       router.push(callbackUrl);
       router.refresh();
     } catch (reason) {
@@ -142,7 +139,6 @@ export default function UserLoginView() {
   };
 
   const handleResendMfa = async () => {
-    if (countdown > 0) return;
     setError('');
     setNotice('');
     setLoading(true);
@@ -156,7 +152,6 @@ export default function UserLoginView() {
       if (!res.ok) {
         throw new Error(data?.message || 'Không thể gửi lại mã xác thực.');
       }
-      setCountdown(60);
       setNotice('Đã gửi lại mã 6 số về email của bạn.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể gửi lại mã xác thực.');
@@ -174,116 +169,159 @@ export default function UserLoginView() {
     window.location.href = `${backendUrl}/oauth2/authorization/google`;
   };
 
+  const registerHref = callbackUrl
+    ? `/${language}/dang-ky?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    : `/${language}/dang-ky`;
+
   return (
-    <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="flex min-h-[70vh] items-center justify-center bg-surface-secondary px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-sm">
         <div className="mb-6 text-center">
-          <h1 className="font-display text-2xl font-bold text-slate-900">Đăng nhập thành viên</h1>
-          <p className="mt-1.5 text-sm text-slate-500">
+          <h1 className="font-display text-2xl font-bold text-text">Đăng nhập thành viên</h1>
+          <p className="mt-1.5 text-sm text-text-secondary">
             Đăng nhập để bình luận và tương tác trên bài viết
           </p>
         </div>
 
+        {notice && !mfaOpen && !forgotOpen && (
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+            <Check size={15} className="mt-0.5 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
+
+        {/* Form Tài khoản / Mật khẩu đặt lên trên */}
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-text">Email</label>
+            <input
+              type="email"
+              value={loginId}
+              onChange={(e) => setLoginId(e.target.value)}
+              placeholder="name@example.com"
+              required
+              className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text outline-none transition placeholder:text-text-placeholder focus:border-primary"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-text">Mật khẩu</label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 pr-11 text-sm text-text outline-none transition placeholder:text-text-placeholder focus:border-primary"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted hover:text-text"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setNotice('');
+                setForgotOpen(true);
+              }}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Quên mật khẩu?
+            </button>
+          </div>
+
+          {showLoginCaptcha && publicPolicy && (
+            <div className="flex justify-center">
+              <TurnstileWidget
+                siteKey={publicPolicy.captchaSiteKey}
+                onVerify={handleCaptchaVerify}
+                onExpire={handleCaptchaExpire}
+                onError={handleCaptchaExpire}
+                resetSignal={captchaResetSignal}
+                theme="light"
+              />
+            </div>
+          )}
+
+          {error && !mfaOpen && !forgotOpen && <p className="text-xs text-error">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+          >
+            <LogIn size={16} />
+            {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+          </button>
+        </form>
+
+        <div className="my-6 flex items-center gap-3 text-xs text-text-muted">
+          <div className="h-px flex-1 bg-border" />
+          <span>hoặc</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+
+        {/* Nút Đăng nhập Google chuyển xuống dưới */}
         <button
           type="button"
           onClick={handleGoogleLogin}
-          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text transition-colors hover:bg-hover"
         >
           <Mail size={16} className="text-red-500" />
           Đăng nhập bằng Google
         </button>
 
-        <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200" />
-          <span>hoặc</span>
-          <div className="h-px flex-1 bg-slate-200" />
+        {/* Nút Tạo tài khoản mới */}
+        <div className="mt-5 text-center">
+          <Link
+            href={registerHref}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-secondary px-4 py-2.5 text-sm font-semibold text-text transition-colors hover:bg-hover"
+          >
+            <UserPlus size={16} className="text-primary" />
+            Tạo tài khoản mới
+          </Link>
         </div>
-
-        {mfaMode === 'verify' ? (
-          <form onSubmit={handleVerifyMfa} className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Mã xác thực 6 số gửi qua Email
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="000000"
-                autoFocus
-                required
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-center font-mono text-sm tracking-[0.2em] text-slate-900 outline-none focus:border-blue-500"
-              />
-            </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
-            {notice && <p className="text-xs text-emerald-700">{notice}</p>}
-            <button
-              type="submit"
-              disabled={loading || mfaCode.length !== 6}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-            >
-              <LogIn size={16} />
-              {loading ? 'Đang xác minh...' : 'Xác nhận đăng nhập'}
-            </button>
-            <button
-              type="button"
-              disabled={countdown > 0 || loading}
-              onClick={handleResendMfa}
-              className="w-full text-center text-xs font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
-            >
-              {countdown > 0 ? `Gửi lại mã sau ${countdown}s` : 'Gửi lại mã qua Email'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email</label>
-              <input
-                type="text"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                required
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
-              />
-            </div>
-            {showLoginCaptcha && publicPolicy && (
-              <div className="flex justify-center">
-                <TurnstileWidget
-                  siteKey={publicPolicy.captchaSiteKey}
-                  onVerify={handleCaptchaVerify}
-                  onExpire={handleCaptchaExpire}
-                  onError={handleCaptchaExpire}
-                  resetSignal={captchaResetSignal}
-                  theme="light"
-                />
-              </div>
-            )}
-            {error && <p className="text-xs text-red-600">{error}</p>}
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-            >
-              <LogIn size={16} />
-              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-            </button>
-          </form>
-        )}
       </div>
+
+      {/* Shared OTP Modal for Client 2FA login */}
+      <OtpVerificationModal
+        open={mfaOpen}
+        title="Xác thực đăng nhập"
+        subtitle="Nhập mã 6 chữ số gửi qua email để hoàn tất đăng nhập."
+        submitLabel="Xác nhận đăng nhập"
+        loading={loading}
+        error={error || null}
+        notice={notice || null}
+        onClose={() => {
+          setMfaOpen(false);
+          setMfaTicket('');
+          setError('');
+        }}
+        onVerify={handleVerifyMfa}
+        onResend={handleResendMfa}
+      />
+
+      {/* Shared Forgot Password Modal */}
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialEmail={loginId.includes('@') ? loginId : ''}
+        publicPolicy={publicPolicy}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={(email) => {
+          setLoginId(email);
+          setNotice('Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.');
+        }}
+      />
     </div>
   );
 }

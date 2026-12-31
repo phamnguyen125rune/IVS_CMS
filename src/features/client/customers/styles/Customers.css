@@ -13,9 +13,10 @@
   justify-content: center;
   padding: 32px;
   overflow: visible;
-  border: 1px solid var(--border);
+  border: 1px solid #e5e7eb;
   border-radius: 18px;
-  background: var(--surface);
+  background: #ffffff !important;
+  color: #111827 !important;
   cursor: pointer;
   transition:
     transform 0.3s ease,
@@ -25,7 +26,7 @@
 
 .customer-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12);
   z-index: 20;
 }
 
@@ -36,6 +37,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  background: #ffffff !important;
+  border-radius: 10px;
 }
 
 .customer-logo img {
@@ -60,10 +63,11 @@
   width: 320px;
   padding: 18px 20px;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid #e5e7eb;
   border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 15px 35px color-mix(in srgb, var(--text) 18%, transparent);
+  background: #ffffff !important;
+  color: #111827 !important;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.18);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -81,9 +85,9 @@
   bottom: -8px;
   width: 15px;
   height: 15px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  background: #ffffff;
+  border-right: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -95,7 +99,7 @@
 
 .customer-tooltip-name {
   margin-bottom: 8px;
-  color: var(--text);
+  color: #111827 !important;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
@@ -104,7 +108,7 @@
 .customer-tooltip-description {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--text-muted);
+  color: #4b5563 !important;
   font-size: 13px;
   line-height: 1.6;
   -webkit-box-orient: vertical;
@@ -215,5 +219,110 @@
   .customer-tooltip {
     width: calc(100vw - 40px);
     max-width: 320px;
+  }
+}
+
+@container (max-width: 1024px) {
+  .collaborator-view--preview .customers-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .collaborator-view--preview .customer-card {
+    min-height: 190px;
+    padding: 24px;
+  }
+
+  .collaborator-view--preview .customer-logo img {
+    max-height: 100px;
+  }
+
+  .collaborator-view--preview .customer-tooltip {
+    width: 290px;
+  }
+}
+
+@container (max-width: 768px) {
+  .collaborator-view--preview .customers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .collaborator-view--preview .customer-card {
+    min-height: 170px;
+    padding: 20px;
+  }
+
+  .collaborator-view--preview .customer-logo img {
+    max-height: 85px;
+  }
+
+  .collaborator-view--preview .customer-tooltip {
+    width: 280px;
+    padding: 16px;
+  }
+
+  .collaborator-view--preview .collaborator-hero {
+    padding-top: 48px;
+    padding-bottom: 48px;
+  }
+
+  .collaborator-view--preview .collaborator-hero h1 {
+    font-size: 32px;
+    line-height: 1.3;
+  }
+
+  .collaborator-view--preview .collaborator-cta {
+    padding-top: 48px;
+    padding-bottom: 48px;
+  }
+}
+
+@container (max-width: 480px) {
+  .collaborator-view--preview .customers-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .collaborator-view--preview .customer-card {
+    min-height: 190px;
+    padding: 24px;
+  }
+
+  .collaborator-view--preview .customer-logo img {
+    max-height: 110px;
+  }
+
+  .collaborator-view--preview .customer-tooltip {
+    width: calc(100% - 20px);
+    max-width: 320px;
+  }
+
+  .collaborator-view--preview .collaborator-hero {
+    padding: 40px 16px;
+  }
+
+  .collaborator-view--preview .collaborator-hero h1 {
+    font-size: 28px;
+    line-height: 1.3;
+    margin-bottom: 16px;
+  }
+
+  .collaborator-view--preview .collaborator-hero p {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .collaborator-view--preview .collaborator-cta {
+    padding: 40px 16px;
+  }
+
+  .collaborator-view--preview .collaborator-cta h2 {
+    font-size: 23px;
+    line-height: 1.3;
+  }
+
+  .collaborator-view--preview .collaborator-cta p {
+    font-size: 14px;
   }
 }

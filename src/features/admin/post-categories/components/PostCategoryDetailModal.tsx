@@ -1,5 +1,6 @@
-import { Folder, Tag as TagIcon } from 'lucide-react';
+import { Folder, Pencil, Tag as TagIcon, Trash2 } from 'lucide-react';
 
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
 import { Button, Modal, Skeleton, SkeletonGroup } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 
@@ -8,17 +9,24 @@ import type { PostCategoryRow } from '../hooks/usePostCategories';
 interface PostCategoryDetailModalProps {
   item: PostCategoryRow | null;
   loading: boolean;
+  busy?: boolean;
   onClose: () => void;
+  onEdit?: (item: PostCategoryRow) => void;
+  onDelete?: (item: PostCategoryRow) => void;
 }
 
 export default function PostCategoryDetailModal({
   item,
   loading,
+  busy = false,
   onClose,
+  onEdit,
+  onDelete,
 }: PostCategoryDetailModalProps) {
   if (!loading && !item) return null;
 
   const isCategory = item?.kind === 'categories';
+  const showActions = !loading && Boolean(item);
 
   return (
     <Modal
@@ -27,9 +35,52 @@ export default function PostCategoryDetailModal({
       size="md"
       title={isCategory ? 'Chi tiết danh mục bài viết' : 'Chi tiết thẻ từ khóa'}
       footer={
-        <Button type="button" variant="outline" size="compact" onClick={onClose}>
-          Đóng
-        </Button>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showActions && item && (
+              <>
+                {isCategory && onEdit && (
+                  <Button
+                    type="button"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onEdit(item)}
+                    style={LIST_BUTTON_STYLES.warning}
+                    className="hover:brightness-90"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+
+                {onDelete && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="compact"
+                    disabled={busy}
+                    onClick={() => onDelete(item)}
+                    style={LIST_BUTTON_STYLES.danger}
+                    className="hover:brightness-90"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Xóa
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            onClick={onClose}
+            className="ml-auto"
+          >
+            Đóng
+          </Button>
+        </div>
       }
     >
       {loading ? (

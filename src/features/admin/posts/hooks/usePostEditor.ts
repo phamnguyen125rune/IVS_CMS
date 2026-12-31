@@ -340,7 +340,7 @@ export function usePostEditor() {
     }));
   };
 
-  const submit = async (targetStatus: PostStatus) => {
+  const submit = async (targetStatus: PostStatus, options?: { staysOnApprovedEdit?: boolean }) => {
     if (submitting.current || loadingPost) return;
     if (
       targetStatus === 'PENDING' &&
@@ -403,9 +403,13 @@ export function usePostEditor() {
         await postService.changeStatuses([currentPostId], 'PENDING');
       }
 
-      const savedMessage = isEditMode ? 'Đã cập nhật bài viết.' : 'Đã tạo bài viết.';
+      const savedMessage = options?.staysOnApprovedEdit
+        ? 'Đã lưu chỉnh sửa. Bài viết đã chuyển sang trạng thái Chờ duyệt để kiểm duyệt lại.'
+        : isEditMode
+          ? 'Đã cập nhật bài viết.'
+          : 'Đã tạo bài viết.';
       toast.success(
-        targetStatus === 'PENDING'
+        targetStatus === 'PENDING' && !options?.staysOnApprovedEdit
           ? `${savedMessage} Bài viết đã được gửi kiểm duyệt.`
           : savedMessage
       );
@@ -443,11 +447,19 @@ export function usePostEditor() {
     [availableTags, formData.tagIds]
   );
 
+  const refreshPostMeta = useCallback(async () => {
+    if (!id) return;
+    const post = await postService.getPostById(id);
+    setPostStatus(post.status);
+    setLatestReview(post.latestReview || null);
+  }, [id]);
+
   return {
     id,
     isEditMode,
     postStatus,
     latestReview,
+    refreshPostMeta,
     readOnly:
       isEditMode &&
       (postStatus === null ||

@@ -1,29 +1,12 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
-
-import { useRef, useState } from 'react';
-import { FolderOpen, Image as ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
-import { Button, Modal, useToast } from '@/components/ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FolderOpen, Loader2, Trash2, Upload } from 'lucide-react';
+import { Button, useToast } from '@/components/ui';
+import ListMediaLibrary from '@/components/admin/list-management/ListMediaLibrary';
+import type { Media } from '@/types/media.type';
+export type MediaPickerItem = Media;
 import { apiFetch } from '@/utils/api-client';
-
-export interface MediaPickerItem {
-  mediaId: number;
-  fileName: string;
-  filePath: string;
-  mimeType?: string;
-  fileType?: string;
-}
-
-function isSafeImageUrl(url?: string | null): boolean {
-  if (!url) return false;
-  const trimmed = url.trim().toLowerCase();
-  return (
-    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://')
-  );
-}
 
 interface ImagePickerProps {
   label: string;
@@ -35,7 +18,29 @@ interface ImagePickerProps {
   invalidUrlMessage?: string;
 }
 
-/** Shared image input supporting direct URL, Media Library picker, and Cloudinary upload. */
+interface MediaListResponse {
+  result?: Media[];
+  data?: Media[];
+  meta?: {
+    page?: number;
+    size?: number;
+    total?: number;
+    pages?: number;
+  };
+}
+
+function isSafeImageUrl(url?: string | null): boolean {
+  if (!url) return false;
+
+  const trimmed = url.trim().toLowerCase();
+
+  return (
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://')
+  );
+}
+
 export default function ImagePicker({
   label,
   value,
@@ -49,47 +54,108 @@ export default function ImagePicker({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
+
+  // Media library
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryLoading, setLibraryLoading] = useState(false);
-  const [libraryItems, setLibraryItems] = useState<MediaPickerItem[]>([]);
+  const [libraryItems, setLibraryItems] = useState<Media[]>([]);
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
 
-  const fetchLibrary = async (kw: string) => {
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  // Load media theo trang hiện tại
+  const fetchLibrary = useCallback(async () => {
     try {
       setLibraryLoading(true);
-      const params = new URLSearchParams({ fileType: 'image' });
-      if (kw.trim()) params.append('keyword', kw.trim());
-      // MediaController returns raw ResMediaDTO[] (not wrapped in RestResponse)
-      const list = await apiFetch<MediaPickerItem[]>(`/api/v1/media?${params.toString()}`);
-      setLibraryItems(Array.isArray(list) ? list : []);
-    } catch {
-      toast.error('Không thể tải thư viện Media (kiểm tra quyền media:VIEW).');
+
+      const params = new URLSearchParams({
+        fileType: 'image',
+        page: String(page),
+        size: String(pageSize),
+      });
+
+      if (keyword.trim()) {
+        params.set('keyword', keyword.trim());
+      }
+
+      const response = await apiFetch<MediaListResponse | Media[]>(
+        `/api/v1/media?${params.toString()}`
+      );
+
+      const items = Array.isArray(response) ? response : (response?.result ?? response?.data ?? []);
+
+      const meta = Array.isArray(response) ? undefined : response.meta;
+
+      setLibraryItems(items);
+
+      setTotalItems(meta?.total ?? items.length);
+
+      setTotalPages(
+        meta?.pages ?? Math.max(1, Math.ceil((meta?.total ?? items.length) / pageSize))
+      );
+    } catch (error) {
+      console.error('Load Media Library failed:', error);
+
+      toast.error('Không thể tải thư viện Media.');
+
       setLibraryItems([]);
+      setTotalItems(0);
+      setTotalPages(1);
     } finally {
       setLibraryLoading(false);
     }
+  }, [page, pageSize, keyword, toast]);
+
+  // Tự tải lại khi mở thư viện, chuyển trang, đổi page size hoặc tìm kiếm
+  useEffect(() => {
+    if (!libraryOpen) return;
+
+    fetchLibrary();
+  }, [libraryOpen, fetchLibrary]);
+
+  const openLibrary = () => {
+    setKeyword('');
+    setPage(1);
+    setLibraryOpen(true);
   };
 
+  const handleSelectMedia = (media: Media) => {
+    onChange(media.filePath);
+    setLibraryOpen(false);
+  };
+
+  // Upload ảnh
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+
     e.target.value = '';
+
     if (!file) return;
 
     try {
       setUploading(true);
+
       const formData = new FormData();
       formData.append('file', file);
-      const uploaded = await apiFetch<MediaPickerItem>('/api/v1/media/upload', {
+
+      const uploaded = await apiFetch<Media>('/api/v1/media/upload', {
         method: 'POST',
         body: formData,
       });
+
       if (uploaded?.filePath) {
         onChange(uploaded.filePath);
         toast.success('Đã tải ảnh lên thành công.');
       } else {
         toast.error('Phản hồi tải ảnh không hợp lệ.');
       }
-    } catch {
+    } catch (error) {
+      console.error('Upload image failed:', error);
+
       toast.error('Không thể tải ảnh lên (kiểm tra quyền media:CREATE và dung lượng file).');
     } finally {
       setUploading(false);
@@ -123,15 +189,7 @@ export default function ImagePicker({
             Tải lên
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => {
-              setLibraryOpen(true);
-              fetchLibrary('');
-            }}
-          >
+          <Button variant="outline" size="sm" disabled={disabled} onClick={openLibrary}>
             <FolderOpen size={14} />
             Media
           </Button>
@@ -167,65 +225,27 @@ export default function ImagePicker({
         value && <p className="text-xs text-error">{invalidUrlMessage}</p>
       )}
 
-      <Modal
+      {/* Media Library */}
+      <ListMediaLibrary
         open={libraryOpen}
+        loading={libraryLoading}
+        items={libraryItems}
+        page={page}
+        pageSize={pageSize}
+        totalItems={totalItems}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        onSearch={(search) => {
+          setKeyword(search);
+          setPage(1);
+        }}
         onClose={() => setLibraryOpen(false)}
-        title="Chọn ảnh từ Thư viện Media"
-        size="lg"
-      >
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && fetchLibrary(keyword)}
-              placeholder="Tìm tên ảnh..."
-              className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-            />
-            <Button onClick={() => fetchLibrary(keyword)}>Tìm</Button>
-          </div>
-
-          {libraryLoading ? (
-            <div className="py-12 text-center text-sm text-text-muted">
-              Đang tải thư viện ảnh...
-            </div>
-          ) : libraryItems.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-text-muted">
-              <ImageIcon size={28} />
-              Không tìm thấy hình ảnh nào trong thư viện.
-            </div>
-          ) : (
-            <div className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
-              {libraryItems.map((media) => (
-                <button
-                  key={media.mediaId}
-                  type="button"
-                  onClick={() => {
-                    onChange(media.filePath);
-                    setLibraryOpen(false);
-                  }}
-                  className="group overflow-hidden rounded-xl border border-border bg-surface-secondary text-left transition-all hover:ring-2 hover:ring-primary"
-                >
-                  <div className="aspect-square overflow-hidden bg-surface-tertiary">
-                    <img
-                      src={media.filePath}
-                      alt={media.fileName}
-                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                    />
-                  </div>
-                  <div
-                    className="truncate px-2 py-1.5 text-xs text-text-secondary"
-                    title={media.fileName}
-                  >
-                    {media.fileName}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </Modal>
+        onSelect={handleSelectMedia}
+      />
     </div>
   );
 }

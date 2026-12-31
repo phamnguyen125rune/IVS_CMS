@@ -23,7 +23,8 @@ export function isCustomer(user: UserResponse) {
   return isCustomerRoleName(user.role?.roleName);
 }
 export function isSuperAdmin(user: UserResponse) {
-  return user.role?.roleName?.trim().toUpperCase() === 'SUPER_ADMIN';
+  const roleName = user.role?.roleName?.trim().toUpperCase();
+  return roleName === 'ADMIN' || roleName === 'SUPER_ADMIN';
 }
 
 export function isProfileComplete(user: UserResponse) {

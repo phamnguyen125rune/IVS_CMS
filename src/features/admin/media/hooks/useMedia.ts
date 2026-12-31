@@ -5,8 +5,8 @@ import { useToast } from '@/components/ui';
 import { mediaService } from '@/services/media.service';
 import { LIST_PAGE_SIZE_OPTIONS } from '@/components/admin/list-management';
 import { Media } from '@/types/media.type';
+import { MAX_MEDIA_FILE_SIZE_BYTES, MAX_MEDIA_FILE_SIZE_MB } from '../media.constants';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const DEFAULT_PAGE_SIZE = LIST_PAGE_SIZE_OPTIONS[0];
 const GRID_BATCH_SIZE = 20;
 
@@ -184,7 +184,7 @@ export function useMedia() {
     const oversizedFiles: File[] = [];
 
     files.forEach((file) => {
-      if (file.size > MAX_FILE_SIZE) {
+      if (file.size > MAX_MEDIA_FILE_SIZE_BYTES) {
         oversizedFiles.push(file);
       } else {
         validFiles.push(file);
@@ -193,7 +193,7 @@ export function useMedia() {
 
     if (oversizedFiles.length > 0 && validFiles.length === 0) {
       toast.warning(
-        `Các file sau vượt quá giới hạn 10MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
+        `Các file sau vượt quá giới hạn ${MAX_MEDIA_FILE_SIZE_MB}MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
       );
     }
 
@@ -213,7 +213,7 @@ export function useMedia() {
 
       const skippedFilesMessage =
         oversizedFiles.length > 0
-          ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn 10MB.`
+          ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn ${MAX_MEDIA_FILE_SIZE_MB}MB.`
           : '';
 
       toast.success(`Đã tải lên ${validFiles.length} file thành công.${skippedFilesMessage}`);

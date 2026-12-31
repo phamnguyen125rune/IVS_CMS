@@ -23,13 +23,3 @@ export async function PUT(request: Request, { params }: RouteContext) {
     return handleUserRouteError(error);
   }
 }
-
-export async function DELETE(_request: Request, { params }: RouteContext) {
-  try {
-    const { id } = await params;
-    await userService.softDeleteUser(parseUserId(id));
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
-    return handleUserRouteError(error);
-  }
-}

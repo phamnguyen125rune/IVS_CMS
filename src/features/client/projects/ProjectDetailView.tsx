@@ -197,7 +197,10 @@ export default function ProjectDetailView({
                 <p className="text-xs font-medium" style={{ color: 'var(--text-placeholder)' }}>
                   {item.label}
                 </p>
-                <p className="truncate text-sm font-bold @sm:text-base" style={{ color: 'var(--text)' }}>
+                <p
+                  className="truncate text-sm font-bold @sm:text-base"
+                  style={{ color: 'var(--text)' }}
+                >
                   {item.value}
                 </p>
               </div>
@@ -235,7 +238,9 @@ export default function ProjectDetailView({
             <div className={`grid gap-6 ${getProjectGridClass(settings.resultsColumns)}`}>
               {activeResults.map((r) => (
                 <div key={r.id} className={`border-l-2 pl-4 ${borderClass}`}>
-                  <div className={`font-display mb-1 text-xl font-extrabold @sm:text-3xl ${metricClass}`}>
+                  <div
+                    className={`font-display mb-1 text-xl font-extrabold @sm:text-3xl ${metricClass}`}
+                  >
                     {r.metric}
                   </div>
                   <div className={`text-xs font-medium leading-snug ${labelClass}`}>{r.label}</div>
@@ -250,10 +255,16 @@ export default function ProjectDetailView({
         if (!settings.showOverview || overviewParagraphs.length === 0) return null;
         return (
           <div key="overview">
-            <h2 className="font-display mb-3 text-xl font-bold @sm:mb-4 @sm:text-2xl" style={{ color: 'var(--text)' }}>
+            <h2
+              className="font-display mb-3 text-xl font-bold @sm:mb-4 @sm:text-2xl"
+              style={{ color: 'var(--text)' }}
+            >
               {settings.overviewTitle || 'Tổng quan dự án'}
             </h2>
-            <div className="space-y-3 text-[15px] leading-7 @sm:space-y-4 @sm:text-base @sm:leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            <div
+              className="space-y-3 text-[15px] leading-7 @sm:space-y-4 @sm:text-base @sm:leading-relaxed"
+              style={{ color: 'var(--text-secondary)' }}
+            >
               {overviewParagraphs.map((p, i) => (
                 <p key={i} className="whitespace-pre-line">
                   {p}
@@ -268,7 +279,10 @@ export default function ProjectDetailView({
         return (
           <div key="richContent">
             {settings.richContentTitle?.trim() && (
-              <h2 className="font-display mb-3 text-xl font-bold @sm:mb-4 @sm:text-2xl" style={{ color: 'var(--text)' }}>
+              <h2
+                className="font-display mb-3 text-xl font-bold @sm:mb-4 @sm:text-2xl"
+                style={{ color: 'var(--text)' }}
+              >
                 {settings.richContentTitle}
               </h2>
             )}
@@ -449,7 +463,10 @@ export default function ProjectDetailView({
     (settings.showRelated && relatedProjects.length > 0);
 
   return (
-    <div className="@container min-h-screen pb-16" style={{ background: 'var(--surface-secondary)' }}>
+    <div
+      className="@container min-h-screen pb-16"
+      style={{ background: 'var(--surface-secondary)' }}
+    >
       {/* Hero Banner */}
       {settings.showHero && (
         <section className="relative overflow-hidden pb-20 pt-12" style={heroBgStyle}>
@@ -460,10 +477,7 @@ export default function ProjectDetailView({
                 alt={data.title}
                 className="absolute inset-0 h-full w-full object-cover"
               />
-              <div
-                className="absolute inset-0 bg-slate-950"
-                style={{ opacity: overlayOpacity }}
-              />
+              <div className="absolute inset-0 bg-slate-950" style={{ opacity: overlayOpacity }} />
             </>
           )}
           <div className="relative z-10 mx-auto max-w-7xl px-4 @sm:px-6">
@@ -568,7 +582,9 @@ export default function ProjectDetailView({
       )}
 
       {/* Main Content */}
-      <div className={`relative z-20 mx-auto max-w-7xl px-4 @sm:px-6 ${settings.showHero ? '-mt-10' : 'pt-10'}`}>
+      <div
+        className={`relative z-20 mx-auto max-w-7xl px-4 @sm:px-6 ${settings.showHero ? '-mt-10' : 'pt-10'}`}
+      >
         {heroImageSafe && !(settings.showHero && bgMode === 'image') && (
           <button
             type="button"
@@ -596,7 +612,9 @@ export default function ProjectDetailView({
         {order.includes('meta') && order[0] === 'meta' && renderMetaBar(false)}
 
         <div className="grid grid-cols-1 gap-8 @lg:grid-cols-12 @lg:gap-10">
-          <div className={`space-y-8 @sm:space-y-10 ${hasSidebar ? '@lg:col-span-8' : '@lg:col-span-12'}`}>
+          <div
+            className={`space-y-8 @sm:space-y-10 ${hasSidebar ? '@lg:col-span-8' : '@lg:col-span-12'}`}
+          >
             {order.map((key) => {
               if (key === 'meta') {
                 return order[0] === 'meta' ? null : renderMetaBar(hasSidebar);
