@@ -6,9 +6,104 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { useToast } from '@/components/ui';
 import type { Collaborator, CollaboratorForm, Media } from '@/types/collaborator.type';
 import { initialForm } from '@/types/collaborator.type';
+import { apiFetch } from '@/utils/api-client';
 
 type CollaboratorViewMode = 'list' | 'grid';
 
+interface CollaboratorSettings {
+  heroEyebrow: string;
+  heroTitle: string;
+  heroDescription: string;
+  heroBgMode: 'theme' | 'image' | 'custom_gradient';
+  heroBgColorStart: string;
+  heroBgColorEnd: string;
+  heroBgImageUrl: string;
+  heroBgOverlayOpacity: number;
+
+  columnsPerRow: number;
+  showHero: boolean;
+  showCollaborators: boolean;
+  showCta: boolean;
+  sectionOrder: string[];
+
+  ctaTitle: string;
+  ctaDescription: string;
+
+  ctaBgMode: 'theme' | 'image' | 'custom_gradient';
+  ctaBgColorStart: string;
+  ctaBgColorEnd: string;
+  ctaBgImageUrl: string;
+  ctaBgOverlayOpacity: number;
+
+  ctaButtonText: string;
+  ctaButtonUrl: string;
+  ctaImageUrl: string;
+  ctaImageAlt: string;
+  ctaOverlayOpacity: number;
+  ctaPrimaryBtnText: string;
+  ctaPrimaryBtnUrl: string;
+  ctaSecondaryBtnText: string;
+  ctaSecondaryBtnUrl: string;
+
+  seoTitle: string;
+  seoDescription: string;
+  seoOgImageUrl: string;
+
+  [key: string]: unknown;
+}
+
+interface CollaboratorContentJson {
+  settings?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+interface CollaboratorSettingResponse {
+  settingId: number;
+  contentJson: CollaboratorContentJson;
+  createdAt?: string;
+  createdBy?: number | null;
+  updatedAt?: string;
+  updatedBy?: number | null;
+}
+
+const DEFAULT_SETTINGS: CollaboratorSettings = {
+  heroEyebrow: 'Đối tác & Khách hàng',
+  heroTitle: 'Đồng hành cùng sự phát triển',
+  heroDescription:
+    'Hơn 500+ doanh nghiệp hàng đầu đã tin tưởng và lựa chọn CMS làm đối tác chiến lược trong hành trình chuyển đổi số.',
+  heroBgMode: 'theme',
+  heroBgColorStart: '#0f172a',
+  heroBgColorEnd: '#1e3a5f',
+  heroBgImageUrl: '',
+  heroBgOverlayOpacity: 60,
+  columnsPerRow: 4,
+  showHero: true,
+  showCollaborators: true,
+  showCta: true,
+  sectionOrder: ['hero', 'collaborators', 'cta'],
+  ctaTitle: 'Trở thành đối tác của chúng tôi',
+  ctaDescription:
+    'Cùng nhau xây dựng những giải pháp công nghệ mang tính đột phá và tạo ra giá trị bền vững cho doanh nghiệp.',
+  ctaBgMode: 'theme',
+  ctaBgColorStart: '#0f172a',
+  ctaBgColorEnd: '#1e3a5f',
+  ctaBgImageUrl: '',
+  ctaBgOverlayOpacity: 60,
+  ctaButtonText: 'Liên hệ hợp tác',
+  ctaButtonUrl: '/lien-he',
+  ctaImageUrl: '',
+  ctaImageAlt: '',
+  ctaOverlayOpacity: 60,
+  ctaPrimaryBtnText: 'Liên hệ ngay',
+  ctaPrimaryBtnUrl: '/lien-he',
+  ctaSecondaryBtnText: '',
+  ctaSecondaryBtnUrl: '',
+  seoTitle: 'Đối tác & Khách hàng | CMS',
+  seoDescription: '',
+  seoOgImageUrl: '',
+};
+
+const VALID_SECTIONS = ['hero', 'collaborators', 'cta'];
 const BULK_CONCURRENCY = 10;
 const EMPTY_FILTERS = { name: '', visibility: 'ALL' };
 
@@ -36,30 +131,202 @@ async function runInBatches<T>(
 
 export function useCollaborator() {
   const toast = useToast();
+
+  // ==================== COLLABORATOR DATA ====================
+
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [form, setForm] = useState<CollaboratorForm>(initialForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<CollaboratorViewMode>('list');
-  const [columnsPerRow, setColumnsPerRow] = useState(4);
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // ==================== FILTER & PAGINATION ====================
+
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({
+    ...EMPTY_FILTERS,
+  });
+
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>({
+    ...EMPTY_FILTERS,
+  });
+
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const isListView = viewMode === 'list';
+
+  // ==================== COLLABORATOR SETTINGS ====================
+
+  const [contentJson, setContentJson] = useState<CollaboratorContentJson>({
+    settings: DEFAULT_SETTINGS,
+  });
+
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const settings = useMemo<CollaboratorSettings>(() => {
+    const savedSettings = contentJson.settings ?? {};
+
+    const columns = Number(savedSettings.columnsPerRow);
+    const overlayOpacity = Number(savedSettings.heroBgOverlayOpacity);
+    const ctaOpacity = Number(savedSettings.ctaOverlayOpacity);
+
+    const savedOrder = Array.isArray(savedSettings.sectionOrder)
+      ? savedSettings.sectionOrder.filter(
+          (item): item is string => typeof item === 'string' && VALID_SECTIONS.includes(item)
+        )
+      : [];
+
+    const sectionOrder = [
+      ...new Set(savedOrder),
+      ...VALID_SECTIONS.filter((item) => !savedOrder.includes(item)),
+    ];
+
+    return {
+      ...DEFAULT_SETTINGS,
+      ...savedSettings,
+
+      columnsPerRow:
+        Number.isInteger(columns) && columns >= 2 && columns <= 6
+          ? columns
+          : DEFAULT_SETTINGS.columnsPerRow,
+
+      heroBgOverlayOpacity: Number.isFinite(overlayOpacity)
+        ? Math.min(100, Math.max(0, overlayOpacity))
+        : DEFAULT_SETTINGS.heroBgOverlayOpacity,
+
+      ctaOverlayOpacity: Number.isFinite(ctaOpacity)
+        ? Math.min(100, Math.max(0, ctaOpacity))
+        : DEFAULT_SETTINGS.ctaOverlayOpacity,
+
+      sectionOrder,
+
+      showHero:
+        typeof savedSettings.showHero === 'boolean'
+          ? savedSettings.showHero
+          : DEFAULT_SETTINGS.showHero,
+
+      showCollaborators:
+        typeof savedSettings.showCollaborators === 'boolean'
+          ? savedSettings.showCollaborators
+          : DEFAULT_SETTINGS.showCollaborators,
+
+      showCta:
+        typeof savedSettings.showCta === 'boolean'
+          ? savedSettings.showCta
+          : DEFAULT_SETTINGS.showCta,
+
+      ctaButtonText:
+        typeof savedSettings.ctaButtonText === 'string'
+          ? savedSettings.ctaButtonText
+          : typeof savedSettings.ctaPrimaryBtnText === 'string'
+            ? savedSettings.ctaPrimaryBtnText
+            : DEFAULT_SETTINGS.ctaButtonText,
+
+      ctaButtonUrl:
+        typeof savedSettings.ctaButtonUrl === 'string'
+          ? savedSettings.ctaButtonUrl
+          : typeof savedSettings.ctaPrimaryBtnUrl === 'string'
+            ? savedSettings.ctaPrimaryBtnUrl
+            : DEFAULT_SETTINGS.ctaButtonUrl,
+    } as CollaboratorSettings;
+  }, [contentJson]);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const result = await apiFetch<CollaboratorSettingResponse>('/api/v1/collaborator-settings', {
+        method: 'GET',
+      });
+
+      const savedContent = result?.contentJson ?? {};
+      const savedSettings = savedContent.settings ?? {};
+
+      setContentJson({
+        ...savedContent,
+        settings: {
+          ...DEFAULT_SETTINGS,
+          ...savedSettings,
+        },
+      });
+    } catch (error) {
+      console.error('Load collaborator settings error:', error);
+      toast.error('Không thể tải cấu hình đối tác.');
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  const updateSettings = useCallback((changes: Partial<CollaboratorSettings>) => {
+    setContentJson((current) => ({
+      ...current,
+      settings: {
+        ...(current.settings ?? {}),
+        ...changes,
+      },
+    }));
+  }, []);
+
+  const saveSettings = useCallback(async () => {
+    if (settingsSaving) return;
+
+    try {
+      setSettingsSaving(true);
+
+      const nextSettings: CollaboratorSettings = {
+        ...DEFAULT_SETTINGS,
+        ...(contentJson.settings ?? {}),
+        ...settings,
+        ctaPrimaryBtnText: settings.ctaButtonText,
+        ctaPrimaryBtnUrl: settings.ctaButtonUrl,
+      };
+
+      const nextContentJson: CollaboratorContentJson = {
+        ...contentJson,
+        settings: nextSettings,
+      };
+
+      const result = await apiFetch<CollaboratorSettingResponse>('/api/v1/collaborator-settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          contentJson: nextContentJson,
+        }),
+      });
+
+      setContentJson(result?.contentJson ?? nextContentJson);
+
+      toast.success('Đã lưu cấu hình thành công.');
+    } catch (error) {
+      console.error('Save collaborator settings error:', error);
+      toast.error('Lưu cấu hình thất bại.');
+    } finally {
+      setSettingsSaving(false);
+    }
+  }, [contentJson, settings, settingsSaving, toast]);
+
+  // ==================== MEDIA STATES ====================
+
   const [mediaPage, setMediaPage] = useState(1);
   const [mediaPageSize, setMediaPageSize] = useState(10);
   const [mediaTotal, setMediaTotal] = useState(0);
   const [mediaTotalPages, setMediaTotalPages] = useState(1);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaList, setMediaList] = useState<Media[]>([]);
+
+  // ==================== MODAL STATES ====================
+
   const [showModal, setShowModal] = useState(false);
   const [showMediaModal, setShowMediaModal] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isListView = viewMode === 'list';
+
+  // ==================== LOAD COLLABORATORS ====================
 
   const loadCollaborators = useCallback(async () => {
     try {
@@ -87,12 +354,15 @@ export function useCollaborator() {
     void loadCollaborators();
   }, [loadCollaborators]);
 
+  // ==================== FILTER & PAGINATION LOGIC ====================
+
   const filteredCollaborators = useMemo(() => {
     const keyword = (appliedFilters.name ?? '').trim().toLowerCase();
     const visibility = appliedFilters.visibility ?? 'ALL';
 
     return collaborators.filter((item) => {
       const matchesName = !keyword || item.collabName.toLowerCase().includes(keyword);
+
       const matchesVisibility =
         visibility === 'ALL' || (visibility === 'VISIBLE' ? item.visible : !item.visible);
 
@@ -102,7 +372,9 @@ export function useCollaborator() {
 
   const isFiltered =
     Boolean((appliedFilters.name ?? '').trim()) || (appliedFilters.visibility ?? 'ALL') !== 'ALL';
+
   const totalPages = Math.max(1, Math.ceil(filteredCollaborators.length / pageSize));
+
   const paginatedCollaborators = useMemo(() => {
     const start = (page - 1) * pageSize;
     return filteredCollaborators.slice(start, start + pageSize);
@@ -152,6 +424,8 @@ export function useCollaborator() {
     });
   };
 
+  // ==================== MEDIA ====================
+
   const loadMedia = useCallback(
     async (targetPage: number, targetPageSize: number) => {
       try {
@@ -162,6 +436,7 @@ export function useCollaborator() {
           page: String(targetPage),
           size: String(targetPageSize),
         });
+
         const response = await fetch(`/api/v1/media?${params.toString()}`);
 
         if (!response.ok) {
@@ -169,7 +444,9 @@ export function useCollaborator() {
         }
 
         const result = await response.json();
+
         const rawItems = Array.isArray(result) ? result : (result.result ?? result.data ?? []);
+
         const items = Array.isArray(rawItems) ? rawItems : [];
         const meta = result.meta ?? {};
 
@@ -196,6 +473,8 @@ export function useCollaborator() {
 
     void loadMedia(mediaPage, mediaPageSize);
   }, [showMediaModal, mediaPage, mediaPageSize, loadMedia]);
+
+  // ==================== MODAL ====================
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -256,6 +535,8 @@ export function useCollaborator() {
     setMediaPage(1);
   };
 
+  // ==================== UPLOAD IMAGE ====================
+
   const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
@@ -310,6 +591,8 @@ export function useCollaborator() {
     }
   };
 
+  // ==================== CREATE / UPDATE ====================
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -322,9 +605,11 @@ export function useCollaborator() {
       setSaving(true);
 
       const url = editingId ? `/api/v1/collaborator/${editingId}` : '/api/v1/collaborator';
+
       const currentCollaborator = editingId
         ? collaborators.find((item) => item.collabId === editingId)
         : null;
+
       const response = await fetch(url, {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -352,6 +637,8 @@ export function useCollaborator() {
       setSaving(false);
     }
   };
+
+  // ==================== BULK DELETE ====================
 
   const confirmBulkDelete = async () => {
     if (validSelectedIds.length === 0 || saving) return;
@@ -399,6 +686,8 @@ export function useCollaborator() {
       setSaving(false);
     }
   };
+
+  // ==================== BULK VISIBILITY ====================
 
   const handleBulkVisibility = async (nextVisible: boolean) => {
     if (!isListView) {
@@ -477,6 +766,8 @@ export function useCollaborator() {
       setSaving(false);
     }
   };
+
+  // ==================== MOVE ====================
 
   const handleMove = async (direction: 'up' | 'down') => {
     if (!isListView) {
@@ -559,14 +850,21 @@ export function useCollaborator() {
     }
   };
 
+  // ==================== RETURN ====================
+
   return {
     collaborators,
     form,
     setForm,
     editingId,
     viewMode,
-    columnsPerRow,
-    setColumnsPerRow,
+
+    settings,
+    updateSettings,
+    saveSettings,
+    settingsSaving,
+    loadSettings,
+
     isListView,
     filterValues,
     setFilterValues,
@@ -575,6 +873,7 @@ export function useCollaborator() {
     searchCollapsed,
     setSearchCollapsed,
     isFiltered,
+
     page,
     setPage,
     pageSize,
@@ -582,6 +881,7 @@ export function useCollaborator() {
     totalPages,
     filteredCollaborators,
     paginatedCollaborators,
+
     selectedIds,
     validSelectedIds,
     selectedItems,
@@ -590,6 +890,7 @@ export function useCollaborator() {
     handleViewModeChange,
     togglePageSelection,
     handleToggleRow,
+
     mediaPage,
     mediaPageSize,
     mediaTotal,
@@ -601,6 +902,7 @@ export function useCollaborator() {
     openMediaModal,
     closeMediaModal,
     selectMedia,
+
     showModal,
     showMediaModal,
     bulkDeleteOpen,
@@ -608,6 +910,7 @@ export function useCollaborator() {
     openCreateModal,
     openEditModal,
     closeModal,
+
     loading,
     saving,
     fileInputRef,

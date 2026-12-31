@@ -7,7 +7,6 @@ import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 import '@/features/admin/collaborators/styles/Collaborator.css';
 
 import {
-  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -30,23 +29,24 @@ import CollaboratorDetailModal from './components/CollaboratorDetailModal';
 import CollaboratorMediaModal from './components/CollaboratorMediaModal';
 import CollaboratorModal from './components/CollaboratorModal';
 import CollaboratorPreview from './components/CollaboratorPreview';
+import { useCollaborator } from './hooks/useCollaborator';
 
 type CollaboratorViewMode = 'list' | 'grid';
 
 const BULK_CONCURRENCY = 10;
 
 function createEmptyFilters() {
-  const { fromDate, toDate } = getDefaultDateRange();
   return {
     name: '',
     description: '',
     visibility: 'ALL',
-    fromDate,
-    toDate,
+    fromDate: '',
+    toDate: '',
   };
 }
 
 export default function CollaboratorPage() {
+  const { settings, updateSettings, saveSettings, settingsSaving } = useCollaborator();
   const toast = useToast();
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [form, setForm] = useState<CollaboratorForm>(initialForm);
@@ -812,8 +812,10 @@ export default function CollaboratorPage() {
       ) : (
         <CollaboratorPreview
           collaborators={collaborators}
-          columnsPerRow={columnsPerRow}
-          onColumnsChange={setColumnsPerRow}
+          settings={settings}
+          onSettingsChange={updateSettings}
+          onSave={saveSettings}
+          saving={settingsSaving}
         />
       )}
 
