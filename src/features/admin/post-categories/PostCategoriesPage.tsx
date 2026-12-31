@@ -108,6 +108,18 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       type: 'text',
       placeholder: 'Nhập slug...',
     },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: state.filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: state.filterValues.fromDate || undefined,
+    },
   ];
 
   function clearSelection() {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -24,13 +25,21 @@ import MediaGrid from './components/MediaGrid';
 import MediaUploadZone from './components/MediaUploadZone';
 import MediaPreview from './components/preview/MediaPreview';
 import { useMedia } from './hooks/useMedia';
+import { MAX_MEDIA_FILE_SIZE_MB } from './media.constants';
 import { getFileName, getFileTypeLabel, isImage } from './utils/media-file';
 import { formatDate, formatFileSize } from './utils/media-format';
 
-const EMPTY_FILTERS = {
-  keyword: '',
-  fileType: 'all',
-};
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    keyword: '',
+    fileType: 'all',
+    minSize: '',
+    maxSize: '',
+    fromDate,
+    toDate,
+  };
+}
 
 const FILE_TYPE_OPTIONS = [
   { value: 'all', label: 'Tất cả loại file' },
@@ -58,23 +67,49 @@ export default function MediaPage() {
   } = useMedia();
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState(() => {
+    const initial = createEmptyFilters();
+    return {
+      fromDate: initial.fromDate,
+      toDate: initial.toDate,
+      minSize: '',
+      maxSize: '',
+    };
+  });
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
 
+  const filteredMedia = useMemo(() => {
+    const { fromDate, toDate, minSize, maxSize } = appliedFilters;
+    const minBytes = minSize.trim() ? Number(minSize) * 1024 * 1024 : null;
+    const maxBytes = maxSize.trim() ? Number(maxSize) * 1024 * 1024 : null;
+    if (!fromDate && !toDate && minBytes === null && maxBytes === null) return mediaList;
+
+    return mediaList.filter((item) => {
+      const uploadedDate = item.uploadedAt ? item.uploadedAt.slice(0, 10) : '';
+      if (fromDate && (!uploadedDate || uploadedDate < fromDate)) return false;
+      if (toDate && (!uploadedDate || uploadedDate > toDate)) return false;
+      const sizeBytes = item.fileSize ?? 0;
+      if (minBytes !== null && sizeBytes < minBytes) return false;
+      if (maxBytes !== null && sizeBytes > maxBytes) return false;
+      return true;
+    });
+  }, [mediaList, appliedFilters]);
+
   useAdminPageHeader({
     title: 'Quản lý Media',
-    description: `${mediaList.length.toLocaleString('vi-VN')} tệp`,
+    description: `${filteredMedia.length.toLocaleString('vi-VN')} tệp`,
   });
 
-  const totalPages = Math.max(1, Math.ceil(mediaList.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredMedia.length / pageSize));
   const paginatedMedia = useMemo(() => {
     const start = (page - 1) * pageSize;
-    return mediaList.slice(start, start + pageSize);
-  }, [mediaList, page, pageSize]);
+    return filteredMedia.slice(start, start + pageSize);
+  }, [filteredMedia, page, pageSize]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -87,7 +122,7 @@ export default function MediaPage() {
   const groupedMedia = useMemo(() => {
     const groups: Record<string, Media[]> = {};
 
-    mediaList.forEach((item) => {
+    filteredMedia.forEach((item) => {
       const key = item.uploadedAt
         ? new Date(item.uploadedAt).toLocaleDateString('vi-VN', {
             day: '2-digit',
@@ -104,7 +139,7 @@ export default function MediaPage() {
     });
 
     return Object.entries(groups);
-  }, [mediaList]);
+  }, [filteredMedia]);
 
   const handleDownload = (item: Media) => {
     const link = document.createElement('a');
@@ -130,13 +165,26 @@ export default function MediaPage() {
 
   function handleSearch() {
     clearSelection();
+    setAppliedFilters({
+      fromDate: filterValues.fromDate || '',
+      toDate: filterValues.toDate || '',
+      minSize: filterValues.minSize || '',
+      maxSize: filterValues.maxSize || '',
+    });
     setPage(1);
     void searchAndFilter(filterValues.keyword.trim(), filterValues.fileType || 'all');
   }
 
   function handleReset() {
+    const nextFilters = createEmptyFilters();
     clearSelection();
-    setFilterValues(EMPTY_FILTERS);
+    setFilterValues(nextFilters);
+    setAppliedFilters({
+      fromDate: nextFilters.fromDate,
+      toDate: nextFilters.toDate,
+      minSize: '',
+      maxSize: '',
+    });
     setPage(1);
     void searchAndFilter('', 'all');
   }
@@ -246,6 +294,36 @@ export default function MediaPage() {
       type: 'select',
       options: FILE_TYPE_OPTIONS,
     },
+    {
+      name: 'minSize',
+      label: `Kích thước từ (MB, 0–${MAX_MEDIA_FILE_SIZE_MB})`,
+      type: 'number',
+      min: 0,
+      max: MAX_MEDIA_FILE_SIZE_MB,
+      step: 'any',
+      placeholder: '0',
+    },
+    {
+      name: 'maxSize',
+      label: `Kích thước đến (MB, 0–${MAX_MEDIA_FILE_SIZE_MB})`,
+      type: 'number',
+      min: 0,
+      max: MAX_MEDIA_FILE_SIZE_MB,
+      step: 'any',
+      placeholder: String(MAX_MEDIA_FILE_SIZE_MB),
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: filterValues.fromDate || undefined,
+    },
   ];
 
   const extraActions: ListExtraAction[] = [
@@ -319,7 +397,7 @@ export default function MediaPage() {
       {viewMode === 'grid' ? (
         loading ? (
           <MediaGridSkeleton />
-        ) : mediaList.length === 0 ? (
+        ) : filteredMedia.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-12 text-center text-sm text-text-muted">
             Không có file nào
           </div>
@@ -353,7 +431,7 @@ export default function MediaPage() {
           />
 
           <ListPagination
-            totalItems={mediaList.length}
+            totalItems={filteredMedia.length}
             page={page}
             pageSize={pageSize}
             totalPages={totalPages}

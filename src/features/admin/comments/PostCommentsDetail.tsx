@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   LIST_BUTTON_STYLES,
   ListActionBar,
   ListDataGrid,
@@ -71,13 +72,16 @@ interface FlattenedCommentRow {
   parentHiddenStatus: ResCommentDTO['status'] | null;
 }
 
-const EMPTY_FILTERS = {
-  content: '',
-  author: '',
-  status: 'ALL',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    content: '',
+    author: '',
+    status: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
 export default function PostCommentsDetail() {
   const params = useParams<{ postId: string }>();
@@ -93,8 +97,8 @@ export default function PostCommentsDetail() {
   const [busy, setBusy] = useState(false);
 
   const [searchCollapsed, setSearchCollapsed] = useState(true);
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(createEmptyFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -639,21 +643,14 @@ export default function PostCommentsDetail() {
         values={filterValues}
         onChange={(name, value) => setFilterValues((prev) => ({ ...prev, [name]: value }))}
         onSearch={() => {
-          if (
-            filterValues.fromDate &&
-            filterValues.toDate &&
-            filterValues.fromDate > filterValues.toDate
-          ) {
-            toast.warning('Từ ngày không được lớn hơn Đến ngày.');
-            return;
-          }
           setAppliedFilters({ ...filterValues });
           setSelectedIds([]);
           setPage(1);
         }}
         onReset={() => {
-          setFilterValues(EMPTY_FILTERS);
-          setAppliedFilters(EMPTY_FILTERS);
+          const nextFilters = createEmptyFilters();
+          setFilterValues(nextFilters);
+          setAppliedFilters(nextFilters);
           setSelectedIds([]);
           setPage(1);
         }}

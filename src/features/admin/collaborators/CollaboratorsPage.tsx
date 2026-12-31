@@ -7,6 +7,7 @@ import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 import '@/features/admin/collaborators/styles/Collaborator.css';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -34,10 +35,16 @@ type CollaboratorViewMode = 'list' | 'grid';
 
 const BULK_CONCURRENCY = 10;
 
-const EMPTY_FILTERS = {
-  name: '',
-  visibility: 'ALL',
-};
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    description: '',
+    visibility: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
 export default function CollaboratorPage() {
   const toast = useToast();
@@ -47,8 +54,8 @@ export default function CollaboratorPage() {
 
   const [viewMode, setViewMode] = useState<CollaboratorViewMode>('list');
   const [columnsPerRow, setColumnsPerRow] = useState(4);
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(createEmptyFilters);
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
@@ -99,18 +106,32 @@ export default function CollaboratorPage() {
 
   const filteredCollaborators = useMemo(() => {
     const keyword = (appliedFilters.name ?? '').trim().toLowerCase();
+    const description = (appliedFilters.description ?? '').trim().toLowerCase();
     const visibility = appliedFilters.visibility ?? 'ALL';
+    const fromDate = appliedFilters.fromDate ?? '';
+    const toDate = appliedFilters.toDate ?? '';
 
     return collaborators.filter((item) => {
       const matchesName = !keyword || item.collabName.toLowerCase().includes(keyword);
+      const matchesDescription =
+        !description || (item.description ?? '').toLowerCase().includes(description);
       const matchesVisibility =
         visibility === 'ALL' || (visibility === 'VISIBLE' ? item.visible : !item.visible);
-      return matchesName && matchesVisibility;
+      const createdDate = item.createdAt ? item.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return (
+        matchesName && matchesDescription && matchesVisibility && matchesFromDate && matchesToDate
+      );
     });
   }, [appliedFilters, collaborators]);
 
   const isFiltered =
-    Boolean((appliedFilters.name ?? '').trim()) || (appliedFilters.visibility ?? 'ALL') !== 'ALL';
+    Boolean((appliedFilters.name ?? '').trim()) ||
+    Boolean((appliedFilters.description ?? '').trim()) ||
+    (appliedFilters.visibility ?? 'ALL') !== 'ALL' ||
+    Boolean(appliedFilters.fromDate) ||
+    Boolean(appliedFilters.toDate);
 
   const totalPages = Math.max(1, Math.ceil(filteredCollaborators.length / pageSize));
   const paginatedCollaborators = useMemo(() => {
@@ -582,6 +603,12 @@ export default function CollaboratorPage() {
       placeholder: 'Tìm kiếm theo tên đối tác...',
     },
     {
+      name: 'description',
+      label: 'Mô tả',
+      type: 'text',
+      placeholder: 'Tìm kiếm theo mô tả...',
+    },
+    {
       name: 'visibility',
       label: 'Trạng thái',
       type: 'select',
@@ -590,6 +617,18 @@ export default function CollaboratorPage() {
         { value: 'VISIBLE', label: 'Đang hiển thị' },
         { value: 'HIDDEN', label: 'Đang ẩn' },
       ],
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: filterValues.fromDate || undefined,
     },
   ];
 
@@ -691,9 +730,10 @@ export default function CollaboratorPage() {
           setPage(1);
         }}
         onReset={() => {
+          const nextFilters = createEmptyFilters();
           clearSelection();
-          setFilterValues(EMPTY_FILTERS);
-          setAppliedFilters(EMPTY_FILTERS);
+          setFilterValues(nextFilters);
+          setAppliedFilters(nextFilters);
           setPage(1);
         }}
         collapsed={searchCollapsed}

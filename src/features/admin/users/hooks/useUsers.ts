@@ -21,6 +21,7 @@ export type UserTab = 'users' | 'customers' | 'deleted';
 export interface UserListFilters extends Record<string, string> {
   fullName: string;
   account: string;
+  phoneNumber: string;
   employeeCode: string;
   gender: string;
   status: string;
@@ -32,6 +33,7 @@ const BULK_ACTION_CONCURRENCY = 10;
 const EMPTY_FILTERS: UserListFilters = {
   fullName: '',
   account: '',
+  phoneNumber: '',
   employeeCode: '',
   gender: 'ALL',
   status: 'ALL',
@@ -184,6 +186,7 @@ export function useUsers() {
   const filteredUsers = useMemo(() => {
     const fullName = appliedFilters.fullName.trim().toLowerCase();
     const account = appliedFilters.account.trim().toLowerCase();
+    const phoneNumber = appliedFilters.phoneNumber.trim().toLowerCase();
     const employeeCode = appliedFilters.employeeCode.trim().toLowerCase();
 
     return visibleUsers.filter((user) => {
@@ -192,6 +195,8 @@ export function useUsers() {
         !account ||
         user.email.toLowerCase().includes(account) ||
         (user.phoneNumber || '').toLowerCase().includes(account);
+      const matchesPhone =
+        !phoneNumber || (user.phoneNumber || '').toLowerCase().includes(phoneNumber);
       const matchesEmployeeCode =
         !employeeCode || (user.employeeCode || '').toLowerCase().includes(employeeCode);
       const matchesGender =
@@ -205,6 +210,7 @@ export function useUsers() {
       return (
         matchesName &&
         matchesAccount &&
+        matchesPhone &&
         matchesEmployeeCode &&
         matchesGender &&
         matchesStatus &&

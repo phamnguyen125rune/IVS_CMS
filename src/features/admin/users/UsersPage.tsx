@@ -169,6 +169,12 @@ export default function Users() {
       placeholder: 'Nhập tài khoản hoặc email',
     },
     {
+      name: 'phoneNumber',
+      label: 'Số điện thoại',
+      type: 'text',
+      placeholder: 'Nhập số điện thoại',
+    },
+    {
       name: 'employeeCode',
       label: 'Mã tài khoản / nhân viên',
       type: 'text',

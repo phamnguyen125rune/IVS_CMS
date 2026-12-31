@@ -81,8 +81,14 @@ export default function FormTemplateManagement() {
 
   const [templates, setTemplates] = useState<ContactFormTemplate[]>(DEFAULT_TEMPLATES);
   const [statusTab, setStatusTab] = useState<StatusTab>('ALL');
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({ keyword: '' });
-  const [appliedKeyword, setAppliedKeyword] = useState('');
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({
+    name: '',
+    description: '',
+  });
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>({
+    name: '',
+    description: '',
+  });
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
@@ -120,18 +126,19 @@ export default function FormTemplateManagement() {
   });
 
   const filtered = useMemo(() => {
-    const keyword = appliedKeyword.trim().toLowerCase();
+    const nameKw = (appliedFilters.name ?? '').trim().toLowerCase();
+    const descKw = (appliedFilters.description ?? '').trim().toLowerCase();
     return templates
       .filter((item) =>
         statusTab === 'ALL' ? true : statusTab === 'ACTIVE' ? item.isActive : !item.isActive
       )
-      .filter(
-        (item) =>
-          !keyword ||
-          `${item.name} ${item.description} ${item.code}`.toLowerCase().includes(keyword)
-      )
+      .filter((item) => {
+        const matchesName = !nameKw || item.name.toLowerCase().includes(nameKw);
+        const matchesDesc = !descKw || item.description.toLowerCase().includes(descKw);
+        return matchesName && matchesDesc;
+      })
       .sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [templates, appliedKeyword, statusTab]);
+  }, [templates, appliedFilters, statusTab]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginatedTemplates = useMemo(() => {
@@ -148,7 +155,10 @@ export default function FormTemplateManagement() {
     [templates]
   );
 
-  const isFiltered = statusTab !== 'ALL' || Boolean(appliedKeyword.trim());
+  const isFiltered =
+    statusTab !== 'ALL' ||
+    Boolean((appliedFilters.name ?? '').trim()) ||
+    Boolean((appliedFilters.description ?? '').trim());
 
   const reorder = useListReorder<ContactFormTemplate, string>({
     items: sortedTemplates,
@@ -337,10 +347,16 @@ export default function FormTemplateManagement() {
 
   const filterFields: ListSearchField[] = [
     {
-      name: 'keyword',
-      label: 'Từ khóa',
+      name: 'name',
+      label: 'Tên mẫu đơn',
       type: 'text',
-      placeholder: 'Tìm kiếm theo tên mẫu đơn, mô tả...',
+      placeholder: 'Tìm theo tên mẫu đơn...',
+    },
+    {
+      name: 'description',
+      label: 'Mô tả',
+      type: 'text',
+      placeholder: 'Tìm theo mô tả mẫu đơn...',
     },
   ];
 
@@ -450,19 +466,19 @@ export default function FormTemplateManagement() {
         onChange={(name, value) => setFilterValues((prev) => ({ ...prev, [name]: value }))}
         onSearch={() => {
           clearSelection();
-          setAppliedKeyword(filterValues.keyword ?? '');
+          setAppliedFilters({ ...filterValues });
           setPage(1);
         }}
         onReset={() => {
           clearSelection();
-          setFilterValues({ keyword: '' });
-          setAppliedKeyword('');
+          setFilterValues({ name: '', description: '' });
+          setAppliedFilters({ name: '', description: '' });
           setPage(1);
         }}
         collapsed={searchCollapsed}
         onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
-        compactFieldName="keyword"
-        compactPlaceholder="Tìm kiếm theo tên mẫu đơn, mô tả..."
+        compactFieldName="name"
+        compactPlaceholder="Tìm kiếm theo tên mẫu đơn..."
       />
 
       <ListDataGrid

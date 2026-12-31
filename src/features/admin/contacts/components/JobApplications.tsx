@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AlertCircle, FileText, Reply, RotateCcw, Trash2 } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -49,16 +50,25 @@ const STATUS_CONFIG: Record<string, { label: string }> = {
   replied: { label: 'Đã phản hồi' },
 };
 
-const EMPTY_APP_FILTERS = {
-  search: '',
-  status: 'ALL',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyAppFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    search: '',
+    position: '',
+    status: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
-const EMPTY_CATEGORY_FILTERS = {
-  name: '',
-};
+function createEmptyCategoryFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    fromDate,
+    toDate,
+  };
+}
 
 function getStatus(application: JobApplication) {
   return application.status?.toLowerCase() || 'new';
@@ -95,18 +105,21 @@ export default function JobApplications({
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [appFilterValues, setAppFilterValues] = useState<Record<string, string>>(EMPTY_APP_FILTERS);
+  const [appFilterValues, setAppFilterValues] =
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [appliedAppFilters, setAppliedAppFilters] =
-    useState<Record<string, string>>(EMPTY_APP_FILTERS);
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [categoryFilterValues, setCategoryFilterValues] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
-  const [appliedCategoryFilters, setAppliedCategoryFilters] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [categoryFilterValues, setCategoryFilterValues] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
+  const [appliedCategoryFilters, setAppliedCategoryFilters] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
   const [categoryPage, setCategoryPage] = useState(1);
   const [categoryPageSize, setCategoryPageSize] = useState(10);
 
@@ -201,6 +214,7 @@ export default function JobApplications({
         page,
         size: pageSize,
         search: appliedAppFilters.search ?? '',
+        position: appliedAppFilters.position?.trim() || undefined,
         status: appliedAppFilters.status ?? 'ALL',
         fromDate: appliedAppFilters.fromDate ?? '',
         toDate: appliedAppFilters.toDate ?? '',
@@ -251,7 +265,16 @@ export default function JobApplications({
 
   const filteredCategories = useMemo(() => {
     const keyword = (appliedCategoryFilters.name ?? '').trim().toLowerCase();
-    return categories.filter((cat) => !keyword || cat.categoryName.toLowerCase().includes(keyword));
+    const fromDate = appliedCategoryFilters.fromDate ?? '';
+    const toDate = appliedCategoryFilters.toDate ?? '';
+
+    return categories.filter((cat) => {
+      const matchesName = !keyword || cat.categoryName.toLowerCase().includes(keyword);
+      const createdDate = cat.createdAt ? cat.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return matchesName && matchesFromDate && matchesToDate;
+    });
   }, [appliedCategoryFilters, categories]);
 
   const categoryTotalPages = Math.max(1, Math.ceil(filteredCategories.length / categoryPageSize));
@@ -568,7 +591,13 @@ export default function JobApplications({
   ];
 
   const appFilterFields: ListSearchField[] = [
-    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email...' },
+    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email, SĐT...' },
+    {
+      name: 'position',
+      label: 'Vị trí ứng tuyển',
+      type: 'text',
+      placeholder: 'Nhập vị trí...',
+    },
     {
       name: 'status',
       label: 'Trạng thái',
@@ -596,6 +625,18 @@ export default function JobApplications({
 
   const categoryFilterFields: ListSearchField[] = [
     { name: 'name', label: 'Tên danh mục', type: 'text', placeholder: 'Tìm kiếm theo tên...' },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: categoryFilterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: categoryFilterValues.fromDate || undefined,
+    },
   ];
 
   const extraActions: ListExtraAction[] = isApplicationsTab
@@ -733,12 +774,14 @@ export default function JobApplications({
         onReset={() => {
           clearSelection();
           if (isApplicationsTab) {
-            setAppFilterValues(EMPTY_APP_FILTERS);
-            setAppliedAppFilters(EMPTY_APP_FILTERS);
+            const nextFilters = createEmptyAppFilters();
+            setAppFilterValues(nextFilters);
+            setAppliedAppFilters(nextFilters);
             setPage(1);
           } else {
-            setCategoryFilterValues(EMPTY_CATEGORY_FILTERS);
-            setAppliedCategoryFilters(EMPTY_CATEGORY_FILTERS);
+            const nextFilters = createEmptyCategoryFilters();
+            setCategoryFilterValues(nextFilters);
+            setAppliedCategoryFilters(nextFilters);
             setCategoryPage(1);
           }
         }}

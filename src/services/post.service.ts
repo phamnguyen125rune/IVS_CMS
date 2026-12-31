@@ -21,6 +21,7 @@ export class PostService {
     const params = new URLSearchParams({ page: String(page), size: String(size) });
 
     if (filter.keyword?.trim()) params.set('keyword', filter.keyword.trim());
+    if (filter.title?.trim()) params.set('title', filter.title.trim());
     if (filter.status) params.set('status', filter.status);
     if (filter.reviewAction) params.set('reviewAction', filter.reviewAction);
     if (filter.categoryId) params.set('categoryId', String(filter.categoryId));

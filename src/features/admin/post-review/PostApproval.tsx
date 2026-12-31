@@ -5,12 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle, Globe, XCircle } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
   ListPagination,
   ListSearchFilters,
-  ListTabs,
   type ListDataGridColumn,
   type ListExtraAction,
   type ListSearchField,
@@ -29,7 +29,9 @@ import {
   type BadgeVariant,
 } from '@/components/ui';
 import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
+import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
+import type { PostCategory } from '@/types/category.type';
 import type {
   PostReviewAction,
   ResPostDTO,
@@ -41,15 +43,16 @@ import { sanitizeHtmlContent } from '@/utils/sanitize';
 import { usePostPermissions } from '../posts/hooks/usePostPermissions';
 import { POST_STATUS_CONFIG } from '../posts/post.constants';
 
-type ReviewTab = Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
+type ReviewFilterStatus = 'ALL' | Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
 type OpenModal = 'preview' | 'reject' | null;
 
 const BULK_REVIEW_CONCURRENCY = 10;
 
-const REVIEW_TABS: Array<{ key: ReviewTab; label: string }> = [
-  { key: 'PENDING', label: 'Chờ duyệt' },
-  { key: 'APPROVED', label: 'Đã duyệt' },
-  { key: 'REJECTED', label: 'Từ chối' },
+const REVIEW_STATUS_OPTIONS: Array<{ value: ReviewFilterStatus; label: string }> = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Chờ duyệt' },
+  { value: 'APPROVED', label: 'Đã duyệt' },
+  { value: 'REJECTED', label: 'Từ chối' },
 ];
 
 const REVIEW_ACTION_LABEL: Record<PostReviewAction, string> = {
@@ -68,6 +71,18 @@ function reviewerName(review?: ResPostReviewDTO | null) {
   return review?.reviewerName || review?.reviewer?.fullName || '—';
 }
 
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    title: '',
+    reviewStatus: 'ALL',
+    categoryId: '',
+    authorName: '',
+    fromDate,
+    toDate,
+  };
+}
+
 export default function PostApproval() {
   const toast = useToast();
   const requestId = useRef(0);
@@ -77,9 +92,10 @@ export default function PostApproval() {
     error: permissionsError,
   } = usePostPermissions();
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
-  const [activeTab, setActiveTab] = useState<ReviewTab>('PENDING');
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({ keyword: '' });
-  const [appliedKeyword, setAppliedKeyword] = useState('');
+  const [categories, setCategories] = useState<PostCategory[]>([]);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(createEmptyFilters);
+  const activeReviewStatus = (appliedFilters.reviewStatus || 'ALL') as ReviewFilterStatus;
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
@@ -120,8 +136,16 @@ export default function PostApproval() {
     try {
       const response = await postService.getPosts(
         {
-          ...(activeTab === 'PENDING' ? { status: 'PENDING' } : { reviewAction: activeTab }),
-          keyword: appliedKeyword.trim() || undefined,
+          ...(activeReviewStatus === 'ALL'
+            ? { reviewAction: 'ALL' }
+            : activeReviewStatus === 'PENDING'
+              ? { status: 'PENDING' }
+              : { reviewAction: activeReviewStatus }),
+          title: (appliedFilters.title ?? '').trim() || undefined,
+          categoryId: appliedFilters.categoryId ? Number(appliedFilters.categoryId) : undefined,
+          authorName: appliedFilters.authorName.trim() || undefined,
+          fromDate: appliedFilters.fromDate || undefined,
+          toDate: appliedFilters.toDate || undefined,
         },
         page,
         pageSize
@@ -151,8 +175,8 @@ export default function PostApproval() {
       if (currentRequest === requestId.current) setLoading(false);
     }
   }, [
-    activeTab,
-    appliedKeyword,
+    activeReviewStatus,
+    appliedFilters,
     page,
     pageSize,
     permissions.reviewView,
@@ -161,17 +185,18 @@ export default function PostApproval() {
   ]);
 
   useEffect(() => {
+    void categoryService
+      .getAllCategories()
+      .then((data) => setCategories(data || []))
+      .catch(() => setCategories([]));
+  }, []);
+
+  useEffect(() => {
     void fetchPosts();
   }, [fetchPosts]);
 
   function clearSelection() {
     setSelectedIds([]);
-  }
-
-  function handleTabChange(nextTab: string) {
-    clearSelection();
-    setActiveTab(nextTab as ReviewTab);
-    setPage(1);
   }
 
   function togglePageSelection(checked: boolean) {
@@ -322,19 +347,17 @@ export default function PostApproval() {
       return false;
     }
     if (action === 'approve' || action === 'approve-publish') {
-      if (activeTab !== 'PENDING') {
-        toast.warning('Chỉ có thể duyệt các bài viết ở tab Chờ duyệt.');
+      if (!selectedPosts.every((post) => post.status === 'PENDING')) {
+        toast.warning('Chỉ có thể duyệt các bài viết đang ở trạng thái Chờ duyệt.');
         return false;
       }
       return true;
     }
-    const canReject =
-      activeTab === 'PENDING' ||
-      (activeTab === 'APPROVED' && selectedPosts.every((post) => post.status === 'APPROVED'));
+    const canReject = selectedPosts.every(
+      (post) => post.status === 'PENDING' || post.status === 'APPROVED'
+    );
     if (!canReject) {
-      toast.warning(
-        'Chỉ có thể từ chối bài viết ở tab Chờ duyệt hoặc các bài còn ở trạng thái Đã duyệt.'
-      );
+      toast.warning('Chỉ có thể từ chối bài viết đang ở trạng thái Chờ duyệt hoặc Đã duyệt.');
       return false;
     }
     return true;
@@ -354,50 +377,15 @@ export default function PostApproval() {
       key: 'title',
       header: 'Tiêu đề',
       align: 'left',
-      className: 'min-w-[220px]',
+      className: 'w-[460px] min-w-[440px]',
       render: (post) => (
         <div className="min-w-0">
-          <div className="truncate font-medium text-text" title={post.title}>
-            {post.title}
-          </div>
-          <div className="mt-0.5 truncate text-xs text-text-muted" title={post.slug}>
-            {post.slug}
+          <div className="whitespace-normal break-words font-medium text-text">{post.title}</div>
+          <div className="mt-0.5 whitespace-normal break-words text-xs text-text-muted">
+            {post.category?.name || '—'}
           </div>
         </div>
       ),
-    },
-    {
-      key: 'category',
-      header: 'Danh mục',
-      align: 'left',
-      className: 'w-36',
-      render: (post) => (
-        <span className="block truncate text-text-secondary">{post.category?.name || '—'}</span>
-      ),
-    },
-    {
-      key: 'author',
-      header: 'Tác giả',
-      align: 'left',
-      className: 'w-32',
-      render: (post) => (
-        <span className="block truncate text-text-secondary">{post.author?.name || '—'}</span>
-      ),
-    },
-    {
-      key: 'reviewResult',
-      header: 'Kết quả kiểm duyệt',
-      align: 'center',
-      className: 'w-36',
-      nowrap: true,
-      render: (post) => {
-        const latest = post.latestReview;
-        return latest ? (
-          <span className="text-text-secondary">{REVIEW_ACTION_LABEL[latest.action]}</span>
-        ) : (
-          <span className="text-text-muted">Chưa có</span>
-        );
-      },
     },
     {
       key: 'postStatus',
@@ -411,10 +399,21 @@ export default function PostApproval() {
       },
     },
     {
+      key: 'author',
+      header: 'Tác giả',
+      align: 'left',
+      className: 'w-36',
+      render: (post) => (
+        <span className="block truncate text-text-secondary" title={post.author?.name || ''}>
+          {post.author?.name || '—'}
+        </span>
+      ),
+    },
+    {
       key: 'reviewer',
       header: 'Người kiểm duyệt / Thời gian',
       align: 'left',
-      className: 'w-44',
+      className: 'w-48',
       render: (post) => {
         const latest = post.latestReview;
         return (
@@ -432,15 +431,27 @@ export default function PostApproval() {
       },
     },
     {
+      key: 'reviewResult',
+      header: 'Kết quả kiểm duyệt',
+      align: 'center',
+      className: 'w-36',
+      nowrap: true,
+      render: (post) => {
+        const latest = post.latestReview;
+        return latest ? (
+          <span className="text-text-secondary">{REVIEW_ACTION_LABEL[latest.action]}</span>
+        ) : (
+          <span className="text-text-muted">Chưa có</span>
+        );
+      },
+    },
+    {
       key: 'comment',
-      header: 'Ghi chú / Lý do',
+      header: 'Ghi chú',
       align: 'left',
-      className: 'min-w-[160px]',
+      className: 'min-w-[260px]',
       render: (post) => (
-        <span
-          className="block truncate text-text-secondary"
-          title={post.latestReview?.comment || ''}
-        >
+        <span className="block whitespace-normal break-words text-text-secondary">
           {post.latestReview?.comment || '—'}
         </span>
       ),
@@ -449,10 +460,49 @@ export default function PostApproval() {
 
   const filterFields: ListSearchField[] = [
     {
-      name: 'keyword',
-      label: 'Từ khóa',
+      name: 'title',
+      label: 'Tiêu đề',
       type: 'text',
-      placeholder: 'Tìm tiêu đề, slug hoặc tóm tắt...',
+      placeholder: 'Tìm theo tiêu đề bài viết...',
+    },
+    {
+      name: 'reviewStatus',
+      label: 'Trạng thái kiểm duyệt',
+      type: 'select',
+      options: REVIEW_STATUS_OPTIONS.map((option) => ({
+        value: option.value,
+        label: option.label,
+      })),
+    },
+    {
+      name: 'categoryId',
+      label: 'Danh mục',
+      type: 'select',
+      options: [
+        { value: '', label: 'Tất cả danh mục' },
+        ...categories.map((category) => ({
+          value: String(category.categoryId),
+          label: category.categoryName,
+        })),
+      ],
+    },
+    {
+      name: 'authorName',
+      label: 'Tác giả',
+      type: 'text',
+      placeholder: 'Nhập tên tác giả...',
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: filterValues.fromDate || undefined,
     },
   ];
 
@@ -495,9 +545,10 @@ export default function PostApproval() {
     },
   ];
 
+  const previewCanApprove = permissions.reviewCreate && previewPost?.status === 'PENDING';
   const previewCanReject =
     permissions.reviewCreate &&
-    (activeTab === 'PENDING' || (activeTab === 'APPROVED' && previewPost?.status === 'APPROVED'));
+    (previewPost?.status === 'PENDING' || previewPost?.status === 'APPROVED');
 
   return (
     <ListPage>
@@ -543,30 +594,23 @@ export default function PostApproval() {
       <ListSearchFilters
         fields={filterFields}
         values={filterValues}
-        tabs={
-          <ListTabs
-            label="Lọc theo kết quả kiểm duyệt"
-            activeTab={activeTab}
-            onChange={handleTabChange}
-            tabs={REVIEW_TABS}
-          />
-        }
         onChange={(name, value) => setFilterValues((current) => ({ ...current, [name]: value }))}
         onSearch={() => {
           clearSelection();
-          setAppliedKeyword(filterValues.keyword ?? '');
+          setAppliedFilters({ ...filterValues });
           setPage(1);
         }}
         onReset={() => {
+          const nextFilters = createEmptyFilters();
           clearSelection();
-          setFilterValues({ keyword: '' });
-          setAppliedKeyword('');
+          setFilterValues(nextFilters);
+          setAppliedFilters(nextFilters);
           setPage(1);
         }}
         collapsed={searchCollapsed}
         onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
-        compactFieldName="keyword"
-        compactPlaceholder="Tìm tiêu đề, slug hoặc tóm tắt..."
+        compactFieldName="title"
+        compactPlaceholder="Tìm theo tiêu đề bài viết..."
       />
 
       {permissions.reviewView && !permissionsError ? (
@@ -579,7 +623,7 @@ export default function PostApproval() {
             emptyText="Không có bài viết phù hợp."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="1220px"
+            minWidth="1480px"
             onToggleRow={(postId) => {
               const id = Number(postId);
               setSelectedIds((current) => {
@@ -626,61 +670,58 @@ export default function PostApproval() {
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {!detailLoading &&
-                previewPost &&
-                permissions.reviewCreate &&
-                (activeTab === 'PENDING' || previewCanReject) && (
-                  <>
-                    {activeTab === 'PENDING' && (
-                      <>
-                        <Button
-                          type="button"
-                          size="compact"
-                          loading={busy}
-                          onClick={async () => {
-                            const ok = await approvePosts([previewPost], false);
-                            if (ok) {
-                              setOpenModal(null);
-                              setPreviewPost(null);
-                            }
-                          }}
-                          style={LIST_BUTTON_STYLES.success}
-                          className="hover:brightness-90"
-                        >
-                          Duyệt bài viết
-                        </Button>
-                        {permissions.update && (
-                          <Button
-                            type="button"
-                            size="compact"
-                            disabled={busy}
-                            onClick={() => {
-                              setOpenModal(null);
-                              setPublishTargets([previewPost as ResPostListDTO]);
-                            }}
-                            style={LIST_BUTTON_STYLES.primary}
-                            className="hover:brightness-90"
-                          >
-                            Duyệt & xuất bản ngay
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    {previewCanReject && (
+              {!detailLoading && previewPost && (previewCanApprove || previewCanReject) && (
+                <>
+                  {previewCanApprove && (
+                    <>
                       <Button
                         type="button"
                         size="compact"
-                        variant="danger"
-                        disabled={busy}
-                        onClick={() => startReject([previewPost])}
-                        style={LIST_BUTTON_STYLES.danger}
+                        loading={busy}
+                        onClick={async () => {
+                          const ok = await approvePosts([previewPost], false);
+                          if (ok) {
+                            setOpenModal(null);
+                            setPreviewPost(null);
+                          }
+                        }}
+                        style={LIST_BUTTON_STYLES.success}
                         className="hover:brightness-90"
                       >
-                        Từ chối bài viết
+                        Duyệt bài viết
                       </Button>
-                    )}
-                  </>
-                )}
+                      {permissions.update && (
+                        <Button
+                          type="button"
+                          size="compact"
+                          disabled={busy}
+                          onClick={() => {
+                            setOpenModal(null);
+                            setPublishTargets([previewPost as ResPostListDTO]);
+                          }}
+                          style={LIST_BUTTON_STYLES.primary}
+                          className="hover:brightness-90"
+                        >
+                          Duyệt & xuất bản ngay
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {previewCanReject && (
+                    <Button
+                      type="button"
+                      size="compact"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => startReject([previewPost])}
+                      style={LIST_BUTTON_STYLES.danger}
+                      className="hover:brightness-90"
+                    >
+                      Từ chối bài viết
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
 
             <Button
@@ -826,7 +867,7 @@ export default function PostApproval() {
           </>
         }
       >
-        {activeTab === 'APPROVED' && rejectTargets.some((item) => item.status === 'APPROVED') && (
+        {rejectTargets.some((item) => item.status === 'APPROVED') && (
           <p className="mb-3 rounded-lg bg-warning-light p-3 text-sm text-warning">
             Lượt từ chối này sẽ được ghi mới vào lịch sử kiểm duyệt và đưa bài viết về trạng thái
             REJECTED.

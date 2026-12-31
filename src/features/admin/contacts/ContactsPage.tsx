@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { AlertCircle, CheckCircle, ImagePlus, Reply, RotateCcw, Trash2, X } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -40,16 +41,24 @@ const STATUS_CONFIG: Record<string, { label: string }> = {
   replied: { label: 'Đã phản hồi' },
 };
 
-const EMPTY_FORM_FILTERS = {
-  search: '',
-  status: 'ALL',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyFormFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    search: '',
+    status: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
-const EMPTY_CATEGORY_FILTERS = {
-  name: '',
-};
+function createEmptyCategoryFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    fromDate,
+    toDate,
+  };
+}
 
 function getStatus(contact: FormDetail) {
   return contact.status?.toLowerCase() || 'new';
@@ -69,17 +78,19 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
   const [actionLoading, setActionLoading] = useState(false);
 
   const [formFilterValues, setFormFilterValues] =
-    useState<Record<string, string>>(EMPTY_FORM_FILTERS);
+    useState<Record<string, string>>(createEmptyFormFilters);
   const [appliedFormFilters, setAppliedFormFilters] =
-    useState<Record<string, string>>(EMPTY_FORM_FILTERS);
+    useState<Record<string, string>>(createEmptyFormFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalElements, setTotalElements] = useState(0);
 
-  const [categoryFilterValues, setCategoryFilterValues] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
-  const [appliedCategoryFilters, setAppliedCategoryFilters] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [categoryFilterValues, setCategoryFilterValues] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
+  const [appliedCategoryFilters, setAppliedCategoryFilters] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
   const [categoryPage, setCategoryPage] = useState(1);
   const [categoryPageSize, setCategoryPageSize] = useState(10);
 
@@ -243,7 +254,16 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
   const filteredCategories = useMemo(() => {
     const keyword = (appliedCategoryFilters.name ?? '').trim().toLowerCase();
-    return categories.filter((cat) => !keyword || cat.categoryName.toLowerCase().includes(keyword));
+    const fromDate = appliedCategoryFilters.fromDate ?? '';
+    const toDate = appliedCategoryFilters.toDate ?? '';
+
+    return categories.filter((cat) => {
+      const matchesName = !keyword || cat.categoryName.toLowerCase().includes(keyword);
+      const createdDate = cat.createdAt ? cat.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return matchesName && matchesFromDate && matchesToDate;
+    });
   }, [appliedCategoryFilters, categories]);
 
   const categoryTotalPages = Math.max(1, Math.ceil(filteredCategories.length / categoryPageSize));
@@ -637,6 +657,18 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
   const categoryFilterFields: ListSearchField[] = [
     { name: 'name', label: 'Tên danh mục', type: 'text', placeholder: 'Tìm kiếm theo tên...' },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: categoryFilterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: categoryFilterValues.fromDate || undefined,
+    },
   ];
 
   const extraActions: ListExtraAction[] = isFormsTab
@@ -752,12 +784,14 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
         onReset={() => {
           clearSelection();
           if (isFormsTab) {
-            setFormFilterValues(EMPTY_FORM_FILTERS);
-            setAppliedFormFilters(EMPTY_FORM_FILTERS);
+            const nextFilters = createEmptyFormFilters();
+            setFormFilterValues(nextFilters);
+            setAppliedFormFilters(nextFilters);
             setPage(1);
           } else {
-            setCategoryFilterValues(EMPTY_CATEGORY_FILTERS);
-            setAppliedCategoryFilters(EMPTY_CATEGORY_FILTERS);
+            const nextFilters = createEmptyCategoryFilters();
+            setCategoryFilterValues(nextFilters);
+            setAppliedCategoryFilters(nextFilters);
             setCategoryPage(1);
           }
         }}

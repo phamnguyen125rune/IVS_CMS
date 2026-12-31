@@ -4,12 +4,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Copy, RefreshCw, XCircle } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
+  isValidTime24h,
   ListActionBar,
   ListDataGrid,
   ListPage,
   ListPagination,
   ListSearchFilters,
   ListTabs,
+  validateHttpStatusCode,
+  validatePositiveInteger,
   type ListDataGridColumn,
   type ListExtraAction,
   type ListSearchField,
@@ -34,19 +38,19 @@ const STATUS_TABS: Array<{ key: StatusTab; label: string }> = [
   { key: 'ERRORS', label: 'Lỗi ≥ 400' },
 ];
 
-const EMPTY_FILTERS = {
-  keyword: '',
-  preset: '7d',
-  fromDate: '',
-  fromTime: '',
-  toDate: '',
-  toTime: '',
-};
-
-function isValidTime24h(timeStr: string): boolean {
-  const trimmed = timeStr.trim();
-  if (!trimmed) return true;
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed);
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    keyword: '',
+    entityType: '',
+    action: '',
+    userId: '',
+    statusCode: '',
+    fromDate,
+    fromTime: '',
+    toDate,
+    toTime: '',
+  };
 }
 
 function formatDate(isoString?: string) {
@@ -125,8 +129,8 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<AuditLogSearchResponse | null>(null);
 
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(createEmptyFilters);
   const [statusTab, setStatusTab] = useState<StatusTab>('ALL');
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -139,7 +143,6 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
 
   const buildFilterParams = useCallback(
     (includePagination: boolean): AuditLogFilterParams => {
-      const preset = appliedFilters.preset || '7d';
       const fromYmd = appliedFilters.fromDate || '';
       const toYmd = appliedFilters.toDate || '';
       const fromTime = (appliedFilters.fromTime || '').trim();
@@ -150,31 +153,38 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       let fromDateParam: string | undefined;
       let toDateParam: string | undefined;
 
-      if (preset === 'custom') {
-        if (fromYmd) {
-          if (fromTime && isValidTime24h(fromTime) && fromTime !== '00:00') {
-            fromParam = `${fromYmd}T${fromTime}:00`;
-          } else {
-            fromDateParam = fromYmd;
-          }
+      if (fromYmd) {
+        if (fromTime && isValidTime24h(fromTime) && fromTime !== '00:00') {
+          fromParam = `${fromYmd}T${fromTime}:00`;
+        } else {
+          fromDateParam = fromYmd;
         }
-        if (toYmd) {
-          if (toTime && isValidTime24h(toTime) && toTime !== '00:00' && toTime !== '23:59') {
-            toParam = `${toYmd}T${toTime}:00`;
-          } else {
-            toDateParam = toYmd;
-          }
+      }
+      if (toYmd) {
+        if (toTime && isValidTime24h(toTime) && toTime !== '00:00' && toTime !== '23:59') {
+          toParam = `${toYmd}T${toTime}:00`;
+        } else {
+          toDateParam = toYmd;
         }
       }
 
+      const rawUserId = (appliedFilters.userId || '').trim();
+      const parsedUserId = rawUserId && /^\d+$/.test(rawUserId) ? Number(rawUserId) : undefined;
+      const rawStatusCode = (appliedFilters.statusCode || '').trim();
+      const parsedStatusCode =
+        rawStatusCode && /^\d+$/.test(rawStatusCode) ? Number(rawStatusCode) : undefined;
+
       return {
         ...(includePagination ? { page, size: pageSize } : {}),
-        preset: preset !== 'custom' ? preset : undefined,
         from: fromParam,
         to: toParam,
         fromDate: fromDateParam,
         toDate: toDateParam,
         keyword: (appliedFilters.keyword || '').trim() || undefined,
+        entityType: (appliedFilters.entityType || '').trim() || undefined,
+        action: (appliedFilters.action || '').trim() || undefined,
+        userId: parsedUserId,
+        statusCode: parsedStatusCode,
         statusGroup: statusTab !== 'ALL' ? statusTab : undefined,
       };
     },
@@ -225,48 +235,20 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
   }
 
   function handleUpdateFilter(name: string, value: string) {
-    setFilterValues((current) => {
-      const next = { ...current, [name]: value };
-      if (
-        (name === 'fromDate' || name === 'toDate' || name === 'fromTime' || name === 'toTime') &&
-        value
-      ) {
-        next.preset = 'custom';
-      }
-      if (name === 'preset' && value !== 'custom') {
-        next.fromDate = '';
-        next.toDate = '';
-        next.fromTime = '';
-        next.toTime = '';
-      }
-      return next;
-    });
+    setFilterValues((current) => ({ ...current, [name]: value }));
   }
 
   function handleSearch() {
-    const fromTime = (filterValues.fromTime || '').trim();
-    const toTime = (filterValues.toTime || '').trim();
-    if (!isValidTime24h(fromTime) || !isValidTime24h(toTime)) {
-      toast.warning('Định dạng giờ không hợp lệ (HH:mm, ví dụ 09:30).');
-      return;
-    }
-    if (
-      filterValues.fromDate &&
-      filterValues.toDate &&
-      filterValues.fromDate > filterValues.toDate
-    ) {
-      toast.warning('Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.');
-      return;
-    }
     clearSelection();
     setAppliedFilters({ ...filterValues });
     setPage(1);
   }
 
   function handleReset() {
+    const nextFilters = createEmptyFilters();
     clearSelection();
-    setFilterValues(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    setFilterValues(nextFilters);
+    setAppliedFilters(nextFilters);
     setStatusTab('ALL');
     setPage(1);
   }
@@ -383,16 +365,30 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       placeholder: 'Tìm theo thao tác hoặc thực thể...',
     },
     {
-      name: 'preset',
-      label: 'Khoảng thời gian',
-      type: 'select',
-      options: [
-        { value: '1h', label: '1 giờ qua' },
-        { value: '24h', label: '24 giờ qua' },
-        { value: '7d', label: '7 ngày qua' },
-        { value: '30d', label: '30 ngày qua' },
-        { value: 'custom', label: 'Tùy chỉnh' },
-      ],
+      name: 'entityType',
+      label: 'Thực thể',
+      type: 'text',
+      placeholder: 'Ví dụ: POST, USER, MEDIA...',
+    },
+    {
+      name: 'action',
+      label: 'Hành động',
+      type: 'text',
+      placeholder: 'Ví dụ: CREATE, UPDATE, DELETE...',
+    },
+    {
+      name: 'userId',
+      label: 'ID người thực hiện',
+      type: 'text',
+      placeholder: 'Ví dụ: 1',
+      validate: (value) => validatePositiveInteger(value, 'ID người thực hiện'),
+    },
+    {
+      name: 'statusCode',
+      label: 'Mã HTTP',
+      type: 'text',
+      placeholder: 'Ví dụ: 200, 404, 500...',
+      validate: validateHttpStatusCode,
     },
     {
       name: 'fromDate',

@@ -5,9 +5,11 @@ import { useToast } from '@/components/ui';
 import { apiFetch } from '@/utils/api-client';
 import { Media, MediaResponse } from '@/types/media.type';
 import { isVideo } from '@/features/admin/media/utils/media-file';
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_DELETE_VIDEO = 2;
+import {
+  MAX_DELETE_VIDEO,
+  MAX_MEDIA_FILE_SIZE_BYTES,
+  MAX_MEDIA_FILE_SIZE_MB,
+} from '../media.constants';
 
 export function useMedia() {
   const toast = useToast();
@@ -55,7 +57,7 @@ export function useMedia() {
     const oversizedFiles: File[] = [];
 
     files.forEach((file) => {
-      if (file.size > MAX_FILE_SIZE) {
+      if (file.size > MAX_MEDIA_FILE_SIZE_BYTES) {
         oversizedFiles.push(file);
       } else {
         validFiles.push(file);
@@ -64,7 +66,7 @@ export function useMedia() {
 
     if (oversizedFiles.length > 0 && validFiles.length === 0) {
       toast.warning(
-        `Các file sau vượt quá giới hạn 10MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
+        `Các file sau vượt quá giới hạn ${MAX_MEDIA_FILE_SIZE_MB}MB:\n\n${oversizedFiles.map((file) => file.name).join('\n')}`
       );
     }
 
@@ -86,7 +88,7 @@ export function useMedia() {
       await loadMedia(search, fileFilter);
       const skippedFilesMessage =
         oversizedFiles.length > 0
-          ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn 10MB.`
+          ? ` Đã bỏ qua ${oversizedFiles.length} file vượt giới hạn ${MAX_MEDIA_FILE_SIZE_MB}MB.`
           : '';
       toast.success(`Đã tải lên ${validFiles.length} file thành công.${skippedFilesMessage}`);
     } catch (error) {
