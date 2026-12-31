@@ -1,107 +1,78 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, ChevronUp, LogIn, MessageSquare, Send } from 'lucide-react';
+import { ChevronDown, ChevronUp, Edit2, LogIn, MessageSquare, Send, Trash2 } from 'lucide-react';
 
-import { commentService } from '@/services/comment.service';
 import type { ResCommentDTO } from '@/types/comment.type';
 import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
+
+import { COMMENTS_PAGE_SIZE, usePostComments } from '../hooks/usePostComments';
 
 interface PostCommentsProps {
   postId: number;
   allowComments?: boolean;
 }
 
-const PAGE_SIZE = 5;
 const MAX_VISUAL_DEPTH = 3;
 
 export default function PostComments({ postId, allowComments = true }: PostCommentsProps) {
   const pathname = usePathname();
-  const [comments, setComments] = useState<ResCommentDTO[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [expandedReplies, setExpandedReplies] = useState<Record<number, boolean>>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [commentText, setCommentText] = useState('');
-  const [replyTo, setReplyTo] = useState<ResCommentDTO | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
 
-  const loadComments = useCallback(
-    async (targetPage = 0, append = false) => {
-      if (append) {
-        setLoadingMore(true);
-      }
-      try {
-        const data = await commentService.getPostComments(
-          postId,
-          'approved',
-          targetPage,
-          PAGE_SIZE
-        );
-        const list = Array.isArray(data) ? data : [];
-        setComments((prev) => (append ? [...prev, ...list] : list));
-        setPage(targetPage);
-        setHasMore(list.length === PAGE_SIZE);
-      } catch {
-        if (!append) setComments([]);
-        setHasMore(false);
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [postId]
-  );
+  const {
+    comments,
+    loading,
+    loadingMore,
+    page,
+    hasMore,
+    expandedReplies,
+    isAuthenticated,
+    currentUserId,
+    commentText,
+    replyTo,
+    editingId,
+    editingText,
+    actionBusyId,
+    submitting,
+    notice,
+    error,
+    setCommentText,
+    setReplyTo,
+    setEditingText,
+    loadComments,
+    handleSaveEdit,
+    handleDeleteComment,
+    handleSubmit,
+    toggleReplies,
+    startEdit,
+    cancelEdit,
+  } = usePostComments(postId);
 
   useEffect(() => {
-    void loadComments(0, false);
-    fetch('/api/v1/permissions/check', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apiLink: 'post', actionName: 'VIEW' }),
-      cache: 'no-store',
-    })
-      .then((res) => setIsAuthenticated(res.ok))
-      .catch(() => setIsAuthenticated(false));
-  }, [loadComments]);
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+      }
+    };
+  }, []);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const text = commentText.trim();
-    if (!text || submitting) return;
-
-    setSubmitting(true);
-    setError('');
-    setNotice('');
-    try {
-      await commentService.createComment({
-        postId,
-        parentId: replyTo?.commentId,
-        commentText: text,
-      });
-      setCommentText('');
-      setReplyTo(null);
-      setNotice('Bình luận của bạn đã được gửi và đang chờ duyệt.');
-      await loadComments();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể gửi bình luận.');
-    } finally {
-      setSubmitting(false);
+  const handleReplyClick = (item: ResCommentDTO) => {
+    setReplyTo(item);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
     }
+    focusTimerRef.current = window.setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 150);
   };
 
   const locale = pathname?.split('/')[1] || 'vi';
   const loginHref = `/${locale}/dang-nhap?callbackUrl=${encodeURIComponent(pathname || `/${locale}/bai-viet`)}`;
-
-  const toggleReplies = (commentId: number) => {
-    setExpandedReplies((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
-  };
 
   const renderComment = (item: ResCommentDTO, depth = 0) => {
     const replies = item.replies ?? [];
@@ -129,28 +100,73 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                 <span className="text-sm font-semibold text-text">
                   {item.author?.fullName || 'Người dùng'}
                 </span>
-                {item.status === 'pending' && (
-                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600">
-                    Đang chờ duyệt
-                  </span>
-                )}
               </div>
               <time className="text-xs text-text-muted">{formatPostDateTime(item.createdAt)}</time>
             </div>
 
-            <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">
-              {item.commentText}
-            </p>
+            {editingId === item.commentId ? (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  value={editingText}
+                  onChange={(e) => setEditingText(e.target.value)}
+                  rows={2}
+                  aria-label="Nội dung chỉnh sửa bình luận"
+                  className="w-full rounded-lg border border-border bg-surface p-2 text-sm text-text outline-none focus:border-blue-500"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={actionBusyId === item.commentId || !editingText.trim()}
+                    onClick={() => void handleSaveEdit(item.commentId)}
+                    className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {actionBusyId === item.commentId ? 'Đang lưu...' : 'Lưu'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="rounded-lg border border-border px-3 py-1 text-xs font-medium text-text-muted hover:text-text"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">
+                {item.commentText}
+              </p>
+            )}
 
             <div className="mt-2 flex flex-wrap items-center gap-4">
               {isAuthenticated && allowComments && (
                 <button
                   type="button"
-                  onClick={() => setReplyTo(item)}
+                  onClick={() => handleReplyClick(item)}
                   className="text-xs font-medium text-blue-600 hover:underline"
                 >
                   Trả lời
                 </button>
+              )}
+              {currentUserId !== null && item.author?.userId === currentUserId && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(item)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text"
+                  >
+                    <Edit2 size={12} />
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusyId === item.commentId}
+                    onClick={() => void handleDeleteComment(item.commentId)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                  >
+                    <Trash2 size={12} />
+                    Xóa
+                  </button>
+                </>
               )}
               {replies.length > 0 && (
                 <button
@@ -203,6 +219,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
         </div>
       ) : (
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
           className="mb-6 space-y-3 rounded-xl border border-border bg-surface-secondary p-4"
         >
@@ -217,6 +234,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
             </div>
           )}
           <textarea
+            ref={textareaRef}
             value={commentText}
             onChange={(event) => setCommentText(event.target.value)}
             rows={3}
@@ -224,7 +242,11 @@ export default function PostComments({ postId, allowComments = true }: PostComme
             className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none focus:border-blue-500"
             required
           />
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-xs text-red-600">
+              {error}
+            </p>
+          )}
           {notice && <p className="text-xs font-medium text-emerald-600">{notice}</p>}
           <div className="flex justify-end">
             <button
@@ -246,7 +268,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
           <div className="divide-y divide-border">
             {comments.map((item) => renderComment(item))}
           </div>
-          {(hasMore || comments.length > PAGE_SIZE) && (
+          {(hasMore || comments.length > COMMENTS_PAGE_SIZE) && (
             <div className="mt-4 flex items-center gap-4">
               {hasMore && (
                 <button
@@ -258,7 +280,7 @@ export default function PostComments({ postId, allowComments = true }: PostComme
                   {loadingMore ? 'Đang tải...' : 'Xem thêm bình luận'}
                 </button>
               )}
-              {comments.length > PAGE_SIZE && (
+              {comments.length > COMMENTS_PAGE_SIZE && (
                 <button
                   type="button"
                   onClick={() => void loadComments(0, false)}

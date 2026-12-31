@@ -2,11 +2,36 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle, Eye, Globe, Search, XCircle } from 'lucide-react';
+import { CheckCircle, Globe, XCircle } from 'lucide-react';
 
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import Modal from '@/components/ui/Modal';
+import {
+  getDefaultDateRange,
+  ListActionBar,
+  ListDataGrid,
+  ListPage,
+  ListPagination,
+  ListSearchFilters,
+  type ListDataGridColumn,
+  type ListExtraAction,
+  type ListSearchField,
+} from '@/components/admin/list-management';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  Modal,
+  Skeleton,
+  SkeletonGroup,
+  Textarea,
+  useToast,
+  type BadgeVariant,
+} from '@/components/ui';
+import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
+import { categoryService } from '@/services/category.service';
 import { postService } from '@/services/post.service';
+import type { PostCategory } from '@/types/category.type';
 import type {
   PostReviewAction,
   ResPostDTO,
@@ -14,15 +39,17 @@ import type {
   ResPostReviewDTO,
 } from '@/types/post.type';
 import { sanitizeHtmlContent } from '@/utils/sanitize';
-import { formatPostDateTime } from '@/features/posts/shared/utils/post-view';
 
 import { usePostPermissions } from '../posts/hooks/usePostPermissions';
 import { POST_STATUS_CONFIG } from '../posts/post.constants';
 
-type ReviewTab = Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
+type ReviewFilterStatus = 'ALL' | Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
 type OpenModal = 'preview' | 'reject' | null;
 
-const REVIEW_TABS: Array<{ value: ReviewTab; label: string }> = [
+const BULK_REVIEW_CONCURRENCY = 10;
+
+const REVIEW_STATUS_OPTIONS: Array<{ value: ReviewFilterStatus; label: string }> = [
+  { value: 'ALL', label: 'Tất cả' },
   { value: 'PENDING', label: 'Chờ duyệt' },
   { value: 'APPROVED', label: 'Đã duyệt' },
   { value: 'REJECTED', label: 'Từ chối' },
@@ -34,11 +61,30 @@ const REVIEW_ACTION_LABEL: Record<PostReviewAction, string> = {
   REJECTED: 'Từ chối',
 };
 
+const REVIEW_BADGE_VARIANTS: Record<PostReviewAction, BadgeVariant> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'error',
+};
+
 function reviewerName(review?: ResPostReviewDTO | null) {
   return review?.reviewerName || review?.reviewer?.fullName || '—';
 }
 
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    title: '',
+    reviewStatus: 'ALL',
+    categoryId: '',
+    authorName: '',
+    fromDate,
+    toDate,
+  };
+}
+
 export default function PostApproval() {
+  const toast = useToast();
   const requestId = useRef(0);
   const {
     permissions,
@@ -46,28 +92,38 @@ export default function PostApproval() {
     error: permissionsError,
   } = usePostPermissions();
   const [posts, setPosts] = useState<ResPostListDTO[]>([]);
-  const [activeTab, setActiveTab] = useState<ReviewTab>('PENDING');
-  const [keyword, setKeyword] = useState('');
+  const [categories, setCategories] = useState<PostCategory[]>([]);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>(createEmptyFilters);
+  const activeReviewStatus = (appliedFilters.reviewStatus || 'ALL') as ReviewFilterStatus;
+  const [searchCollapsed, setSearchCollapsed] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
   const [openModal, setOpenModal] = useState<OpenModal>(null);
-  const [selectedPost, setSelectedPost] = useState<ResPostListDTO | ResPostDTO | null>(null);
+  const [previewPost, setPreviewPost] = useState<ResPostListDTO | ResPostDTO | null>(null);
   const [reviewHistory, setReviewHistory] = useState<ResPostReviewDTO[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [rejectTargets, setRejectTargets] = useState<Array<ResPostListDTO | ResPostDTO>>([]);
   const [rejectComment, setRejectComment] = useState('');
   const [rejectError, setRejectError] = useState('');
-  const [publishConfirmation, setPublishConfirmation] = useState<ResPostListDTO | null>(null);
-  const pageSize = 10;
+  const [publishTargets, setPublishTargets] = useState<ResPostListDTO[] | null>(null);
 
-  const showToast = (message: string, type: 'success' | 'error') => {
-    setToast({ message, type });
-    window.setTimeout(() => setToast(null), 3000);
-  };
+  const permissionsReady = !permissionsLoading && !permissionsError;
+  const visibleIds = new Set(posts.map((item) => item.id));
+  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
+  const selectedPosts = posts.filter((item) => validSelectedIds.includes(item.id));
+
+  useAdminPageHeader({
+    title: 'Quản lý kiểm duyệt',
+    description: `${total.toLocaleString('vi-VN')} bài viết phù hợp · trạng thái bài viết và kết quả kiểm duyệt được hiển thị riêng.`,
+  });
 
   const fetchPosts = useCallback(async () => {
     if (permissionsLoading || permissionsError || !permissions.reviewView) {
@@ -80,15 +136,29 @@ export default function PostApproval() {
     try {
       const response = await postService.getPosts(
         {
-          ...(activeTab === 'PENDING' ? { status: 'PENDING' } : { reviewAction: activeTab }),
-          keyword: keyword.trim() || undefined,
+          ...(activeReviewStatus === 'ALL'
+            ? { reviewAction: 'ALL' }
+            : activeReviewStatus === 'PENDING'
+              ? { status: 'PENDING' }
+              : { reviewAction: activeReviewStatus }),
+          title: (appliedFilters.title ?? '').trim() || undefined,
+          categoryId: appliedFilters.categoryId ? Number(appliedFilters.categoryId) : undefined,
+          authorName: appliedFilters.authorName.trim() || undefined,
+          fromDate: appliedFilters.fromDate || undefined,
+          toDate: appliedFilters.toDate || undefined,
         },
         page,
         pageSize
       );
       if (currentRequest !== requestId.current) return;
-      const pages = response.meta?.pages || 0;
-      if (pages > 0 && page > pages) {
+      const serverPageSize = response.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
+      const pages = Math.max(1, response.meta?.pages || 1);
+      if (page > pages) {
         setPage(pages);
         return;
       }
@@ -99,21 +169,43 @@ export default function PostApproval() {
       if (currentRequest !== requestId.current) return;
       setPosts([]);
       setTotal(0);
-      setTotalPages(0);
+      setTotalPages(1);
       setError(reason instanceof Error ? reason.message : 'Không thể tải danh sách kiểm duyệt.');
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [activeTab, keyword, page, permissions.reviewView, permissionsLoading, permissionsError]);
+  }, [
+    activeReviewStatus,
+    appliedFilters,
+    page,
+    pageSize,
+    permissions.reviewView,
+    permissionsLoading,
+    permissionsError,
+  ]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void fetchPosts(), 300);
-    return () => window.clearTimeout(timer);
+    void categoryService
+      .getAllCategories()
+      .then((data) => setCategories(data || []))
+      .catch(() => setCategories([]));
+  }, []);
+
+  useEffect(() => {
+    void fetchPosts();
   }, [fetchPosts]);
+
+  function clearSelection() {
+    setSelectedIds([]);
+  }
+
+  function togglePageSelection(checked: boolean) {
+    setSelectedIds(checked ? posts.map((item) => item.id) : []);
+  }
 
   const openPreview = async (post: ResPostListDTO) => {
     setOpenModal('preview');
-    setSelectedPost(post);
+    setPreviewPost(post);
     setReviewHistory([]);
     setDetailLoading(true);
     try {
@@ -121,434 +213,447 @@ export default function PostApproval() {
         postService.getPostById(post.id),
         permissions.reviewView ? postService.getPostReviews(post.id) : Promise.resolve([]),
       ]);
-      setSelectedPost(detail);
+      setPreviewPost(detail);
       setReviewHistory(reviews);
     } catch (reason) {
-      showToast(
-        reason instanceof Error ? reason.message : 'Không thể tải chi tiết bài viết.',
-        'error'
-      );
+      toast.error(reason instanceof Error ? reason.message : 'Không thể tải chi tiết bài viết.');
     } finally {
       setDetailLoading(false);
     }
   };
 
-  const approve = async (post: ResPostListDTO, publishImmediately: boolean) => {
+  async function runBulkReview(
+    ids: number[],
+    payload: { action: 'APPROVED' | 'REJECTED'; comment: string; publishImmediately?: boolean },
+    successLabel: string,
+    failLabel: string
+  ) {
+    const uniqueIds = Array.from(new Set(ids));
+    if (uniqueIds.length === 0 || busy) return null;
+
     setBusy(true);
     try {
-      await postService.reviewPost(post.id, {
-        action: 'APPROVED',
-        comment: 'Bài viết đã được duyệt',
-        publishImmediately,
-      });
-      setPublishConfirmation(null);
-      showToast(
-        publishImmediately ? 'Bài viết đã được duyệt và xuất bản.' : 'Bài viết đã được duyệt.',
-        'success'
+      const results: PromiseSettledResult<number>[] = [];
+      for (let offset = 0; offset < uniqueIds.length; offset += BULK_REVIEW_CONCURRENCY) {
+        const batch = uniqueIds.slice(offset, offset + BULK_REVIEW_CONCURRENCY);
+        results.push(
+          ...(await Promise.allSettled(
+            batch.map(async (id) => {
+              await postService.reviewPost(id, payload);
+              return id;
+            })
+          ))
+        );
+      }
+
+      const succeededIds = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : []
       );
-      await fetchPosts();
+      const failed = results.length - succeededIds.length;
+
+      if (succeededIds.length > 0) {
+        await fetchPosts();
+      }
+
+      if (failed === 0) {
+        toast.success(`Đã ${successLabel} ${succeededIds.length} bài viết.`);
+      } else if (succeededIds.length === 0) {
+        toast.error(`Không thể ${failLabel} ${failed} bài viết đã chọn. Vui lòng thử lại.`);
+      } else {
+        toast.error(
+          `Đã ${successLabel} ${succeededIds.length} bài viết; ${failed} bài viết thất bại. Vui lòng kiểm tra và thử lại.`
+        );
+      }
+
+      return succeededIds;
     } catch (reason) {
-      showToast(reason instanceof Error ? reason.message : 'Không thể duyệt bài viết.', 'error');
+      toast.error(reason instanceof Error ? reason.message : `Không thể ${failLabel} bài viết.`);
+      return null;
     } finally {
       setBusy(false);
     }
+  }
+
+  const approvePosts = async (targets: Array<ResPostListDTO | ResPostDTO>, publishNow: boolean) => {
+    const succeededIds = await runBulkReview(
+      targets.map((item) => item.id),
+      {
+        action: 'APPROVED',
+        comment: 'Bài viết đã được duyệt',
+        publishImmediately: publishNow,
+      },
+      publishNow ? 'duyệt và xuất bản' : 'duyệt',
+      publishNow ? 'duyệt và xuất bản' : 'duyệt'
+    );
+    if (!succeededIds) return false;
+
+    setSelectedIds((current) =>
+      current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
+    );
+    return true;
   };
 
-  const reject = async () => {
+  const submitReject = async () => {
     const comment = rejectComment.trim();
-    if (!selectedPost) return;
+    if (rejectTargets.length === 0) return;
     if (!comment) {
       setRejectError('Vui lòng nhập lý do từ chối.');
       return;
     }
-    setBusy(true);
     setRejectError('');
-    try {
-      await postService.reviewPost(selectedPost.id, { action: 'REJECTED', comment });
-      setOpenModal(null);
-      setSelectedPost(null);
-      setRejectComment('');
-      showToast('Bài viết đã bị từ chối.', 'success');
-      await fetchPosts();
-    } catch (reason) {
-      showToast(reason instanceof Error ? reason.message : 'Không thể từ chối bài viết.', 'error');
-    } finally {
-      setBusy(false);
-    }
+    const succeededIds = await runBulkReview(
+      rejectTargets.map((item) => item.id),
+      { action: 'REJECTED', comment },
+      'từ chối',
+      'từ chối'
+    );
+    if (!succeededIds) return;
+
+    setSelectedIds((current) =>
+      current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
+    );
+    setOpenModal(null);
+    setRejectTargets([]);
+    setPreviewPost(null);
+    setRejectComment('');
   };
 
-  const startReject = (post: ResPostListDTO | ResPostDTO) => {
-    setSelectedPost(post);
+  const startReject = (targets: Array<ResPostListDTO | ResPostDTO>) => {
+    setRejectTargets(targets);
     setRejectComment('');
     setRejectError('');
     setOpenModal('reject');
   };
 
-  const setTab = (tab: ReviewTab) => {
-    setActiveTab(tab);
-    setPage(1);
-  };
+  function validateActionSelection(action: 'approve' | 'approve-publish' | 'reject') {
+    if (!permissionsReady) {
+      toast.warning(permissionsError || 'Đang xác minh quyền truy cập. Vui lòng đợi.');
+      return false;
+    }
+    if (!permissions.reviewCreate) {
+      toast.warning('Bạn không có quyền kiểm duyệt bài viết.');
+      return false;
+    }
+    if (action === 'approve-publish' && !permissions.update) {
+      toast.warning('Bạn không có quyền xuất bản bài viết.');
+      return false;
+    }
+    if (busy) {
+      toast.warning('Đang xử lý thao tác khác. Vui lòng đợi hoàn tất.');
+      return false;
+    }
+    if (selectedPosts.length === 0) {
+      toast.warning('Vui lòng chọn ít nhất một bài viết trong danh sách hiện tại.');
+      return false;
+    }
+    if (action === 'approve' || action === 'approve-publish') {
+      if (!selectedPosts.every((post) => post.status === 'PENDING')) {
+        toast.warning('Chỉ có thể duyệt các bài viết đang ở trạng thái Chờ duyệt.');
+        return false;
+      }
+      return true;
+    }
+    const canReject = selectedPosts.every(
+      (post) => post.status === 'PENDING' || post.status === 'APPROVED'
+    );
+    if (!canReject) {
+      toast.warning('Chỉ có thể từ chối bài viết đang ở trạng thái Chờ duyệt hoặc Đã duyệt.');
+      return false;
+    }
+    return true;
+  }
 
-  const currentStatus = selectedPost?.status;
-  const canRejectSelected =
+  const columns: ListDataGridColumn<ResPostListDTO>[] = [
+    {
+      key: 'index',
+      header: 'STT',
+      align: 'center',
+      className: 'w-14',
+      render: (_post, index) => (
+        <span className="font-medium text-text-secondary">{index + 1}</span>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Tiêu đề',
+      align: 'left',
+      className: 'w-[460px] min-w-[440px]',
+      render: (post) => (
+        <div className="min-w-0">
+          <div className="whitespace-normal break-words font-medium text-text">{post.title}</div>
+          <div className="mt-0.5 whitespace-normal break-words text-xs text-text-muted">
+            {post.category?.name || '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'postStatus',
+      header: 'Trạng thái bài viết',
+      align: 'center',
+      className: 'w-36',
+      nowrap: true,
+      render: (post) => {
+        const lifecycle = POST_STATUS_CONFIG[post.status];
+        return <span className="text-text-secondary">{lifecycle.label}</span>;
+      },
+    },
+    {
+      key: 'author',
+      header: 'Tác giả',
+      align: 'left',
+      className: 'w-36',
+      render: (post) => (
+        <span className="block truncate text-text-secondary" title={post.author?.name || ''}>
+          {post.author?.name || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'reviewer',
+      header: 'Người kiểm duyệt / Thời gian',
+      align: 'left',
+      className: 'w-48',
+      render: (post) => {
+        const latest = post.latestReview;
+        return (
+          <div className="text-text-secondary">
+            <span className="block truncate">
+              {latest?.action === 'PENDING'
+                ? `Người gửi: ${reviewerName(latest)}`
+                : reviewerName(latest)}
+            </span>
+            <span className="mt-0.5 block text-xs text-text-muted">
+              {latest?.createdAt ? formatPostDateTime(latest.createdAt) : '—'}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'reviewResult',
+      header: 'Kết quả kiểm duyệt',
+      align: 'center',
+      className: 'w-36',
+      nowrap: true,
+      render: (post) => {
+        const latest = post.latestReview;
+        return latest ? (
+          <span className="text-text-secondary">{REVIEW_ACTION_LABEL[latest.action]}</span>
+        ) : (
+          <span className="text-text-muted">Chưa có</span>
+        );
+      },
+    },
+    {
+      key: 'comment',
+      header: 'Ghi chú',
+      align: 'left',
+      className: 'min-w-[260px]',
+      render: (post) => (
+        <span className="block whitespace-normal break-words text-text-secondary">
+          {post.latestReview?.comment || '—'}
+        </span>
+      ),
+    },
+  ];
+
+  const filterFields: ListSearchField[] = [
+    {
+      name: 'title',
+      label: 'Tiêu đề',
+      type: 'text',
+      placeholder: 'Tìm theo tiêu đề bài viết...',
+    },
+    {
+      name: 'reviewStatus',
+      label: 'Trạng thái kiểm duyệt',
+      type: 'select',
+      options: REVIEW_STATUS_OPTIONS.map((option) => ({
+        value: option.value,
+        label: option.label,
+      })),
+    },
+    {
+      name: 'categoryId',
+      label: 'Danh mục',
+      type: 'select',
+      options: [
+        { value: '', label: 'Tất cả danh mục' },
+        ...categories.map((category) => ({
+          value: String(category.categoryId),
+          label: category.categoryName,
+        })),
+      ],
+    },
+    {
+      name: 'authorName',
+      label: 'Tác giả',
+      type: 'text',
+      placeholder: 'Nhập tên tác giả...',
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: filterValues.fromDate || undefined,
+    },
+  ];
+
+  const extraActions: ListExtraAction[] = [
+    {
+      key: 'approve',
+      label: 'Duyệt',
+      icon: CheckCircle,
+      onClick: () => {
+        if (validateActionSelection('approve')) {
+          void approvePosts(selectedPosts, false);
+        }
+      },
+      variant: 'primary',
+      style: LIST_BUTTON_STYLES.success,
+    },
+    {
+      key: 'approve-publish',
+      label: 'Duyệt & xuất bản',
+      icon: Globe,
+      onClick: () => {
+        if (validateActionSelection('approve-publish')) {
+          setPublishTargets(selectedPosts);
+        }
+      },
+      variant: 'primary',
+      style: LIST_BUTTON_STYLES.primary,
+    },
+    {
+      key: 'reject',
+      label: 'Từ chối',
+      icon: XCircle,
+      onClick: () => {
+        if (validateActionSelection('reject')) {
+          startReject(selectedPosts);
+        }
+      },
+      variant: 'primary',
+      style: LIST_BUTTON_STYLES.danger,
+    },
+  ];
+
+  const previewCanApprove = permissions.reviewCreate && previewPost?.status === 'PENDING';
+  const previewCanReject =
     permissions.reviewCreate &&
-    (activeTab === 'PENDING' || (activeTab === 'APPROVED' && currentStatus === 'APPROVED'));
+    (previewPost?.status === 'PENDING' || previewPost?.status === 'APPROVED');
 
   return (
-    <div className="relative p-6" style={{ color: 'var(--text)' }}>
-      {toast && (
-        <div
-          role="status"
-          className={`fixed right-5 top-5 z-[100] rounded-xl px-4 py-3 text-sm font-medium shadow-xl ${
-            toast.type === 'success' ? 'bg-[var(--success)]' : 'bg-[var(--error)]'
-          }`}
-          style={{ color: 'var(--primary-foreground)' }}
-        >
-          {toast.message}
-        </div>
-      )}
+    <ListPage>
+      <div className="flex w-full justify-end">
+        <ListActionBar
+          selectedCount={validSelectedIds.length}
+          busy={busy}
+          onView={() => void openPreview(selectedPosts[0])}
+          canView={permissionsReady && permissions.reviewView && selectedPosts.length === 1}
+          extraActions={extraActions}
+        />
+      </div>
 
       {(permissionsLoading || permissionsError) && (
         <div
           role={permissionsError ? 'alert' : 'status'}
-          className="mb-4 rounded-xl p-4 text-sm"
-          style={{
-            background: permissionsError ? 'var(--error-light)' : 'var(--surface)',
-            color: permissionsError ? 'var(--error)' : 'var(--text-secondary)',
-          }}
+          className={`rounded-md border px-4 py-3 text-sm ${
+            permissionsError
+              ? 'border-error-light bg-error-light text-error'
+              : 'border-border bg-surface text-text-secondary'
+          }`}
         >
           {permissionsError || 'Đang xác minh quyền truy cập...'}
         </div>
       )}
+
       {error && (
         <div
           role="alert"
-          className="mb-4 flex justify-between rounded-xl p-4 text-sm"
-          style={{ background: 'var(--error-light)', color: 'var(--error)' }}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-light bg-error-light px-4 py-3 text-sm text-error"
         >
           <span>{error}</span>
-          <button type="button" className="underline" onClick={() => void fetchPosts()}>
+          <button
+            type="button"
+            className="shrink-0 font-semibold underline transition-opacity hover:opacity-80"
+            onClick={() => void fetchPosts()}
+          >
             Tải lại
           </button>
         </div>
       )}
 
-      <header className="mb-6">
-        <h1 className="font-display text-xl font-bold" style={{ color: 'var(--text)' }}>
-          Quản lý kiểm duyệt
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-          {total} bài viết phù hợp · trạng thái bài viết và kết quả kiểm duyệt được hiển thị riêng.
-        </p>
-      </header>
+      <ListSearchFilters
+        fields={filterFields}
+        values={filterValues}
+        onChange={(name, value) => setFilterValues((current) => ({ ...current, [name]: value }))}
+        onSearch={() => {
+          clearSelection();
+          setAppliedFilters({ ...filterValues });
+          setPage(1);
+        }}
+        onReset={() => {
+          const nextFilters = createEmptyFilters();
+          clearSelection();
+          setFilterValues(nextFilters);
+          setAppliedFilters(nextFilters);
+          setPage(1);
+        }}
+        collapsed={searchCollapsed}
+        onToggleCollapsed={() => setSearchCollapsed((collapsed) => !collapsed)}
+        compactFieldName="title"
+        compactPlaceholder="Tìm theo tiêu đề bài viết..."
+      />
 
       {permissions.reviewView && !permissionsError ? (
         <>
-          <div
-            className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border p-4"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
-            <div className="relative min-w-56 flex-1">
-              <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--text-muted)' }}
-              />
-              <input
-                value={keyword}
-                onChange={(event) => {
-                  setKeyword(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm tiêu đề, slug hoặc tóm tắt..."
-                className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm"
-                style={{
-                  background: 'var(--surface)',
-                  color: 'var(--text)',
-                  borderColor: 'var(--border)',
-                }}
-              />
-            </div>
-            <div
-              className="flex flex-wrap gap-1.5"
-              role="tablist"
-              aria-label="Lọc theo kết quả kiểm duyệt"
-            >
-              {REVIEW_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.value}
-                  onClick={() => setTab(tab.value)}
-                  className="rounded-lg px-3 py-2 text-xs font-medium"
-                  style={
-                    activeTab === tab.value
-                      ? { background: 'var(--primary)', color: 'var(--primary-foreground)' }
-                      : { color: 'var(--text-muted)' }
-                  }
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ListDataGrid
+            rows={posts}
+            columns={columns}
+            rowKey={(post) => post.id}
+            loading={loading}
+            emptyText="Không có bài viết phù hợp."
+            startIndex={(page - 1) * pageSize}
+            selectedRowKeys={validSelectedIds}
+            minWidth="1480px"
+            onToggleRow={(postId) => {
+              const id = Number(postId);
+              setSelectedIds((current) => {
+                const active = current.filter((item) => visibleIds.has(item));
+                return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+              });
+            }}
+            onTogglePage={togglePageSelection}
+          />
 
-          <div
-            className="overflow-hidden rounded-xl border"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1150px] text-sm">
-                <thead>
-                  <tr
-                    className="border-b"
-                    style={{ background: 'var(--surface-secondary)', borderColor: 'var(--border)' }}
-                  >
-                    {[
-                      'Tiêu đề',
-                      'Danh mục',
-                      'Tác giả',
-                      'Kết quả kiểm duyệt',
-                      'Trạng thái bài viết',
-                      'Người kiểm duyệt / Thời gian',
-                      'Ghi chú / Lý do',
-                      'Thao tác',
-                    ].map((heading) => (
-                      <th
-                        key={heading}
-                        className="px-4 py-3 text-left text-xs font-semibold uppercase"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td
-                        colSpan={8}
-                        className="px-5 py-12 text-center"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Đang tải...
-                      </td>
-                    </tr>
-                  ) : posts.length ? (
-                    posts.map((post) => {
-                      const latest = post.latestReview;
-                      const lifecycle = POST_STATUS_CONFIG[post.status];
-                      return (
-                        <tr
-                          key={post.id}
-                          className="border-t"
-                          style={{ borderColor: 'var(--border)' }}
-                        >
-                          <td className="max-w-64 px-4 py-3.5">
-                            <div
-                              className="truncate font-medium"
-                              title={post.title}
-                              style={{ color: 'var(--text)' }}
-                            >
-                              {post.title}
-                            </div>
-                            <div
-                              className="mt-1 truncate text-xs"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {post.slug}
-                            </div>
-                          </td>
-                          <td
-                            className="px-4 py-3.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {post.category?.name || '—'}
-                          </td>
-                          <td
-                            className="px-4 py-3.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {post.author?.name || '—'}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {latest ? (
-                              <span
-                                className="rounded-full px-2 py-1 text-[11px] font-semibold"
-                                style={{
-                                  background:
-                                    latest.action === 'APPROVED'
-                                      ? 'var(--success-light)'
-                                      : latest.action === 'REJECTED'
-                                        ? 'var(--error-light)'
-                                        : 'var(--warning-light)',
-                                  color:
-                                    latest.action === 'APPROVED'
-                                      ? 'var(--success)'
-                                      : latest.action === 'REJECTED'
-                                        ? 'var(--error)'
-                                        : 'var(--warning)',
-                                }}
-                              >
-                                {REVIEW_ACTION_LABEL[latest.action]}
-                              </span>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)' }}>Chưa có</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={`rounded-full px-2 py-1 text-[11px] font-semibold ${lifecycle.className}`}
-                            >
-                              {lifecycle.label}
-                            </span>
-                          </td>
-                          <td
-                            className="px-4 py-3.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            <span>
-                              {latest?.action === 'PENDING'
-                                ? `Người gửi: ${reviewerName(latest)}`
-                                : reviewerName(latest)}
-                            </span>
-                            <span
-                              className="mt-1 block text-[11px]"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {latest?.createdAt ? formatPostDateTime(latest.createdAt) : '—'}
-                            </span>
-                          </td>
-                          <td
-                            className="max-w-56 truncate px-4 py-3.5 text-xs"
-                            title={latest?.comment || ''}
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {latest?.comment || '—'}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => void openPreview(post)}
-                                title="Xem trước và lịch sử"
-                                className="rounded-lg p-1.5"
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                <Eye size={15} />
-                              </button>
-                              {permissions.reviewCreate && activeTab === 'PENDING' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void approve(post, false)}
-                                    title="Duyệt"
-                                    className="rounded-lg p-1.5 disabled:opacity-50"
-                                    style={{ color: 'var(--success)' }}
-                                  >
-                                    <CheckCircle size={15} />
-                                  </button>
-                                  {permissions.update && (
-                                    <button
-                                      type="button"
-                                      disabled={busy}
-                                      onClick={() => setPublishConfirmation(post)}
-                                      title="Duyệt và xuất bản ngay"
-                                      className="rounded-lg p-1.5 disabled:opacity-50"
-                                      style={{ color: 'var(--primary)' }}
-                                    >
-                                      <Globe size={15} />
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => startReject(post)}
-                                    title="Từ chối"
-                                    className="rounded-lg p-1.5 disabled:opacity-50"
-                                    style={{ color: 'var(--error)' }}
-                                  >
-                                    <XCircle size={15} />
-                                  </button>
-                                </>
-                              )}
-                              {permissions.reviewCreate &&
-                                activeTab === 'APPROVED' &&
-                                post.status === 'APPROVED' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => startReject(post)}
-                                    title="Từ chối lại bài đã duyệt"
-                                    className="rounded-lg p-1.5 disabled:opacity-50"
-                                    style={{ color: 'var(--error)' }}
-                                  >
-                                    <XCircle size={15} />
-                                  </button>
-                                )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={8}
-                        className="px-5 py-12 text-center"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Không có bài viết phù hợp.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {!loading && total > 0 && (
-              <div
-                className="flex items-center justify-between border-t px-5 py-4 text-xs"
-                style={{
-                  background: 'var(--surface-secondary)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <span>
-                  Hiển thị {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((value) => value - 1)}
-                    className="rounded border px-3 py-1.5 disabled:opacity-50"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    Trước
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((value) => value + 1)}
-                    className="rounded border px-3 py-1.5 disabled:opacity-50"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    Sau
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <ListPagination
+            totalItems={total}
+            page={page}
+            pageSize={pageSize}
+            totalPages={Math.max(1, totalPages)}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              setPage(nextPage);
+            }}
+          />
         </>
-      ) : !permissionsLoading && !permissionsError ? (
+      ) : permissionsReady ? (
         <div
           role="alert"
-          className="rounded-xl border p-6 text-sm"
-          style={{ borderColor: 'var(--border)' }}
+          className="rounded-md border border-border bg-surface p-6 text-sm text-text-secondary"
         >
           Bạn không có quyền xem danh sách kiểm duyệt.
         </div>
@@ -558,55 +663,124 @@ export default function PostApproval() {
         open={openModal === 'preview'}
         onClose={() => {
           setOpenModal(null);
-          setSelectedPost(null);
+          setPreviewPost(null);
         }}
         title="Chi tiết bài viết và lịch sử kiểm duyệt"
         size="xl"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!detailLoading && previewPost && (previewCanApprove || previewCanReject) && (
+                <>
+                  {previewCanApprove && (
+                    <>
+                      <Button
+                        type="button"
+                        size="compact"
+                        loading={busy}
+                        onClick={async () => {
+                          const ok = await approvePosts([previewPost], false);
+                          if (ok) {
+                            setOpenModal(null);
+                            setPreviewPost(null);
+                          }
+                        }}
+                        style={LIST_BUTTON_STYLES.success}
+                        className="hover:brightness-90"
+                      >
+                        Duyệt bài viết
+                      </Button>
+                      {permissions.update && (
+                        <Button
+                          type="button"
+                          size="compact"
+                          disabled={busy}
+                          onClick={() => {
+                            setOpenModal(null);
+                            setPublishTargets([previewPost as ResPostListDTO]);
+                          }}
+                          style={LIST_BUTTON_STYLES.primary}
+                          className="hover:brightness-90"
+                        >
+                          Duyệt & xuất bản ngay
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {previewCanReject && (
+                    <Button
+                      type="button"
+                      size="compact"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => startReject([previewPost])}
+                      style={LIST_BUTTON_STYLES.danger}
+                      className="hover:brightness-90"
+                    >
+                      Từ chối bài viết
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => {
+                setOpenModal(null);
+                setPreviewPost(null);
+              }}
+              className="ml-auto"
+            >
+              Đóng
+            </Button>
+          </div>
+        }
       >
         {detailLoading ? (
-          <p className="py-10 text-center">Đang tải chi tiết...</p>
+          <PostApprovalDetailSkeleton />
         ) : (
-          selectedPost && (
+          previewPost && (
             <div className="space-y-6">
               <section>
-                <h3 className="text-xl font-bold">{selectedPost.title}</h3>
-                {'summary' in selectedPost && selectedPost.summary && (
-                  <p className="mt-2 text-sm text-text-secondary">{selectedPost.summary}</p>
+                <h3 className="text-xl font-bold text-text">{previewPost.title}</h3>
+                {'summary' in previewPost && previewPost.summary && (
+                  <p className="mt-2 text-sm text-text-secondary">{previewPost.summary}</p>
                 )}
-                {'mediaList' in selectedPost && selectedPost.mediaList?.[0]?.filePath && (
+                {'mediaList' in previewPost && previewPost.mediaList?.[0]?.filePath && (
                   <img
-                    src={selectedPost.mediaList[0].filePath}
+                    src={previewPost.mediaList[0].filePath}
                     alt=""
                     className="mt-4 max-h-72 w-full rounded-xl object-cover"
                   />
                 )}
                 <p className="mt-3 text-xs text-text-muted">
-                  {selectedPost.category?.name || '—'} · {selectedPost.author?.name || '—'}
+                  {previewPost.category?.name || '—'} · {previewPost.author?.name || '—'}
                 </p>
-                {'tags' in selectedPost && selectedPost.tags && (
+                {'tags' in previewPost && previewPost.tags && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {selectedPost.tags.map((tag) => (
-                      <span
-                        key={tag.id}
-                        className="rounded-full bg-surface-secondary px-2.5 py-1 text-xs"
-                      >
+                    {previewPost.tags.map((tag) => (
+                      <Badge key={tag.id} size="sm">
                         {tag.name}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 )}
-                {'content' in selectedPost && (
+                {'content' in previewPost && (
                   <article
                     className="prose mt-5 max-w-none border-t border-border pt-5"
                     dangerouslySetInnerHTML={{
-                      __html: sanitizeHtmlContent(selectedPost.content || ''),
+                      __html: sanitizeHtmlContent(previewPost.content || ''),
                     }}
                   />
                 )}
               </section>
+
               {permissions.reviewView && (
                 <section>
-                  <h3 className="mb-4 font-semibold">Lịch sử kiểm duyệt</h3>
+                  <h3 className="mb-4 font-semibold text-text">Lịch sử kiểm duyệt</h3>
                   {reviewHistory.length ? (
                     <ol className="space-y-4 border-l border-border pl-5">
                       {reviewHistory.map((review) => (
@@ -623,27 +797,11 @@ export default function PostApproval() {
                             }}
                           />
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="rounded-full px-2 py-1 text-[11px] font-semibold"
-                              style={{
-                                background:
-                                  review.action === 'APPROVED'
-                                    ? 'var(--success-light)'
-                                    : review.action === 'REJECTED'
-                                      ? 'var(--error-light)'
-                                      : 'var(--warning-light)',
-                                color:
-                                  review.action === 'APPROVED'
-                                    ? 'var(--success)'
-                                    : review.action === 'REJECTED'
-                                      ? 'var(--error)'
-                                      : 'var(--warning)',
-                              }}
-                            >
+                            <Badge variant={REVIEW_BADGE_VARIANTS[review.action]}>
                               {REVIEW_ACTION_LABEL[review.action]}
-                            </span>
-                            <span className="text-sm font-medium">
-                              {review.reviewerName || review.reviewer?.fullName || '—'}
+                            </Badge>
+                            <span className="text-sm font-medium text-text">
+                              {reviewerName(review)}
                             </span>
                             <time className="text-xs text-text-muted">
                               {formatPostDateTime(review.createdAt)}
@@ -662,51 +820,6 @@ export default function PostApproval() {
                   )}
                 </section>
               )}
-              {permissions.reviewCreate && (activeTab === 'PENDING' || canRejectSelected) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                  {activeTab === 'PENDING' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          await approve(selectedPost as ResPostListDTO, false);
-                          setOpenModal(null);
-                          setSelectedPost(null);
-                        }}
-                        className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                        style={{ background: 'var(--success)' }}
-                      >
-                        Duyệt bài viết
-                      </button>
-                      {permissions.update && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            setOpenModal(null);
-                            setPublishConfirmation(selectedPost as ResPostListDTO);
-                          }}
-                          className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                          style={{ background: 'var(--primary)' }}
-                        >
-                          Duyệt & xuất bản ngay
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {canRejectSelected && (
-                    <button
-                      type="button"
-                      onClick={() => startReject(selectedPost)}
-                      className="rounded-lg border px-4 py-2 text-sm font-medium"
-                      style={{ borderColor: 'var(--error)', color: 'var(--error)' }}
-                    >
-                      Từ chối bài viết
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           )
         )}
@@ -717,48 +830,51 @@ export default function PostApproval() {
         onClose={() => {
           if (!busy) {
             setOpenModal(null);
-            setSelectedPost(null);
+            setRejectTargets([]);
           }
         }}
         title="Từ chối bài viết"
-        description={selectedPost ? `Bài viết: ${selectedPost.title}` : undefined}
+        description={
+          rejectTargets.length === 1
+            ? `Bài viết: ${rejectTargets[0].title}`
+            : `Đang chọn ${rejectTargets.length} bài viết`
+        }
         footer={
           <>
-            <button
+            <Button
               type="button"
-              onClick={() => setOpenModal(null)}
+              variant="outline"
+              size="compact"
+              onClick={() => {
+                setOpenModal(null);
+                setRejectTargets([]);
+              }}
               disabled={busy}
-              className="rounded-lg border px-4 py-2 text-sm"
-              style={{ borderColor: 'var(--border)' }}
             >
               Hủy
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              onClick={() => void reject()}
-              disabled={busy || !rejectComment.trim()}
-              className="rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50"
-              style={{ background: 'var(--error)', color: 'white' }}
+              variant="danger"
+              size="compact"
+              loading={busy}
+              onClick={() => void submitReject()}
+              style={LIST_BUTTON_STYLES.danger}
+              className="hover:brightness-90"
             >
               Từ chối
-            </button>
+            </Button>
           </>
         }
       >
-        {activeTab === 'APPROVED' && selectedPost?.status === 'APPROVED' && (
-          <p
-            className="mb-3 rounded-lg p-3 text-sm"
-            style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}
-          >
+        {rejectTargets.some((item) => item.status === 'APPROVED') && (
+          <p className="mb-3 rounded-lg bg-warning-light p-3 text-sm text-warning">
             Lượt từ chối này sẽ được ghi mới vào lịch sử kiểm duyệt và đưa bài viết về trạng thái
             REJECTED.
           </p>
         )}
-        <label htmlFor="reject-comment" className="mb-2 block text-sm font-medium">
-          Lý do từ chối <span className="text-error">*</span>
-        </label>
-        <textarea
-          id="reject-comment"
+        <Textarea
+          label="Lý do từ chối"
           value={rejectComment}
           onChange={(event) => {
             setRejectComment(event.target.value);
@@ -766,36 +882,81 @@ export default function PostApproval() {
           }}
           rows={5}
           required
-          aria-invalid={Boolean(rejectError)}
-          className="w-full rounded-lg border p-3 text-sm"
-          style={{
-            background: 'var(--surface)',
-            color: 'var(--text)',
-            borderColor: rejectError ? 'var(--error)' : 'var(--border)',
-          }}
+          error={rejectError || undefined}
         />
-        {rejectError && (
-          <p role="alert" className="mt-1 text-sm text-error">
-            {rejectError}
-          </p>
-        )}
       </Modal>
 
       <ConfirmDialog
-        open={Boolean(publishConfirmation)}
-        onClose={() => setPublishConfirmation(null)}
+        open={Boolean(publishTargets)}
+        onClose={() => setPublishTargets(null)}
         onConfirm={async () => {
-          if (publishConfirmation) await approve(publishConfirmation, true);
+          if (!publishTargets) return;
+          const ok = await approvePosts(publishTargets, true);
+          if (ok) setPublishTargets(null);
         }}
         loading={busy}
         title="Duyệt và xuất bản ngay?"
         confirmText="Duyệt & xuất bản"
+        cancelText="Hủy"
+        buttonSize="compact"
+        cancelButtonStyle={LIST_BUTTON_STYLES.secondary}
+        confirmButtonStyle={LIST_BUTTON_STYLES.primary}
       >
-        <p>
-          Bài viết <strong>{publishConfirmation?.title}</strong> sẽ được đăng công khai ngay sau khi
-          xác nhận.
-        </p>
+        {publishTargets && (
+          <p>
+            {publishTargets.length === 1 ? (
+              <>
+                Bài viết <strong>{publishTargets[0].title}</strong> sẽ được đăng công khai ngay sau
+                khi xác nhận.
+              </>
+            ) : (
+              <>
+                <strong>{publishTargets.length} bài viết</strong> đã chọn sẽ được duyệt và đăng công
+                khai ngay sau khi xác nhận.
+              </>
+            )}
+          </p>
+        )}
       </ConfirmDialog>
-    </div>
+    </ListPage>
+  );
+}
+
+function PostApprovalDetailSkeleton() {
+  return (
+    <SkeletonGroup
+      label="Đang tải chi tiết bài viết và lịch sử kiểm duyệt..."
+      className="space-y-6"
+    >
+      <div>
+        <div className="flex h-7 items-center">
+          <Skeleton className="h-5 w-2/3 rounded-md" />
+        </div>
+        <div className="mt-2 flex h-5 items-center">
+          <Skeleton className="h-4 w-5/6 rounded-md" />
+        </div>
+        <Skeleton variant="block" className="mt-4 h-56 w-full" />
+        <div className="mt-3 flex h-4 items-center">
+          <Skeleton className="h-3 w-48" />
+        </div>
+      </div>
+
+      <div className="border-t border-border pt-5">
+        <div className="mb-4 flex h-6 items-center">
+          <Skeleton className="h-4 w-40 rounded-md" />
+        </div>
+        <div className="space-y-4 border-l border-border pl-5">
+          {Array.from({ length: 2 }, (_, index) => (
+            <div key={index} className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonGroup>
   );
 }

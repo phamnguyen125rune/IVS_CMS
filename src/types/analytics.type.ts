@@ -21,6 +21,14 @@ export interface OverviewResponse {
     avgSessionDurationSec: KpiMetric;
   };
   series: OverviewSeriesPoint[];
+  channels?: BreakdownsResponse['channels'];
+  devices?: BreakdownsResponse['devices'];
+  systemStats?: {
+    totalEmployees: number;
+    totalPosts: number;
+    pendingPosts: number;
+    pendingComments: number;
+  };
 }
 
 export interface TopPostItem {
@@ -38,6 +46,8 @@ export interface PostAnalyticsResponse {
   gaTotals: {
     pageViews: number;
     activeUsers: number;
+    sessions?: number;
+    averageEngagementTime?: number;
   };
   series: Array<{
     date: string;
@@ -61,4 +71,25 @@ export interface BreakdownsResponse {
     sessions: number;
     activeUsers: number;
   }>;
+}
+
+export interface PostAnalyticsReportItem {
+  postId: number;
+  title: string;
+  slug: string;
+  publishedAt: string | null;
+  commentCount?: number;
+  pageViews: number;
+  totalUsers: number;
+  sessions: number;
+  averageEngagementTime: number;
+  engagementRate: number;
+}
+
+export interface PostAnalyticsReportResponse {
+  items: PostAnalyticsReportItem[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  size: number;
 }

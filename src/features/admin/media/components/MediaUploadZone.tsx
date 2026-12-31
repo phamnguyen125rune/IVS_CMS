@@ -1,17 +1,23 @@
 'use client';
 
 import { Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 
 import '@/features/admin/media/styles/MediaUploadZone.css';
 
 interface MediaUploadZoneProps {
   uploading: boolean;
   onUpload: (files: File[]) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export default function MediaUploadZone({ uploading, onUpload }: MediaUploadZoneProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export default function MediaUploadZone({
+  uploading,
+  onUpload,
+  inputRef: externalInputRef,
+}: MediaUploadZoneProps) {
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? internalInputRef;
   const [dragging, setDragging] = useState(false);
 
   const handleFiles = (files: FileList | File[]) => {
@@ -24,7 +30,7 @@ export default function MediaUploadZone({ uploading, onUpload }: MediaUploadZone
         ref={inputRef}
         type="file"
         multiple
-        accept="*/*"
+        accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.mp4,.webm,.mov,.m4v,.avi,.mkv"
         className="media-upload-zone__input"
         onChange={(e) => {
           if (e.target.files) {

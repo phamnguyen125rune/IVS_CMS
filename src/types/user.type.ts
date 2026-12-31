@@ -22,6 +22,7 @@ export interface UserResponse {
   address: string | null;
   isActive: boolean;
   isSystem: boolean;
+  hasPassword?: boolean;
   role: UserRole | null;
   createdAt: string | null;
   createdBy: number | null;

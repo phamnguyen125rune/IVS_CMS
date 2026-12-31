@@ -1,13 +1,46 @@
 import type { Metadata } from 'next';
+import { Be_Vietnam_Pro, Inter, Plus_Jakarta_Sans, Roboto } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
+const inter = Inter({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-be-vietnam-pro',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const roboto = Roboto({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-roboto',
+  display: 'swap',
+});
+
 const APPEARANCE_THEME_SCRIPT = `
 (() => {
   try {
-    const theme = localStorage.getItem('theme');
+    const isAdminRoute = /^\\/[^/]+\\/admin(\\/|$)/.test(window.location.pathname) || window.location.pathname.startsWith('/admin');
+    const theme = isAdminRoute
+      ? localStorage.getItem('theme')
+      : sessionStorage.getItem('client_theme');
+    if (theme !== 'light' && theme !== 'dark') return;
     const isDark = theme === 'dark';
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
@@ -22,10 +55,12 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const gaId = process.env.NEXT_PUBLIC_GA_ID;
-
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html
+      lang="vi"
+      className={`${inter.variable} ${beVietnamPro.variable} ${plusJakartaSans.variable} ${roboto.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <Script id="appearance-theme-init" strategy="beforeInteractive">
           {APPEARANCE_THEME_SCRIPT}
@@ -33,22 +68,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans antialiased">
         <ToastProvider>{children}</ToastProvider>
-        {gaId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${gaId}');
-              `}
-            </Script>
-          </>
-        )}
       </body>
     </html>
   );

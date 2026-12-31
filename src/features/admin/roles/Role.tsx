@@ -1,5 +1,9 @@
 'use client';
 
+import { useState } from 'react';
+
+import { useAdminPageHeader } from '@/components/layout/admin/AdminPageHeaderContext';
+
 import { useRoleManagement } from './useRoleManagement';
 
 import MemberPanel from './components/MemberPanel';
@@ -12,6 +16,13 @@ import DeleteRoleModal from './components/modal/DeleteRoleModal';
 import styles from './Role.module.css';
 
 export default function RoleManagement() {
+  useAdminPageHeader({
+    title: 'Quản lý nhóm tài khoản',
+    description: 'Quản lý nhóm và danh sách thành viên thuộc từng nhóm tài khoản trong hệ thống.',
+  });
+
+  const [isRolePanelCollapsed, setIsRolePanelCollapsed] = useState(false);
+
   const {
     roles,
     loading,
@@ -22,6 +33,8 @@ export default function RoleManagement() {
 
     selectedRole,
     members,
+    addedMembers,
+    removedUserIds,
     hasChanged,
 
     isAddMemberModalOpen,
@@ -39,7 +52,8 @@ export default function RoleManagement() {
     deleteTarget,
 
     handleSelectRole,
-    handleRemoveMember,
+    handleRemoveMembers,
+    handleKeepMembers,
     handleSaveMembers,
     handleReset,
 
@@ -63,111 +77,57 @@ export default function RoleManagement() {
     setRoleDescription,
   } = useRoleManagement();
 
-  console.log('Role.tsx currentUserId:', currentUserId);
-
   return (
-    <div
-      className="relative p-6"
-      style={{
-        color: 'var(--text)',
-      }}
-    >
-      {/* =================================================
-          HEADER
-      ================================================== */}
-
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1
-            className="
-              font-display text-xl
-              font-bold
-            "
-            style={{
-              color: 'var(--text)',
-            }}
-          >
-            Quản lý nhóm Tài khoản
-          </h1>
-
-          <p
-            className="mt-0.5 text-sm"
-            style={{
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Quản lý role và danh sách thành viên thuộc từng nhóm người dùng trong hệ thống.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="
-            rounded-lg px-4 py-2
-            text-sm font-semibold
-            transition-colors
-          "
-          style={{
-            background: 'var(--primary)',
-            color: 'var(--primary-foreground)',
-          }}
-        >
-          Thêm role
-        </button>
-      </div>
-
-      {/* =================================================
-          ERROR
-      ================================================== */}
-
+    <div className="relative flex min-h-0 flex-col gap-2 text-text lg:h-full lg:overflow-hidden">
       {error && <div className={styles.errorBox}>{error}</div>}
 
-      {/* =================================================
-          ROLE LIST
-      ================================================== */}
-
-      <RoleList
-        roles={roles}
-        selectedRole={selectedRole}
-        onSelectRole={handleSelectRole}
-        onEdit={openEditModal}
-        onDelete={setDeleteTarget}
-      />
-
-      {/* =================================================
-          MEMBER PANEL
-      ================================================== */}
-
-      {selectedRole ? (
-        <MemberPanel
-          currentUserId={currentUserId}
-          role={selectedRole}
-          members={members}
+      <div
+        className={
+          isRolePanelCollapsed
+            ? 'flex min-h-0 flex-1 flex-col gap-2'
+            : 'grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[minmax(19rem,0.85fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]'
+        }
+      >
+        <RoleList
+          roles={roles}
+          selectedRole={selectedRole}
+          loading={loading}
           saving={saving}
-          hasChanged={hasChanged}
-          onAddMember={openAddMemberModal}
-          onSave={handleSaveMembers}
-          onReset={handleReset}
-          onRemoveMember={handleRemoveMember}
+          collapsed={isRolePanelCollapsed}
+          onToggleCollapsed={() => setIsRolePanelCollapsed((current) => !current)}
+          onSelectRole={handleSelectRole}
+          onCreate={openCreateModal}
+          onEdit={openEditModal}
+          onDelete={setDeleteTarget}
         />
-      ) : (
-        <div className={styles.selectRoleEmpty}>
-          <h3>Chọn một role</h3>
 
-          <p>Nhấn vào role phía trên để xem và quản lý danh sách thành viên.</p>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {selectedRole ? (
+            <MemberPanel
+              currentUserId={currentUserId}
+              role={selectedRole}
+              members={members}
+              addedMembers={addedMembers}
+              removedUserIds={removedUserIds}
+              loading={loading}
+              saving={saving}
+              hasChanged={hasChanged}
+              onAddMember={openAddMemberModal}
+              onSave={handleSaveMembers}
+              onReset={handleReset}
+              onRemoveMembers={handleRemoveMembers}
+              onKeepMembers={handleKeepMembers}
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-lg border border-border bg-surface p-8 text-center">
+              <h3 className="text-base font-semibold text-text">Chọn một nhóm</h3>
+              <p className="mt-1 text-sm text-text-muted">
+                Nhấn nút Chọn ở bảng bên trái để xem và quản lý danh sách thành viên.
+              </p>
+            </div>
+          )}
         </div>
-      )}
-
-      {/* =================================================
-          LOADING
-      ================================================== */}
-
-      {loading && <div className={styles.loading}>Đang tải dữ liệu...</div>}
-
-      {/* =================================================
-          ADD MEMBER MODAL
-      ================================================== */}
+      </div>
 
       {selectedRole && (
         <AddMemberModal
@@ -190,10 +150,6 @@ export default function RoleManagement() {
         />
       )}
 
-      {/* =================================================
-          ROLE FORM MODAL
-      ================================================== */}
-
       <RoleFormModal
         open={showRoleModal}
         editingRole={editingRole}
@@ -204,10 +160,6 @@ export default function RoleManagement() {
         onClose={closeRoleModal}
         onSubmit={handleSubmitRole}
       />
-
-      {/* =================================================
-          DELETE ROLE MODAL
-      ================================================== */}
 
       <DeleteRoleModal
         role={deleteTarget}

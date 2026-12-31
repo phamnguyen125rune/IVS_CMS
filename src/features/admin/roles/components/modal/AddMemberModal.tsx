@@ -3,9 +3,11 @@
 import { FormEvent, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management';
+import Button from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { RolePermissions, RoleUser2 } from '@/types';
-
-import styles from '../../Role.module.css';
 
 interface AddMemberModalProps {
   open: boolean;
@@ -59,169 +61,241 @@ export default function AddMemberModal({
     }
   }, [selectedNewMembers.length]);
 
-  if (!open) {
-    return null;
-  }
-
   return (
-    <div className={styles.modalOverlay}>
-      <div className={styles.addMemberModal}>
-        {/* HEADER */}
-        <div className={styles.modalHeader}>
-          <div>
-            <h2>Thêm thành viên</h2>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title="Thêm thành viên"
+      description={
+        <>
+          Thêm thành viên vào nhóm:{' '}
+          <strong className="font-semibold text-text">{role.roleName}</strong>
+        </>
+      }
+      footer={
+        <>
+          <Button
+            type="button"
+            size="compact"
+            onClick={onClose}
+            style={LIST_BUTTON_STYLES.secondary}
+            className="hover:brightness-90"
+          >
+            Hủy
+          </Button>
 
-            <p>
-              Thêm thành viên vào role: <strong>{role.roleName}</strong>
-            </p>
+          <Button
+            type="button"
+            size="compact"
+            onClick={onComplete}
+            disabled={saving || selectedNewMembers.length === 0}
+            style={LIST_BUTTON_STYLES.primary}
+            className="hover:brightness-90"
+          >
+            {saving ? 'Đang xử lý...' : 'Hoàn tất'}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {/* CỘT TRÁI: TÌM KIẾM THÀNH VIÊN */}
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface p-3">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-text">Tìm kiếm thành viên</h3>
+            <span className="text-xs text-text-muted">{availableMembers.length} kết quả</span>
           </div>
 
-          <button type="button" className={styles.closeModalBtn} onClick={onClose}>
-            <X size={18} />
-          </button>
-        </div>
+          <form className="flex items-center gap-2" onSubmit={onSearch}>
+            <label htmlFor="add-member-search" className="relative block min-w-0 flex-1">
+              <span className="sr-only">Tìm thành viên</span>
+              <Search
+                size={15}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
+              />
+              <input
+                id="add-member-search"
+                type="text"
+                value={searchKeyword}
+                onChange={(e) => onSearchKeywordChange(e.target.value)}
+                placeholder="Nhập mã nhân viên, họ tên hoặc email..."
+                className="
+                  h-9 w-full rounded-lg border border-border bg-surface
+                  pl-8 pr-2.5 text-sm text-text outline-none transition
+                  placeholder:text-text-placeholder focus:border-primary focus:ring-2 focus:ring-primary/20
+                "
+              />
+            </label>
 
-        {/* CONTENT */}
-        <div className={styles.addMemberContent}>
-          {/* LEFT */}
-          <div className={styles.availableMembersPanel}>
-            <div className={styles.panelTitle}>Tìm kiếm thành viên</div>
+            <Button
+              type="submit"
+              size="compact"
+              disabled={searching}
+              style={LIST_BUTTON_STYLES.primary}
+              className="shrink-0 hover:brightness-90"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{searching ? 'Đang tìm...' : 'Tìm kiếm'}</span>
+            </Button>
+          </form>
 
-            <form className={styles.addMemberSearch} onSubmit={onSearch}>
-              <div className={styles.searchInputWrapper}>
-                <Search size={17} className={styles.searchIcon} />
+          {error && (
+            <div className="mt-2 rounded-md border border-error/40 bg-error-light/30 px-3 py-2 text-xs text-error">
+              {error}
+            </div>
+          )}
 
-                <input
-                  type="text"
-                  value={searchKeyword}
-                  onChange={(e) => onSearchKeywordChange(e.target.value)}
-                  placeholder="Nhập mã nhân viên, họ tên hoặc email..."
-                  className={styles.searchInput}
-                />
+          <div className="mt-2.5 h-80 overflow-y-auto rounded-md border border-border bg-surface">
+            {searching ? (
+              <div className="divide-y divide-border" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={`avail-skeleton-${index}`} className="px-3 py-2.5">
+                    <Skeleton inline className="h-3 w-20" />
+                    <Skeleton inline className="mt-1.5 h-4 w-44" />
+                    <Skeleton inline className="mt-1 h-3 w-36" />
+                  </div>
+                ))}
               </div>
-
-              <button type="submit" className={styles.searchBtn} disabled={searching}>
-                <Search size={16} />
-
-                {searching ? 'Đang tìm...' : 'Tìm kiếm'}
-              </button>
-            </form>
-
-            {error && <div className={styles.errorBox}>{error}</div>}
-
-            <div className={styles.availableMembersList}>
-              {searching ? (
-                <div className={styles.emptySearchResult}>Đang tìm kiếm thành viên...</div>
-              ) : availableMembers.length === 0 ? (
-                <div className={styles.emptySearchResult}>Thành viên không tồn tại</div>
-              ) : (
-                availableMembers.map((user) => (
+            ) : availableMembers.length === 0 ? (
+              <div className="flex h-full items-center justify-center px-4 py-8 text-center text-sm text-text-muted">
+                Thành viên không tồn tại.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {availableMembers.map((user) => (
                   <button
                     key={user.userId}
                     type="button"
-                    className={styles.availableUserItem}
                     onClick={() => onSelectMember(user)}
+                    className="
+                      block w-full px-3 py-2 text-left transition-colors
+                      hover:bg-hover focus-visible:bg-hover focus-visible:outline-none
+                      focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30
+                    "
                   >
-                    <div className={styles.availableUserEmployeeCode}>{user.employeeCode}</div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-sm font-medium text-text">
+                        {user.fullName}
+                      </span>
+                      <span className="shrink-0 text-xs text-text-muted">
+                        {user.employeeCode || '-'}
+                      </span>
+                    </div>
 
-                    <div className={styles.availableUserName}>{user.fullName}</div>
+                    <div className="mt-0.5 truncate text-xs text-text-secondary">{user.email}</div>
 
-                    <div className={styles.availableUserRole}>
+                    <div className="mt-0.5 text-xs text-text-muted">
                       Đang thuộc nhóm:{' '}
                       {roles.find((item) => item.roleId === user.roleId)?.roleName ??
                         'Không xác định'}
                     </div>
                   </button>
-                ))
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* CỘT PHẢI: THÀNH VIÊN TRONG NHÓM */}
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface p-3">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-text">Thành viên trong nhóm</h3>
+            <span className="text-xs text-text-muted">
+              {members.length} hiện có
+              {selectedNewMembers.length > 0 && (
+                <span className="text-success"> · +{selectedNewMembers.length} chờ thêm</span>
               )}
-            </div>
+            </span>
           </div>
 
-          {/* RIGHT */}
-          <div className={styles.selectedMembersPanel}>
-            <div className={styles.panelTitle}>Thành viên trong role</div>
+          <div
+            ref={selectedListRef}
+            className="h-[364px] overflow-y-auto rounded-md border border-border bg-surface"
+          >
+            {members.length === 0 && selectedNewMembers.length === 0 ? (
+              <div className="flex h-full items-center justify-center px-4 py-8 text-center text-sm text-text-muted">
+                Chưa có thành viên.
+              </div>
+            ) : (
+              <>
+                {selectedNewMembers.length > 0 && (
+                  <div>
+                    <div className="sticky top-0 z-10 border-b border-border bg-surface-secondary px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-success">
+                      Vừa thêm ({selectedNewMembers.length})
+                    </div>
 
-            <div className={styles.selectedMembersList} ref={selectedListRef}>
-              {members.length === 0 && selectedNewMembers.length === 0 ? (
-                <div className={styles.emptyMemberList}>Chưa có thành viên</div>
-              ) : (
-                <>
-                  {/* NEW: vừa chọn từ danh sách bên trái, có thể bỏ chọn trước khi lưu */}
-                  {selectedNewMembers.length > 0 && (
-                    <>
-                      <div className={styles.memberGroupTitle}>
-                        Vừa thêm ({selectedNewMembers.length})
-                      </div>
-
+                    <div className="divide-y divide-border">
                       {selectedNewMembers.map((user) => (
                         <div
                           key={`new-${user.userId}`}
-                          className={styles.pendingSelectedMemberItem}
+                          className="flex items-start justify-between gap-2 bg-success-light/20 px-3 py-2"
                         >
-                          <div className={styles.pendingMemberInfo}>
-                            <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline gap-2">
+                              <span className="truncate text-sm font-medium text-text">
+                                {user.fullName}
+                              </span>
+                              <span className="shrink-0 text-xs text-text-muted">
+                                {user.employeeCode || '-'}
+                              </span>
+                            </div>
 
-                            <div className={styles.memberFullName}>{user.fullName}</div>
-
-                            <div className={styles.memberEmail}>{user.email}</div>
+                            <div className="mt-0.5 truncate text-xs text-text-secondary">
+                              {user.email}
+                            </div>
                           </div>
 
                           <button
                             type="button"
-                            className={styles.removePendingMemberBtn}
                             onClick={() => onCancelMember(user)}
                             aria-label={`Bỏ ${user.fullName} khỏi danh sách thêm`}
                             title="Bỏ chọn"
+                            className="
+                              inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md
+                              border border-border bg-surface text-text-secondary
+                              transition-colors hover:bg-hover hover:text-error
+                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30
+                            "
                           >
-                            <X size={16} />
+                            <X size={14} aria-hidden="true" />
                           </button>
                         </div>
                       ))}
-                    </>
-                  )}
+                    </div>
+                  </div>
+                )}
 
-                  {/* EXISTING */}
-                  {members.length > 0 && (
-                    <>
-                      <div className={styles.memberGroupTitle}>
-                        Đã có trong nhóm ({members.length})
-                      </div>
+                {members.length > 0 && (
+                  <div>
+                    <div className="sticky top-0 z-10 border-b border-border bg-surface-secondary px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
+                      Đã có trong nhóm ({members.length})
+                    </div>
 
+                    <div className="divide-y divide-border">
                       {members.map((user) => (
-                        <div key={`existing-${user.userId}`} className={styles.selectedMemberItem}>
-                          <div>
-                            <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
-
-                            <div className={styles.memberFullName}>{user.fullName}</div>
-
-                            <div className={styles.memberEmail}>{user.email}</div>
+                        <div key={`existing-${user.userId}`} className="px-3 py-2">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-sm font-medium text-text">
+                              {user.fullName}
+                            </span>
+                            <span className="shrink-0 text-xs text-text-muted">
+                              {user.employeeCode || '-'}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 truncate text-xs text-text-secondary">
+                            {user.email}
                           </div>
                         </div>
                       ))}
-                    </>
-                  )}
-                </>
-              )}
-            </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        </div>
-
-        {/* FOOTER */}
-        <div className={styles.modalFooter}>
-          <button type="button" className={styles.cancelBtn} onClick={onClose}>
-            Hủy
-          </button>
-
-          <button
-            type="button"
-            className={styles.completeBtn}
-            onClick={onComplete}
-            disabled={saving || selectedNewMembers.length === 0}
-          >
-            {saving ? 'Đang xử lý...' : 'Hoàn tất'}
-          </button>
-        </div>
+        </section>
       </div>
-    </div>
+    </Modal>
   );
 }

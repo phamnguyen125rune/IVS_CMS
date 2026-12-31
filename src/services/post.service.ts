@@ -21,6 +21,7 @@ export class PostService {
     const params = new URLSearchParams({ page: String(page), size: String(size) });
 
     if (filter.keyword?.trim()) params.set('keyword', filter.keyword.trim());
+    if (filter.title?.trim()) params.set('title', filter.title.trim());
     if (filter.status) params.set('status', filter.status);
     if (filter.reviewAction) params.set('reviewAction', filter.reviewAction);
     if (filter.categoryId) params.set('categoryId', String(filter.categoryId));
@@ -42,6 +43,39 @@ export class PostService {
     return apiFetch<PaginatedResponse<ResPostListDTO>>(`/api/v1/posts/public?${params.toString()}`);
   }
 
+  private async fetchAllExcludingCategory(
+    fetchPage: (page: number, size: number) => Promise<PaginatedResponse<ResPostListDTO>>,
+    excludedCategoryId: number,
+    page: number,
+    size: number
+  ): Promise<PaginatedResponse<ResPostListDTO>> {
+    // The current BE supports category inclusion but not category exclusion.
+    // Fetch remaining chunks in parallel, preserve page order, exclude category, then paginate on FE.
+    const chunkSize = 100;
+    const first = await fetchPage(1, chunkSize);
+    const totalPages = first.meta?.pages ?? 1;
+
+    const restPages =
+      totalPages > 1
+        ? await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) => fetchPage(i + 2, chunkSize))
+          )
+        : [];
+
+    const filtered = [first, ...restPages]
+      .flatMap((res) => res.result || [])
+      .filter((post) => post.category?.id !== excludedCategoryId);
+
+    const total = filtered.length;
+    const pages = total === 0 ? 0 : Math.ceil(total / size);
+    const start = (page - 1) * size;
+
+    return {
+      meta: { page, pageSize: size, pages, total },
+      result: filtered.slice(start, start + size),
+    };
+  }
+
   async getPostsExcludingCategory(
     filter: ReqPostFilterDTO,
     excludedCategoryId: number,
@@ -58,28 +92,12 @@ export class PostService {
       return this.getPosts(filter, page, size);
     }
 
-    // The current BE supports category inclusion but not category exclusion.
-    // Fetch published/search results in larger chunks, preserve backend order,
-    // remove recruitment posts, then paginate the remaining news on the FE.
-    const chunkSize = 100;
-    const first = await this.getPosts(filter, 1, chunkSize);
-    const chunks: ResPostListDTO[][] = [first.result || []];
-
-    for (let currentPage = 2; currentPage <= first.meta.pages; currentPage += 1) {
-      const nextChunk = await this.getPosts(filter, currentPage, chunkSize);
-      chunks.push(nextChunk.result || []);
-    }
-
-    const filtered = chunks.flat().filter((post) => post.category?.id !== excludedCategoryId);
-
-    const total = filtered.length;
-    const pages = total === 0 ? 0 : Math.ceil(total / size);
-    const start = (page - 1) * size;
-
-    return {
-      meta: { page, pageSize: size, pages, total },
-      result: filtered.slice(start, start + size),
-    };
+    return this.fetchAllExcludingCategory(
+      (currentPage, chunkSize) => this.getPosts(filter, currentPage, chunkSize),
+      excludedCategoryId,
+      page,
+      size
+    );
   }
 
   getPostById(id: number): Promise<ResPostDTO> {
@@ -107,22 +125,12 @@ export class PostService {
       return this.getPublicPosts(filter, page, size);
     }
 
-    const chunkSize = 100;
-    const first = await this.getPublicPosts(filter, 1, chunkSize);
-    const chunks: ResPostListDTO[][] = [first.result || []];
-    for (let currentPage = 2; currentPage <= first.meta.pages; currentPage += 1) {
-      const nextChunk = await this.getPublicPosts(filter, currentPage, chunkSize);
-      chunks.push(nextChunk.result || []);
-    }
-
-    const filtered = chunks.flat().filter((post) => post.category?.id !== excludedCategoryId);
-    const total = filtered.length;
-    const pages = total === 0 ? 0 : Math.ceil(total / size);
-    const start = (page - 1) * size;
-    return {
-      meta: { page, pageSize: size, pages, total },
-      result: filtered.slice(start, start + size),
-    };
+    return this.fetchAllExcludingCategory(
+      (currentPage, chunkSize) => this.getPublicPosts(filter, currentPage, chunkSize),
+      excludedCategoryId,
+      page,
+      size
+    );
   }
 
   createPost(payload: ReqPostCreateDTO): Promise<ResPostDTO> {

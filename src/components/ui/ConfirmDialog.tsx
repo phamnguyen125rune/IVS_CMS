@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import Button from './Button';
+import type { ButtonSize } from './Button';
 import Modal from './Modal';
 
 export interface ConfirmDialogProps {
@@ -15,6 +16,9 @@ export interface ConfirmDialogProps {
   cancelText?: string;
   danger?: boolean;
   loading?: boolean;
+  buttonSize?: ButtonSize;
+  confirmButtonStyle?: React.CSSProperties;
+  cancelButtonStyle?: React.CSSProperties;
   children?: React.ReactNode;
 }
 
@@ -28,6 +32,9 @@ export function ConfirmDialog({
   cancelText = 'Hủy',
   danger = false,
   loading = false,
+  buttonSize = 'md',
+  confirmButtonStyle,
+  cancelButtonStyle,
   children,
 }: ConfirmDialogProps) {
   return (
@@ -49,10 +56,22 @@ export function ConfirmDialog({
       }
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button
+            variant="outline"
+            size={buttonSize}
+            onClick={onClose}
+            disabled={loading}
+            style={cancelButtonStyle}
+          >
             {cancelText}
           </Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            size={buttonSize}
+            onClick={onConfirm}
+            loading={loading}
+            style={confirmButtonStyle}
+          >
             {confirmText}
           </Button>
         </>

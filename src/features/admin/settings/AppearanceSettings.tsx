@@ -9,6 +9,7 @@ import { appearanceService } from '@/services/appearance.service';
 import {
   APPEARANCE_FONTS,
   DEFAULT_APPEARANCE,
+  type AdminContentPadding,
   type AppearanceFontFamily,
   type AppearanceConfig,
   type AppearanceScope,
@@ -21,12 +22,21 @@ const SCOPES: { value: AppearanceScope; label: string; description: string }[] =
 ];
 
 const COLORS = ['#2563eb', '#7c3aed', '#16a34a', '#ea580c', '#dc2626', '#0891b2'];
-const FONT_KEYS: AppearanceFontFamily[] = ['plusJakarta', 'system', 'serif', 'mono'];
+const FONT_KEYS: AppearanceFontFamily[] = ['inter', 'beVietnamPro', 'plusJakarta', 'roboto'];
 
 const LAYOUTS: { value: LayoutPreset; label: string; description: string }[] = [
   { value: 'compact', label: 'Gọn', description: 'Ưu tiên nội dung, vùng hiển thị hẹp hơn' },
   { value: 'standard', label: 'Tiêu chuẩn', description: 'Cân bằng giữa nội dung và khoảng trắng' },
   { value: 'wide', label: 'Rộng', description: 'Tận dụng nhiều không gian màn hình' },
+];
+
+const ADMIN_PADDING_BREAKPOINTS: {
+  key: keyof AdminContentPadding;
+  label: string;
+}[] = [
+  { key: 'mobile', label: 'Điện thoại (dưới 640px)' },
+  { key: 'tablet', label: 'Máy tính bảng (640px trở lên)' },
+  { key: 'desktop', label: 'Máy tính (1024px trở lên)' },
 ];
 
 type ScopeConfigs = Record<AppearanceScope, AppearanceConfig>;
@@ -95,6 +105,25 @@ export default function AppearanceSettings() {
       ...current,
       [scope]: { ...current[scope], ...patch },
     }));
+  };
+
+  const updateAdminContentPadding = (
+    breakpoint: keyof AdminContentPadding,
+    axis: keyof AdminContentPadding['mobile'],
+    rawValue: string
+  ) => {
+    const value = Number(rawValue);
+    if (!Number.isInteger(value) || value < 0 || value > 128) return;
+
+    updateConfig({
+      adminContentPadding: {
+        ...config.adminContentPadding,
+        [breakpoint]: {
+          ...config.adminContentPadding[breakpoint],
+          [axis]: value,
+        },
+      },
+    });
   };
 
   const selectScope = (nextScope: AppearanceScope) => {
@@ -250,7 +279,12 @@ export default function AppearanceSettings() {
                     }`}
                     aria-pressed={config.fontFamily === value}
                   >
-                    <span className="block font-semibold text-text">{font.label}</span>
+                    <span
+                      className="block font-semibold text-text"
+                      style={{ fontFamily: font.stack }}
+                    >
+                      {font.label}
+                    </span>
                     <span
                       className="mt-1 block text-sm text-text-secondary"
                       style={{ fontFamily: font.stack }}
@@ -290,6 +324,59 @@ export default function AppearanceSettings() {
             </div>
           </section>
 
+          {scope === 'admin' && (
+            <section className="rounded-2xl border border-border bg-surface p-5">
+              <h2 className="text-base font-semibold text-text">Padding nội dung quản trị</h2>
+              <p className="mt-1 text-sm text-text-secondary">
+                Điều chỉnh khoảng đệm quanh nội dung theo kích thước màn hình. Mặc định giữ ngang
+                như trang Tài khoản hiện tại và giảm dọc còn một nửa.
+              </p>
+              <div className="mt-4 grid gap-3 lg:grid-cols-3">
+                {ADMIN_PADDING_BREAKPOINTS.map(({ key, label }) => (
+                  <div key={key} className="rounded-xl border border-border p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-text">{label}</h3>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                      <label className="block text-sm text-text-secondary">
+                        Trái / phải
+                        <span className="mt-1 flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            max={128}
+                            step={1}
+                            value={config.adminContentPadding[key].horizontal}
+                            onChange={(event) =>
+                              updateAdminContentPadding(key, 'horizontal', event.target.value)
+                            }
+                            className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                          />
+                          <span>px</span>
+                        </span>
+                      </label>
+                      <label className="block text-sm text-text-secondary">
+                        Trên / dưới
+                        <span className="mt-1 flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            max={128}
+                            step={1}
+                            value={config.adminContentPadding[key].vertical}
+                            onChange={(event) =>
+                              updateAdminContentPadding(key, 'vertical', event.target.value)
+                            }
+                            className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                          />
+                          <span>px</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="overflow-hidden rounded-2xl border border-border">
             <div className="border-b border-border bg-surface px-5 py-4">
               <h2 className="font-semibold text-text">Xem trước</h2>
@@ -303,8 +390,8 @@ export default function AppearanceSettings() {
               style={previewStyle}
             >
               <div
-                className={`mx-auto rounded-xl border border-border bg-surface p-5 shadow-sm ${
-                  scope === 'client' ? 'max-w-7xl' : 'max-w-5xl'
+                className={`mx-auto rounded-xl border border-border bg-surface shadow-sm ${
+                  scope === 'client' ? 'max-w-7xl p-5' : 'admin-content-padding-preview max-w-5xl'
                 }`}
               >
                 <div className="flex items-center justify-between border-b border-border pb-4">

@@ -6,9 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useToast } from '@/components/ui';
 import { appearanceService } from '@/services/appearance.service';
@@ -29,6 +31,12 @@ interface AppearanceContextValue {
 interface AppearanceStyle extends CSSProperties {
   '--appearance-content-width': string;
   '--appearance-admin-content-width': string;
+  '--admin-content-padding-x-mobile': string;
+  '--admin-content-padding-y-mobile': string;
+  '--admin-content-padding-x-tablet': string;
+  '--admin-content-padding-y-tablet': string;
+  '--admin-content-padding-x-desktop': string;
+  '--admin-content-padding-y-desktop': string;
   '--background': string;
   '--foreground': string;
   '--primary': string;
@@ -53,9 +61,31 @@ interface AppearanceStyle extends CSSProperties {
   '--font-sans': string;
   '--font-display': string;
   '--appearance-font-family': string;
+  colorScheme: 'light' | 'dark';
 }
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
+
+const CLIENT_THEME_STORAGE_KEY = 'client_theme';
+const ADMIN_THEME_STORAGE_KEY = 'theme';
+const THEME_TRANSITION_CLASS = 'theme-transitioning';
+const THEME_WIPE_CLASS = 'theme-wipe-transition';
+const THEME_TRANSITION_DURATION_MS = 380;
+const CLIENT_APPEARANCE_RELOAD_DELAY_MS = 1200;
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void) => {
+    finished: Promise<void>;
+  };
+};
+
+function applyDocumentTheme(themeMode: ThemeMode) {
+  const isDark = themeMode === 'dark';
+  const root = document.documentElement;
+  root.classList.toggle('dark', isDark);
+  root.style.backgroundColor = isDark ? '#0f172a' : '#ffffff';
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+}
 
 const LAYOUT_WIDTHS = {
   compact: { client: '64rem', admin: '48rem' },
@@ -76,17 +106,68 @@ export function ThemeProvider({
   const [appearance, setAppearance] = useState(initialAppearance);
   const [isAppearanceReady, setIsAppearanceReady] = useState(scope === 'client');
   const [loadingThemeMode, setLoadingThemeMode] = useState<ThemeMode>(initialAppearance.themeMode);
+  const previousThemeModeRef = useRef<ThemeMode | null>(null);
+  const transitionTimerRef = useRef<number | null>(null);
+  const handledByViewTransitionRef = useRef(false);
+  const activeTransitionIdRef = useRef(0);
 
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem('theme');
+      if (scope === 'client') {
+        const savedClientTheme = sessionStorage.getItem(CLIENT_THEME_STORAGE_KEY);
+        if (savedClientTheme === 'light' || savedClientTheme === 'dark') {
+          setLoadingThemeMode(savedClientTheme);
+          setAppearance((prev) =>
+            prev.themeMode === savedClientTheme ? prev : { ...prev, themeMode: savedClientTheme }
+          );
+        }
+        return;
+      }
+
+      const savedTheme = localStorage.getItem(ADMIN_THEME_STORAGE_KEY);
       if (savedTheme === 'light' || savedTheme === 'dark') {
         setLoadingThemeMode(savedTheme);
       }
     } catch (error) {
       console.error('Không thể tải tùy chọn theme từ trình duyệt:', error);
     }
-  }, []);
+  }, [scope]);
+
+  useEffect(() => {
+    if (scope !== 'client' || typeof EventSource === 'undefined') {
+      return;
+    }
+
+    let reloadTimer: number | null = null;
+    const eventSource = new EventSource('/api/appearance/client/events');
+
+    const handleAppearanceUpdated = (event: MessageEvent<string>) => {
+      if (reloadTimer !== null) return;
+      let message = 'Giao diện vừa được cập nhật. Đang tải lại trang...';
+      try {
+        const payload = JSON.parse(event.data) as { message?: string };
+        if (payload?.message) {
+          message = `${payload.message}`;
+        }
+      } catch {
+        // Ignore malformed SSE payload and still reload with default notice
+      }
+      toast.info(message);
+      reloadTimer = window.setTimeout(() => {
+        window.location.reload();
+      }, CLIENT_APPEARANCE_RELOAD_DELAY_MS);
+    };
+
+    eventSource.addEventListener('appearance_updated', handleAppearanceUpdated);
+
+    return () => {
+      if (reloadTimer !== null) {
+        window.clearTimeout(reloadTimer);
+      }
+      eventSource.removeEventListener('appearance_updated', handleAppearanceUpdated);
+      eventSource.close();
+    };
+  }, [scope, toast]);
 
   useEffect(() => {
     let active = true;
@@ -126,20 +207,63 @@ export function ThemeProvider({
     };
   }, [scope, toast]);
 
+  const applyAppearanceWithTransition = useCallback(
+    (next: AppearanceConfig) => {
+      const themeChanged = next.themeMode !== appearance.themeMode;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const viewTransitionDoc =
+        typeof document !== 'undefined' ? (document as ViewTransitionDocument) : null;
+
+      if (
+        !themeChanged ||
+        prefersReducedMotion ||
+        !viewTransitionDoc?.startViewTransition ||
+        viewTransitionDoc.visibilityState !== 'visible'
+      ) {
+        setAppearance(next);
+        return;
+      }
+
+      const root = viewTransitionDoc.documentElement;
+      const transitionId = ++activeTransitionIdRef.current;
+      handledByViewTransitionRef.current = true;
+      root.classList.remove(THEME_TRANSITION_CLASS);
+      root.classList.add(THEME_WIPE_CLASS);
+
+      const transition = viewTransitionDoc.startViewTransition(() => {
+        flushSync(() => {
+          setAppearance(next);
+        });
+        applyDocumentTheme(next.themeMode);
+      });
+
+      transition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (activeTransitionIdRef.current === transitionId) {
+            root.classList.remove(THEME_WIPE_CLASS);
+          }
+        });
+    },
+    [appearance.themeMode]
+  );
+
   const toggleTheme = useCallback(() => {
     const previous = appearance;
     const next = {
       ...previous,
       themeMode: (previous.themeMode === 'light' ? 'dark' : 'light') as ThemeMode,
     };
-    setAppearance(next);
+    applyAppearanceWithTransition(next);
 
     if (scope === 'client') {
       try {
-        localStorage.setItem('theme', next.themeMode);
+        sessionStorage.setItem(CLIENT_THEME_STORAGE_KEY, next.themeMode);
       } catch (error) {
-        console.error('Không thể lưu theme trên trình duyệt:', error);
-        toast.error('Không thể lưu lựa chọn theme trên trình duyệt.');
+        console.error('Không thể lưu theme theo phiên trên trình duyệt:', error);
+        toast.error('Không thể lưu lựa chọn theme cho phiên hiện tại.');
       }
       return;
     }
@@ -148,23 +272,68 @@ export function ThemeProvider({
       .saveAdminAppearance(next)
       .then(() => {
         try {
-          localStorage.setItem('theme', next.themeMode);
+          localStorage.setItem(ADMIN_THEME_STORAGE_KEY, next.themeMode);
         } catch (error) {
           console.error('Không thể lưu theme Admin vào trình duyệt:', error);
         }
       })
       .catch((error: unknown) => {
         console.error('Không thể lưu theme Admin:', error);
-        setAppearance(previous);
+        applyAppearanceWithTransition(previous);
         toast.error('Không thể lưu theme Admin.');
       });
-  }, [appearance, scope, toast]);
+  }, [appearance, applyAppearanceWithTransition, scope, toast]);
 
   const contextValue = useMemo(
-    () => ({ appearance, setAppearance, toggleTheme }),
-    [appearance, toggleTheme]
+    () => ({ appearance, setAppearance: applyAppearanceWithTransition, toggleTheme }),
+    [appearance, applyAppearanceWithTransition, toggleTheme]
   );
   const style = useMemo(() => createAppearanceStyle(appearance), [appearance]);
+  const activeThemeMode = isAppearanceReady ? appearance.themeMode : loadingThemeMode;
+
+  useEffect(() => {
+    applyDocumentTheme(activeThemeMode);
+  }, [activeThemeMode]);
+
+  useEffect(() => {
+    if (!isAppearanceReady) return;
+
+    const currentThemeMode = appearance.themeMode;
+    const previousThemeMode = previousThemeModeRef.current;
+    previousThemeModeRef.current = currentThemeMode;
+
+    if (previousThemeMode === null || previousThemeMode === currentThemeMode) {
+      return;
+    }
+
+    if (handledByViewTransitionRef.current) {
+      handledByViewTransitionRef.current = false;
+      return;
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const root = document.documentElement;
+    root.classList.add(THEME_TRANSITION_CLASS);
+
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      root.classList.remove(THEME_TRANSITION_CLASS);
+      transitionTimerRef.current = null;
+    }, THEME_TRANSITION_DURATION_MS);
+  }, [appearance.themeMode, isAppearanceReady]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      document.documentElement.classList.remove(THEME_TRANSITION_CLASS, THEME_WIPE_CLASS);
+    };
+  }, []);
 
   if (!isAppearanceReady) {
     return (
@@ -221,6 +390,12 @@ export function createAppearanceStyle(appearance: AppearanceConfig): AppearanceS
   return {
     '--appearance-content-width': widths.client,
     '--appearance-admin-content-width': widths.admin,
+    '--admin-content-padding-x-mobile': `${appearance.adminContentPadding.mobile.horizontal}px`,
+    '--admin-content-padding-y-mobile': `${appearance.adminContentPadding.mobile.vertical}px`,
+    '--admin-content-padding-x-tablet': `${appearance.adminContentPadding.tablet.horizontal}px`,
+    '--admin-content-padding-y-tablet': `${appearance.adminContentPadding.tablet.vertical}px`,
+    '--admin-content-padding-x-desktop': `${appearance.adminContentPadding.desktop.horizontal}px`,
+    '--admin-content-padding-y-desktop': `${appearance.adminContentPadding.desktop.vertical}px`,
     '--background': isDark ? '#0f172a' : '#ffffff',
     '--foreground': isDark ? '#f8fafc' : '#0f172a',
     '--primary': primary,
@@ -245,6 +420,7 @@ export function createAppearanceStyle(appearance: AppearanceConfig): AppearanceS
     '--font-sans': font,
     '--font-display': font,
     '--appearance-font-family': font,
+    colorScheme: isDark ? 'dark' : 'light',
   };
 }
 

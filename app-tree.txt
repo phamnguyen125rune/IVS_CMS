@@ -27,7 +27,28 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
 |   |   +---logout
 |   |   |       route.ts
 |   |   |       
+|   |   +---mfa
+|   |   |   +---resend
+|   |   |   |       route.ts
+|   |   |   |       
+|   |   |   +---setup-ticket
+|   |   |   |   +---begin
+|   |   |   |   |       route.ts
+|   |   |   |   |       
+|   |   |   |   \---confirm
+|   |   |   |           route.ts
+|   |   |   |           
+|   |   |   \---verify
+|   |   |           route.ts
+|   |   |           
+|   |   +---oauth
+|   |   |   \---exchange
+|   |   |           route.ts
+|   |   |           
 |   |   +---profile
+|   |   |       route.ts
+|   |   |       
+|   |   +---refresh
 |   |   |       route.ts
 |   |   |       
 |   |   \---session-events
@@ -49,6 +70,9 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
 |   |   \---register
 |   |           route.ts
 |   |           
+|   +---resolve-map-url
+|   |       route.ts
+|   |       
 |   +---roles
 |   |       route.ts
 |   |       
@@ -86,67 +110,99 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
 |       xlsx.png
 |       
 \---[language]
+    |   error.tsx
     |   layout.tsx
+    |   loading.tsx
+    |   not-found.tsx
     |   
     +---(admin)
     |   |   layout.tsx
     |   |   
-    |   +---admin
-    |   |   |   page.tsx
-    |   |   |   
-    |   |   +---bai-viet
-    |   |   |   |   page.tsx
-    |   |   |   |   
-    |   |   |   +---sua
-    |   |   |   |   \---[id]
-    |   |   |   |           page.tsx
-    |   |   |   |           
-    |   |   |   \---tao-moi
-    |   |   |           page.tsx
-    |   |   |           
-    |   |   +---bieu-mau
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---cai-dat
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---danh-muc
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---doi-tac
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---ho-so
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---kiem-duyet
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---media
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---menu
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---tai-khoan
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---nhat-ky
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---nhom-nhan-su
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   +---phan-quyen
-    |   |   |       page.tsx
-    |   |   |       
-    |   |   \---tong-quan
-    |   |           page.tsx
-    |   |           
-    |   \---users
-    |           LogoutButton.tsx
-    |           page.tsx
-    |           
+    |   \---admin
+    |       |   page.tsx
+    |       |   
+    |       +---about
+    |       |       page.tsx
+    |       |       
+    |       +---analytics
+    |       |       page.tsx
+    |       |       
+    |       +---bai-viet
+    |       |   |   page.tsx
+    |       |   |   
+    |       |   +---sua
+    |       |   |   \---[id]
+    |       |   |           page.tsx
+    |       |   |           
+    |       |   \---tao-moi
+    |       |           page.tsx
+    |       |           
+    |       +---banner
+    |       |       page.tsx
+    |       |       
+    |       +---binh-luan
+    |       |       page.tsx
+    |       |       
+    |       +---cai-dat
+    |       |       page.tsx
+    |       |       
+    |       +---chinh-sach-bao-mat
+    |       |       page.tsx
+    |       |       
+    |       +---danh-muc-bai-viet
+    |       |       page.tsx
+    |       |       
+    |       +---dieu-khoan-su-dung
+    |       |       page.tsx
+    |       |       
+    |       +---doi-tac
+    |       |       page.tsx
+    |       |       
+    |       +---du-an
+    |       |   |   page.tsx
+    |       |   |   
+    |       |   \---[id]
+    |       |           page.tsx
+    |       |           
+    |       +---ho-so
+    |       |       page.tsx
+    |       |       
+    |       +---kiem-duyet
+    |       |       page.tsx
+    |       |       
+    |       +---media
+    |       |       page.tsx
+    |       |       
+    |       +---menu
+    |       |       page.tsx
+    |       |       
+    |       +---nhat-ky-he-thong
+    |       |       page.tsx
+    |       |       
+    |       +---nhom-nhan-su
+    |       |       page.tsx
+    |       |       
+    |       +---phan-quyen
+    |       |       page.tsx
+    |       |       
+    |       +---quan-ly-don-tu-van
+    |       |       page.tsx
+    |       |       
+    |       +---quan-ly-don-ung-tuyen
+    |       |       page.tsx
+    |       |       
+    |       +---quan-ly-mau-don
+    |       |       page.tsx
+    |       |       
+    |       +---tai-khoan
+    |       |       page.tsx
+    |       |       
+    |       +---thong-ke-bai-viet
+    |       |       page.tsx
+    |       |       
+    |       \---tong-quan
+    |               page.tsx
+    |               
     +---(auth)
     |   +---login
     |   |       page.tsx
@@ -167,7 +223,10 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
     |   |   \---[slug]
     |   |           page.tsx
     |   |           
-    |   +---contact
+    |   +---chinh-sach-bao-mat
+    |   |       page.tsx
+    |   |       
+    |   +---dang-nhap
     |   |       page.tsx
     |   |       
     |   +---dich-vu
@@ -176,18 +235,18 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
     |   |   \---[id]
     |   |           page.tsx
     |   |           
+    |   +---dieu-khoan-su-dung
+    |   |       page.tsx
+    |   |       
+    |   +---doi-tac
+    |   |       page.tsx
+    |   |       
     |   +---du-an
     |   |   |   page.tsx
     |   |   |   
     |   |   \---[id]
     |   |           page.tsx
     |   |           
-    |   +---gioi-thieu
-    |   |       page.tsx
-    |   |       
-    |   +---khach-hang
-    |   |       page.tsx
-    |   |       
     |   +---lien-he
     |   |       page.tsx
     |   |       
@@ -212,11 +271,15 @@ D:\SOURCE\REPOS\IVS_CMS\SRC\APP
     |       \---[slug]
     |               page.tsx
     |               
-    \---example
-        +---csr
-        |       page.tsx
-        |       
-        \---ssr
+    +---example
+    |   +---csr
+    |   |       page.tsx
+    |   |       
+    |   \---ssr
+    |           page.tsx
+    |           ShowTextButton.tsx
+    |           
+    \---oauth
+        \---callback
                 page.tsx
-                ShowTextButton.tsx
                 

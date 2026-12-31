@@ -9,11 +9,19 @@ export interface Media {
   uploadedBy?: string;
 }
 
+export interface MediaPagination {
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+}
+
 export type MediaResponse =
   | Media[]
   | {
       result?: Media[];
       data?: Media[];
+      meta?: MediaPagination;
     };
 
 export type ViewMode = 'grid' | 'list';
