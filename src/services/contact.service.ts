@@ -8,6 +8,7 @@ import type {
   JobApplicationCategoryListResponse,
   JobApplicationPaginationResponse,
   SingleJobApplicationResponse,
+  BatchActionResponse,
 } from '@/types/contact.type';
 
 export const FormDetailService = {
@@ -36,11 +37,21 @@ export const FormDetailService = {
   },
 
   // 4. Xóa liên hệ
-  deleteFormDetail: (id: number) => {
-    return apiFetch(`/api/v1/form-details/${id}`, {
+  deleteFormDetails: (ids: number[]) => {
+    return apiFetch<BatchActionResponse>('/api/v1/form-details', {
       method: 'DELETE',
+      body: JSON.stringify({ ids }),
     });
   },
+
+  updateFormDetailStatuses: (ids: number[], status: string) =>
+    apiFetch<BatchActionResponse>(
+      `/api/v1/form-details/batch-status?status=${encodeURIComponent(status)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ ids }),
+      }
+    ),
 
   // 5. Cập nhật trạng thái, có thể đính kèm ảnh minh chứng khi phản hồi
   updateFormDetailStatus: (id: number, status: string, replyImage?: File | null) => {
@@ -78,9 +89,10 @@ export const FormDetailService = {
   },
 
   // Xóa danh mục
-  deleteCategory: (id: number) => {
-    return apiFetch(`/api/v1/form-categories/${id}`, {
+  deleteCategories: (ids: number[]) => {
+    return apiFetch<BatchActionResponse>('/api/v1/form-categories', {
       method: 'DELETE',
+      body: JSON.stringify({ ids }),
     });
   },
 
@@ -102,9 +114,10 @@ export const FormDetailService = {
     });
   },
 
-  deleteJobApplicationCategory: (id: number) => {
-    return apiFetch(`/api/v1/job-application-categories/${id}`, {
+  deleteJobApplicationCategories: (ids: number[]) => {
+    return apiFetch<BatchActionResponse>('/api/v1/job-application-categories', {
       method: 'DELETE',
+      body: JSON.stringify({ ids }),
     });
   },
 
@@ -140,14 +153,17 @@ export const FormDetailService = {
 
   getJobApplicationById: (id: number) =>
     apiFetch<SingleJobApplicationResponse>(`/api/v1/job-applications/${id}`),
-  updateJobApplicationStatus: (id: number, status: string, replyMessage?: string) => {
+  updateJobApplicationsStatus: (ids: number[], status: string, replyMessage?: string) => {
     const query = new URLSearchParams({ status });
     if (replyMessage) query.set('replyMessage', replyMessage);
-    return apiFetch<SingleJobApplicationResponse>(
-      `/api/v1/job-applications/${id}/status?${query.toString()}`,
-      { method: 'PATCH' }
-    );
+    return apiFetch<BatchActionResponse>(`/api/v1/job-applications/status?${query.toString()}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ ids }),
+    });
   },
-  deleteJobApplication: (id: number) =>
-    apiFetch(`/api/v1/job-applications/${id}`, { method: 'DELETE' }),
+  deleteJobApplications: (ids: number[]) =>
+    apiFetch<BatchActionResponse>('/api/v1/job-applications', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids }),
+    }),
 };

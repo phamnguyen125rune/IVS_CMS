@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { Button } from '@/components/ui';
 import Modal from '@/components/ui/Modal';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 
@@ -72,9 +74,50 @@ export default function PostAnalyticsDrawer({
       onClose={onClose}
       title={postTitle || data?.slug || `Chi tiết thống kê bài viết #${postId}`}
       size="md"
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {data?.slug && (
+              <Button
+                type="button"
+                size="compact"
+                onClick={() =>
+                  window.open(`/vi/bai-viet/${data.slug}`, '_blank', 'noopener,noreferrer')
+                }
+                style={LIST_BUTTON_STYLES.info}
+                className="hover:brightness-90"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Mở bài viết
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              disabled={loading}
+              onClick={() => void fetchDetail()}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </Button>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            onClick={onClose}
+            className="ml-auto"
+          >
+            Đóng
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center border-b border-border pb-3">
           <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5">
             {(['7d', '30d', '90d'] as AnalyticsRange[]).map((r) => (
               <button
@@ -89,13 +132,6 @@ export default function PostAnalyticsDrawer({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => void fetchDetail()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary hover:bg-surface-secondary"
-          >
-            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Tải lại
-          </button>
         </div>
 
         <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">

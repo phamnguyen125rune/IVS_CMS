@@ -13,6 +13,7 @@ import {
 } from '@/components/layout/admin/AdminPageHeaderContext';
 import AdminRouteGuard from '@/components/layout/admin/AdminRouteGuard';
 import AdminSidebar from '@/components/layout/admin/AdminSidebar';
+import SessionEventsListener from '@/components/layout/admin/SessionEventsListener';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -28,6 +29,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <AdminRouteGuard>
       <ThemeProvider scope="admin">
+        <SessionEventsListener />
         <div className="flex h-screen h-dvh overflow-hidden bg-surface-secondary font-sans text-text">
           <AdminSidebar sidebarOpen={sidebarOpen} onToggle={toggleSidebar} />
 

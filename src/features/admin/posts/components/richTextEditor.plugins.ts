@@ -115,8 +115,4 @@ function videoUploadPlugin(editor: Editor) {
   });
 }
 
-export const CKEDITOR_EXTRA_PLUGINS = [
-  mediaUploadPlugin,
-  videoUploadPlugin,
-  mediaLibraryPlugin,
-];
+export const CKEDITOR_EXTRA_PLUGINS = [mediaUploadPlugin, videoUploadPlugin, mediaLibraryPlugin];

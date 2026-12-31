@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
 
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management';
+import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export interface BannedKeywordItem {
   id: number;
@@ -20,10 +23,10 @@ interface SpamKeywordsModalProps {
   onNotify?: (type: 'success' | 'error', message: string) => void;
 }
 
-const ACTION_BADGE: Record<BannedKeywordItem['action'], { label: string; className: string }> = {
-  AUTO_SPAM: { label: 'Tự động Spam', className: 'bg-amber-500/15 text-amber-600' },
-  BLOCK: { label: 'Chặn gửi', className: 'bg-red-500/15 text-red-600' },
-  MASK: { label: 'Che ***', className: 'bg-blue-500/15 text-blue-600' },
+const ACTION_META: Record<BannedKeywordItem['action'], { label: string; className: string }> = {
+  AUTO_SPAM: { label: 'Tự động Spam', className: 'text-warning font-medium' },
+  BLOCK: { label: 'Chặn gửi', className: 'text-error font-medium' },
+  MASK: { label: 'Che ***', className: 'text-info font-medium' },
 };
 
 export default function SpamKeywordsModal({ open, onClose, onNotify }: SpamKeywordsModalProps) {
@@ -111,24 +114,40 @@ export default function SpamKeywordsModal({ open, onClose, onNotify }: SpamKeywo
   }, [items, search]);
 
   return (
-    <Modal open={open} onClose={onClose} title="Cài đặt lọc spam" size="xl">
-      <div className="space-y-4">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Cài đặt lọc spam"
+      size="xl"
+      footer={
+        <Button
+          type="button"
+          size="compact"
+          onClick={onClose}
+          style={LIST_BUTTON_STYLES.secondary}
+          className="hover:brightness-90"
+        >
+          Đóng
+        </Button>
+      }
+    >
+      <div className="space-y-3">
         <form
           onSubmit={handleAdd}
-          className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-surface-secondary p-3 sm:grid-cols-12"
+          className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-surface-secondary p-3 sm:grid-cols-12"
         >
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Nhập từ khóa cấm..."
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-blue-500 sm:col-span-5"
+            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none transition placeholder:text-text-placeholder focus:border-primary focus:ring-2 focus:ring-primary/20 sm:col-span-5"
             required
           />
           <select
             value={matchType}
             onChange={(e) => setMatchType(e.target.value as BannedKeywordItem['matchType'])}
-            className="rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-text outline-none sm:col-span-3"
+            className="h-9 rounded-lg border border-border bg-surface px-2.5 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:col-span-3"
           >
             <option value="CONTAINS">Chứa từ (CONTAINS)</option>
             <option value="EXACT">Khớp chính xác (EXACT)</option>
@@ -136,90 +155,116 @@ export default function SpamKeywordsModal({ open, onClose, onNotify }: SpamKeywo
           <select
             value={action}
             onChange={(e) => setAction(e.target.value as BannedKeywordItem['action'])}
-            className="rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-text outline-none sm:col-span-2"
+            className="h-9 rounded-lg border border-border bg-surface px-2.5 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:col-span-2"
           >
             <option value="AUTO_SPAM">Spam</option>
             <option value="BLOCK">Chặn</option>
             <option value="MASK">Che ***</option>
           </select>
-          <button
+          <Button
             type="submit"
+            size="compact"
             disabled={submitting}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 sm:col-span-2"
+            style={LIST_BUTTON_STYLES.primary}
+            className="hover:brightness-90 sm:col-span-2"
           >
-            <Plus size={15} />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Thêm
-          </button>
+          </Button>
         </form>
 
         <div className="relative">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <Search
+            size={15}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm nhanh từ khóa..."
-            className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm text-text outline-none focus:border-blue-500"
+            className="h-9 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-sm text-text outline-none transition placeholder:text-text-placeholder focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
-        <div className="max-h-80 overflow-y-auto rounded-xl border border-border">
+        <div className="max-h-80 overflow-y-auto rounded-md border border-border bg-surface">
           {loading ? (
-            <div className="p-6 text-center text-sm text-text-muted">Đang tải...</div>
+            <div className="divide-y divide-border" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={`kw-skeleton-${index}`} className="flex items-center gap-4 px-3 py-2.5">
+                  <Skeleton inline className="h-4 w-36" />
+                  <Skeleton inline className="h-4 w-20" />
+                  <Skeleton inline className="h-4 w-24" />
+                  <Skeleton inline className="ml-auto h-5 w-9" />
+                </div>
+              ))}
+            </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-text-muted">
-              <ShieldAlert size={22} />
+              <ShieldAlert size={20} />
               <span>Chưa có từ khóa lọc spam nào.</span>
             </div>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-secondary text-xs text-text-muted">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-surface-secondary shadow-[inset_0_-1px_0_var(--border)]">
                 <tr>
-                  <th className="px-3 py-2.5">Từ khóa</th>
-                  <th className="px-3 py-2.5">Kiểu khớp</th>
-                  <th className="px-3 py-2.5">Hành động</th>
-                  <th className="px-3 py-2.5 text-center">Bật</th>
-                  <th className="px-3 py-2.5 text-right">Xóa</th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Từ khóa
+                  </th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Kiểu khớp
+                  </th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Hành động
+                  </th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Bật
+                  </th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    Xóa
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((item) => {
-                  const badge = ACTION_BADGE[item.action] || ACTION_BADGE.AUTO_SPAM;
+                  const meta = ACTION_META[item.action] || ACTION_META.AUTO_SPAM;
                   return (
-                    <tr key={item.id} className="hover:bg-surface-secondary/60">
-                      <td className="px-3 py-2.5 font-medium text-text">{item.keyword}</td>
-                      <td className="px-3 py-2.5 text-xs text-text-muted">{item.matchType}</td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
+                    <tr key={item.id} className="transition-colors hover:bg-hover">
+                      <td className="px-3 py-2 text-left text-text">{item.keyword}</td>
+                      <td className="px-3 py-2 text-center text-xs text-text-muted">
+                        {item.matchType}
                       </td>
-                      <td className="px-3 py-2.5 text-center">
+                      <td className="px-3 py-2 text-center">
+                        <span className={`text-sm ${meta.className}`}>{meta.label}</span>
+                      </td>
+                      <td className="px-3 py-2 text-center">
                         <button
                           type="button"
                           onClick={() => handleToggle(item.id)}
                           aria-label="Bật/tắt từ khóa"
                           className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
-                            item.isActive ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+                            item.isActive
+                              ? 'bg-primary'
+                              : 'bg-surface-tertiary border border-border'
                           }`}
                         >
                           <span
-                            className={`h-4 w-4 rounded-full bg-white transition-transform ${
+                            className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
                               item.isActive ? 'translate-x-4' : 'translate-x-0'
                             }`}
                           />
                         </button>
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2 text-center">
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}
-                          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-red-500/10 hover:text-red-600"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-error-light/40 hover:text-error"
                           title="Xóa từ khóa"
+                          aria-label={`Xóa từ khóa ${item.keyword}`}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={14} />
                         </button>
                       </td>
                     </tr>

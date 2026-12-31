@@ -2,13 +2,15 @@
 
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
+import { useToast } from '@/components/ui';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import type { SelectOption } from '@/components/ui/Select';
 import { LIST_BUTTON_STYLES } from './button-colors';
+import { validateListFilters } from './list-filter-utils';
 
-export type ListSearchField =
+export type ListSearchField = (
   | {
       name: string;
       label: string;
@@ -27,7 +29,19 @@ export type ListSearchField =
       type: 'date';
       min?: string;
       max?: string;
-    };
+    }
+  | {
+      name: string;
+      label: string;
+      type: 'number';
+      min?: number;
+      max?: number;
+      step?: string | number;
+      placeholder?: string;
+    }
+) & {
+  validate?: (value: string, values: Record<string, string>) => string | null;
+};
 
 export interface ListSearchFiltersProps {
   fields: ListSearchField[];
@@ -54,14 +68,22 @@ export function ListSearchFilters({
   compactFieldName,
   compactPlaceholder = 'Tìm kiếm',
 }: ListSearchFiltersProps) {
+  const toast = useToast();
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const validation = validateListFilters(fields, values);
+    if (!validation.valid) {
+      toast.warning(validation.message ?? 'Bộ lọc tìm kiếm không hợp lệ.');
+      return;
+    }
     onSearch();
   };
 
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       className="rounded-lg border border-border bg-surface p-3"
       aria-label="Tìm kiếm và lọc danh sách"
     >
@@ -134,7 +156,7 @@ export function ListSearchFilters({
 
       {!collapsed && (
         <div className="mt-3 border-t border-border pt-3">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {fields.map((field) =>
               field.type === 'text' ? (
                 <Input
@@ -152,6 +174,18 @@ export function ListSearchFilters({
                   value={values[field.name] ?? ''}
                   min={field.min}
                   max={field.max}
+                  onChange={(event) => onChange(field.name, event.target.value)}
+                />
+              ) : field.type === 'number' ? (
+                <Input
+                  key={field.name}
+                  type="number"
+                  label={field.label}
+                  value={values[field.name] ?? ''}
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  placeholder={field.placeholder}
                   onChange={(event) => onChange(field.name, event.target.value)}
                 />
               ) : (

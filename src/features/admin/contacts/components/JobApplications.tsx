@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { AlertCircle, FileText, Reply, RotateCcw } from 'lucide-react';
+import { AlertCircle, FileText, Reply, RotateCcw, Trash2 } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -41,7 +42,7 @@ const PdfViewer = dynamic(() => import('./PdfViewer'), {
 
 type ApplicationTab = 'applications' | 'categories';
 
-const BULK_CONCURRENCY = 10;
+const MAX_BATCH_SIZE = 100;
 
 const STATUS_CONFIG: Record<string, { label: string }> = {
   new: { label: 'Mới' },
@@ -49,16 +50,25 @@ const STATUS_CONFIG: Record<string, { label: string }> = {
   replied: { label: 'Đã phản hồi' },
 };
 
-const EMPTY_APP_FILTERS = {
-  search: '',
-  status: 'ALL',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyAppFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    search: '',
+    position: '',
+    status: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
-const EMPTY_CATEGORY_FILTERS = {
-  name: '',
-};
+function createEmptyCategoryFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    fromDate,
+    toDate,
+  };
+}
 
 function getStatus(application: JobApplication) {
   return application.status?.toLowerCase() || 'new';
@@ -95,18 +105,21 @@ export default function JobApplications({
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [appFilterValues, setAppFilterValues] = useState<Record<string, string>>(EMPTY_APP_FILTERS);
+  const [appFilterValues, setAppFilterValues] =
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [appliedAppFilters, setAppliedAppFilters] =
-    useState<Record<string, string>>(EMPTY_APP_FILTERS);
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [categoryFilterValues, setCategoryFilterValues] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
-  const [appliedCategoryFilters, setAppliedCategoryFilters] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [categoryFilterValues, setCategoryFilterValues] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
+  const [appliedCategoryFilters, setAppliedCategoryFilters] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
   const [categoryPage, setCategoryPage] = useState(1);
   const [categoryPageSize, setCategoryPageSize] = useState(10);
 
@@ -201,11 +214,18 @@ export default function JobApplications({
         page,
         size: pageSize,
         search: appliedAppFilters.search ?? '',
+        position: appliedAppFilters.position?.trim() || undefined,
         status: appliedAppFilters.status ?? 'ALL',
         fromDate: appliedAppFilters.fromDate ?? '',
         toDate: appliedAppFilters.toDate ?? '',
       });
       const data = response.data;
+      const serverPageSize = data?.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
       setItems(data?.result ?? []);
       setTotal(data?.meta?.total ?? 0);
       setTotalPages(Math.max(1, data?.meta?.pages ?? 1));
@@ -245,7 +265,16 @@ export default function JobApplications({
 
   const filteredCategories = useMemo(() => {
     const keyword = (appliedCategoryFilters.name ?? '').trim().toLowerCase();
-    return categories.filter((cat) => !keyword || cat.categoryName.toLowerCase().includes(keyword));
+    const fromDate = appliedCategoryFilters.fromDate ?? '';
+    const toDate = appliedCategoryFilters.toDate ?? '';
+
+    return categories.filter((cat) => {
+      const matchesName = !keyword || cat.categoryName.toLowerCase().includes(keyword);
+      const createdDate = cat.createdAt ? cat.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return matchesName && matchesFromDate && matchesToDate;
+    });
   }, [appliedCategoryFilters, categories]);
 
   const categoryTotalPages = Math.max(1, Math.ceil(filteredCategories.length / categoryPageSize));
@@ -287,6 +316,10 @@ export default function JobApplications({
 
   function handleToggleRow(rowKey: string | number) {
     const id = Number(rowKey);
+    if (!selectedIds.includes(id) && selectedIds.length >= MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setSelectedIds((current) => {
       const active = current.filter((item) => visibleIds.has(item));
       return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
@@ -294,11 +327,14 @@ export default function JobApplications({
   }
 
   function handleTogglePage(checked: boolean) {
-    if (isApplicationsTab) {
-      setSelectedIds(checked ? items.map((item) => item.applicationId) : []);
-    } else {
-      setSelectedIds(checked ? paginatedCategories.map((item) => item.categoryId) : []);
+    const pageIds = isApplicationsTab
+      ? items.map((item) => item.applicationId)
+      : paginatedCategories.map((item) => item.categoryId);
+    if (checked && new Set([...selectedIds, ...pageIds]).size > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
     }
+    setSelectedIds(checked ? [...new Set([...selectedIds, ...pageIds])] : []);
   }
 
   const openDetail = async (item: JobApplication) => {
@@ -323,34 +359,30 @@ export default function JobApplications({
       toast.warning('Vui lòng chọn ít nhất một đơn ứng tuyển.');
       return;
     }
+    if (targets.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
 
     setActionLoading(true);
     try {
-      const results = await runInBatches(targets, async (item) => {
-        const response = await FormDetailService.updateJobApplicationStatus(
-          item.applicationId,
-          nextStatus,
-          nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
-        );
-        if (view?.applicationId === item.applicationId && response.data) {
-          setView(response.data);
-        }
-      });
-
-      const succeeded = results.filter((result) => result.status === 'fulfilled').length;
-      const failed = results.length - succeeded;
-
-      if (succeeded > 0) {
-        await fetchItems();
-        clearSelection();
+      const response = await FormDetailService.updateJobApplicationsStatus(
+        targets.map((item) => item.applicationId),
+        nextStatus,
+        nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
+      );
+      if (view && targets.some((item) => item.applicationId === view.applicationId)) {
+        setView({
+          ...view,
+          status: nextStatus,
+          replyMessage: nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : view.replyMessage,
+        });
       }
+      await fetchItems();
+      clearSelection();
 
       const label = nextStatus === 'replied' ? 'Đã phản hồi' : 'Chưa phản hồi';
-      if (failed === 0) {
-        toast.success(`Đã cập nhật ${succeeded} đơn ứng tuyển thành ${label}.`);
-      } else {
-        toast.error(`Đã cập nhật ${succeeded} đơn; ${failed} đơn thất bại.`);
-      }
+      toast.success(`Đã cập nhật ${response.data} đơn ứng tuyển thành ${label}.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.');
     } finally {
@@ -402,38 +434,24 @@ export default function JobApplications({
 
   const handleConfirmBulkDelete = async () => {
     if (validSelectedIds.length === 0 || actionLoading) return;
+    if (validSelectedIds.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setActionLoading(true);
     try {
-      const results = await runInBatches(validSelectedIds, async (id) => {
-        if (isApplicationsTab) {
-          await FormDetailService.deleteJobApplication(id);
-        } else {
-          await FormDetailService.deleteJobApplicationCategory(id);
-        }
-      });
-
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
+      const response = isApplicationsTab
+        ? await FormDetailService.deleteJobApplications(validSelectedIds)
+        : await FormDetailService.deleteJobApplicationCategories(validSelectedIds);
+      const deleted = response.data;
       const targetLabel = isApplicationsTab ? 'đơn ứng tuyển' : 'danh mục đơn ứng tuyển';
 
-      if (succeededIds.length > 0) {
-        if (isApplicationsTab) await fetchItems();
-        else await fetchCategories();
-        setSelectedIds((current) =>
-          current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
-        );
-      }
+      if (isApplicationsTab) await fetchItems();
+      else await fetchCategories();
+      clearSelection();
       setBulkDeleteOpen(false);
 
-      if (failed === 0) {
-        toast.success(`Đã xóa ${succeededIds.length} ${targetLabel}.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể xóa ${failed} ${targetLabel} đã chọn.`);
-      } else {
-        toast.error(`Đã xóa ${succeededIds.length} ${targetLabel}; ${failed} mục thất bại.`);
-      }
+      toast.success(`Đã xóa ${deleted} ${targetLabel}.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Xóa thất bại.');
     } finally {
@@ -452,41 +470,46 @@ export default function JobApplications({
       ),
     },
     {
-      key: 'candidate',
-      header: 'Ứng viên',
+      key: 'fullName',
+      header: 'Người ứng tuyển',
       align: 'left',
-      className: 'min-w-[220px]',
+      className: 'min-w-[170px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div className="truncate font-medium text-text" title={item.fullName || undefined}>
-            {item.fullName || 'Không có tên'}
-          </div>
-          <div className="truncate text-xs text-text-muted">
-            {item.email || '—'} · {item.phoneNumber || '—'}
-          </div>
-        </div>
+        <span className="block truncate font-medium text-text" title={item.fullName || undefined}>
+          {item.fullName || 'Không có tên'}
+        </span>
       ),
     },
     {
-      key: 'applicationCode',
-      header: 'Mã đơn / Vị trí',
+      key: 'email',
+      header: 'Mail',
       align: 'left',
-      className: 'min-w-[200px]',
+      className: 'min-w-[190px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div
-            className="truncate font-medium text-text-secondary"
-            title={item.applicationCode || undefined}
-          >
-            {item.applicationCode || '—'}
-          </div>
-          <div
-            className="mt-0.5 truncate text-xs text-text-muted"
-            title={item.position || undefined}
-          >
-            {item.position || '—'}
-          </div>
-        </div>
+        <span className="block truncate text-text-secondary" title={item.email || undefined}>
+          {item.email || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'phoneNumber',
+      header: 'SĐT',
+      align: 'left',
+      className: 'w-36',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">{item.phoneNumber || '—'}</span>
+      ),
+    },
+    {
+      key: 'position',
+      header: 'Vị trí',
+      align: 'left',
+      className: 'min-w-[160px]',
+      render: (item) => (
+        <span className="block truncate text-text-secondary" title={item.position || undefined}>
+          {item.position || '—'}
+        </span>
       ),
     },
     {
@@ -554,7 +577,13 @@ export default function JobApplications({
   ];
 
   const appFilterFields: ListSearchField[] = [
-    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email...' },
+    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email, SĐT...' },
+    {
+      name: 'position',
+      label: 'Vị trí ứng tuyển',
+      type: 'text',
+      placeholder: 'Nhập vị trí...',
+    },
     {
       name: 'status',
       label: 'Trạng thái',
@@ -582,6 +611,18 @@ export default function JobApplications({
 
   const categoryFilterFields: ListSearchField[] = [
     { name: 'name', label: 'Tên danh mục', type: 'text', placeholder: 'Tìm kiếm theo tên...' },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: categoryFilterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: categoryFilterValues.fromDate || undefined,
+    },
   ];
 
   const extraActions: ListExtraAction[] = isApplicationsTab
@@ -634,6 +675,7 @@ export default function JobApplications({
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={actionLoading}
           onCreate={
             !isApplicationsTab
               ? () => {
@@ -718,12 +760,14 @@ export default function JobApplications({
         onReset={() => {
           clearSelection();
           if (isApplicationsTab) {
-            setAppFilterValues(EMPTY_APP_FILTERS);
-            setAppliedAppFilters(EMPTY_APP_FILTERS);
+            const nextFilters = createEmptyAppFilters();
+            setAppFilterValues(nextFilters);
+            setAppliedAppFilters(nextFilters);
             setPage(1);
           } else {
-            setCategoryFilterValues(EMPTY_CATEGORY_FILTERS);
-            setAppliedCategoryFilters(EMPTY_CATEGORY_FILTERS);
+            const nextFilters = createEmptyCategoryFilters();
+            setCategoryFilterValues(nextFilters);
+            setAppliedCategoryFilters(nextFilters);
             setCategoryPage(1);
           }
         }}
@@ -743,7 +787,7 @@ export default function JobApplications({
             emptyText="Không có đơn ứng tuyển nào."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="860px"
+            minWidth="1040px"
             onToggleRow={handleToggleRow}
             onTogglePage={handleTogglePage}
           />
@@ -803,30 +847,56 @@ export default function JobApplications({
           onClose={() => setView(null)}
           size="lg"
           title="Chi tiết đơn ứng tuyển"
-          description={view.applicationCode || undefined}
           footer={
-            <>
-              <Button type="button" variant="outline" size="compact" onClick={() => setView(null)}>
-                Đóng
-              </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="compact"
+                  loading={actionLoading}
+                  onClick={() =>
+                    void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [
+                      view,
+                    ])
+                  }
+                  style={
+                    getStatus(view) === 'replied'
+                      ? LIST_BUTTON_STYLES.warningLight
+                      : LIST_BUTTON_STYLES.success
+                  }
+                  className="hover:brightness-90"
+                >
+                  {!actionLoading && <Reply className="h-3.5 w-3.5" />}
+                  {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="compact"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    setSelectedIds([view.applicationId]);
+                    setBulkDeleteOpen(true);
+                  }}
+                  style={LIST_BUTTON_STYLES.danger}
+                  className="hover:brightness-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Xóa
+                </Button>
+              </div>
+
               <Button
                 type="button"
+                variant="outline"
                 size="compact"
-                loading={actionLoading}
-                onClick={() =>
-                  void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [view])
-                }
-                style={
-                  getStatus(view) === 'replied'
-                    ? LIST_BUTTON_STYLES.warningLight
-                    : LIST_BUTTON_STYLES.success
-                }
-                className="hover:brightness-90"
+                onClick={() => setView(null)}
+                className="ml-auto"
               >
-                {!actionLoading && <Reply className="h-3.5 w-3.5" />}
-                {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                Đóng
               </Button>
-            </>
+            </div>
           }
         >
           {detailLoading ? (
@@ -858,7 +928,6 @@ export default function JobApplications({
                   </div>
                 </div>
                 <DetailField label="Mức lương mong muốn" value={view.expectedSalary || '—'} />
-                <DetailField label="Mã đơn ứng tuyển" value={view.applicationCode || '—'} />
                 <DetailField label="Thời gian gửi" value={formatDate(view.createdAt)} />
                 <DetailField
                   label="Trạng thái"
@@ -1049,20 +1118,4 @@ function ApplicationDetailSkeleton() {
       </div>
     </SkeletonGroup>
   );
-}
-
-async function runInBatches<T>(items: T[], task: (item: T) => Promise<unknown>) {
-  const results: PromiseSettledResult<T>[] = [];
-  for (let offset = 0; offset < items.length; offset += BULK_CONCURRENCY) {
-    const batch = items.slice(offset, offset + BULK_CONCURRENCY);
-    results.push(
-      ...(await Promise.allSettled(
-        batch.map(async (item) => {
-          await task(item);
-          return item;
-        })
-      ))
-    );
-  }
-  return results;
 }

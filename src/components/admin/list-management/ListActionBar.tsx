@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileUp,
+  Loader2,
   Pencil,
   Plus,
   Trash2,
@@ -53,12 +54,16 @@ export interface ListActionBarProps {
   onDelete?: () => void;
   onImport?: () => void;
   onExport?: () => void;
+  showImport?: boolean;
+  showExport?: boolean;
   exportHandlers?: ListExportHandlers;
   canCreate?: boolean;
   canView?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
   deleteLabel?: string;
+  busy?: boolean;
+  busyLabel?: string;
   extraActions?: ListExtraAction[];
 }
 
@@ -70,12 +75,16 @@ export function ListActionBar({
   onDelete,
   onImport,
   onExport,
+  showImport = true,
+  showExport = true,
   exportHandlers,
   canCreate = true,
   canView = true,
   canEdit = true,
   canDelete = true,
   deleteLabel = 'Xóa',
+  busy = false,
+  busyLabel = 'Đang xử lý...',
   extraActions = [],
 }: ListActionBarProps) {
   const toast = useToast();
@@ -84,6 +93,12 @@ export function ListActionBar({
 
   const singleSelection = selectedCount === 1;
   const hasSelection = selectedCount > 0;
+
+  useEffect(() => {
+    if (busy) {
+      setExportMenuOpen(false);
+    }
+  }, [busy]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -108,8 +123,17 @@ export function ListActionBar({
     };
   }, [exportMenuOpen]);
 
+  function guardBusy(): boolean {
+    if (busy) {
+      toast.warning(`${busyLabel} Vui lòng đợi hoàn tất trước khi gửi thêm thao tác.`);
+      return true;
+    }
+    return false;
+  }
+
   function handleExportFormat(format: ListExportFormat, label: string) {
     setExportMenuOpen(false);
+    if (guardBusy()) return;
     const handler = exportHandlers?.[format];
     if (handler) {
       handler();
@@ -123,6 +147,7 @@ export function ListActionBar({
   }
 
   function handleCreate() {
+    if (guardBusy()) return;
     if (!canCreate) {
       toast.warning(
         'Không thể tạo mới tại mục hiện tại. Vui lòng chọn đúng danh sách hoặc kiểm tra quyền thao tác.'
@@ -133,6 +158,7 @@ export function ListActionBar({
   }
 
   function handleView() {
+    if (guardBusy()) return;
     if (!singleSelection) {
       toast.warning('Vui lòng chọn đúng một mục để xem chi tiết.');
       return;
@@ -147,6 +173,7 @@ export function ListActionBar({
   }
 
   function handleEdit() {
+    if (guardBusy()) return;
     if (!singleSelection) {
       toast.warning('Vui lòng chọn đúng một mục để chỉnh sửa.');
       return;
@@ -161,6 +188,7 @@ export function ListActionBar({
   }
 
   function handleDelete() {
+    if (guardBusy()) return;
     if (!hasSelection) {
       toast.warning('Vui lòng chọn ít nhất một mục để xóa.');
       return;
@@ -175,11 +203,15 @@ export function ListActionBar({
   }
 
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+    <div
+      className="flex w-full flex-wrap items-center justify-between gap-2"
+      aria-busy={busy || undefined}
+    >
       <div className="flex flex-wrap items-center justify-start gap-1">
         {onCreate && (
           <Button
             size="compact"
+            disabled={busy}
             onClick={handleCreate}
             style={LIST_BUTTON_STYLES.success}
             className="hover:brightness-90"
@@ -192,6 +224,7 @@ export function ListActionBar({
         {onView && (
           <Button
             size="compact"
+            disabled={busy}
             onClick={handleView}
             style={LIST_BUTTON_STYLES.info}
             className="hover:brightness-90"
@@ -204,6 +237,7 @@ export function ListActionBar({
         {onEdit && (
           <Button
             size="compact"
+            disabled={busy}
             onClick={handleEdit}
             style={LIST_BUTTON_STYLES.warning}
             className="hover:brightness-90"
@@ -217,6 +251,7 @@ export function ListActionBar({
           <Button
             variant="danger"
             size="compact"
+            disabled={busy}
             onClick={handleDelete}
             aria-label={`${deleteLabel} ${selectedCount} mục đã chọn`}
             style={LIST_BUTTON_STYLES.danger}
@@ -242,7 +277,9 @@ export function ListActionBar({
               key={key}
               variant={variant}
               size="compact"
+              disabled={busy}
               onClick={() => {
+                if (guardBusy()) return;
                 if (disabled) {
                   toast.warning(
                     disabledReason ??
@@ -262,69 +299,95 @@ export function ListActionBar({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-1">
-        <Button
-          variant="primary"
-          size="compact"
-          onClick={() =>
-            onImport
-              ? onImport()
-              : toast.warning('Chức năng nhập dữ liệu chưa được cấu hình. Vui lòng thử lại sau.')
-          }
-          title={onImport ? 'Nhập dữ liệu' : 'Chưa cấu hình chức năng nhập dữ liệu'}
-          style={LIST_BUTTON_STYLES.primary}
-          className="hover:brightness-90"
-        >
-          <FileUp className="h-3.5 w-3.5" />
-          Nhập
-        </Button>
-
-        <div ref={exportMenuRef} className="relative">
-          <Button
-            variant="primary"
-            size="compact"
-            aria-haspopup="menu"
-            aria-expanded={exportMenuOpen}
-            onClick={() => setExportMenuOpen((open) => !open)}
-            title="Chọn định dạng xuất dữ liệu"
-            style={LIST_BUTTON_STYLES.info}
-            className="hover:brightness-90"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Xuất
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`}
-            />
-          </Button>
-
-          {exportMenuOpen && (
-            <div
-              role="menu"
-              aria-label="Chọn định dạng tệp để xuất"
-              className="absolute right-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+      {(busy || showImport || showExport) && (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {busy && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 px-2 text-xs font-medium text-text-muted"
             >
-              {LIST_EXPORT_FORMATS.map(({ key, label, icon: FormatIcon }) => {
-                const supported = Boolean(exportHandlers?.[key] || (!exportHandlers && onExport));
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportFormat(key, label)}
-                    title={supported ? `Xuất ${label}` : `Trang này chưa hỗ trợ xuất ${label}`}
-                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-hover ${
-                      supported ? 'text-text' : 'text-text-muted'
-                    }`}
-                  >
-                    <FormatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              {busyLabel}
+            </span>
+          )}
+          {showImport && (
+            <Button
+              variant="primary"
+              size="compact"
+              disabled={busy}
+              onClick={() => {
+                if (guardBusy()) return;
+                if (onImport) {
+                  onImport();
+                } else {
+                  toast.warning('Chức năng nhập dữ liệu chưa được cấu hình. Vui lòng thử lại sau.');
+                }
+              }}
+              title={onImport ? 'Nhập dữ liệu' : 'Chưa cấu hình chức năng nhập dữ liệu'}
+              style={LIST_BUTTON_STYLES.primary}
+              className="hover:brightness-90"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              Nhập
+            </Button>
+          )}
+
+          {showExport && (
+            <div ref={exportMenuRef} className="relative">
+              <Button
+                variant="primary"
+                size="compact"
+                disabled={busy}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                onClick={() => {
+                  if (guardBusy()) return;
+                  setExportMenuOpen((open) => !open);
+                }}
+                title="Chọn định dạng xuất dữ liệu"
+                style={LIST_BUTTON_STYLES.info}
+                className="hover:brightness-90"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Xuất
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </Button>
+
+              {exportMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Chọn định dạng tệp để xuất"
+                  className="absolute right-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+                >
+                  {LIST_EXPORT_FORMATS.map(({ key, label, icon: FormatIcon }) => {
+                    const supported = Boolean(
+                      exportHandlers?.[key] || (!exportHandlers && onExport)
+                    );
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportFormat(key, label)}
+                        title={supported ? `Xuất ${label}` : `Trang này chưa hỗ trợ xuất ${label}`}
+                        className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-hover ${
+                          supported ? 'text-text' : 'text-text-muted'
+                        }`}
+                      >
+                        <FormatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

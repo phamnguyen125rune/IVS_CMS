@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, Globe2, Languages, Palette } from 'lucide-react';
+import { Check, Eye, EyeOff, Languages, Palette } from 'lucide-react';
 import TurnstileWidget from '@/components/shared/TurnstileWidget';
 import { permissionService } from '@/services/permission.service';
 import { securityService } from '@/services/security.service';
@@ -340,7 +339,6 @@ export default function AuthPage() {
                 />
               </div>
             )}
-
             <button
               type="submit"
               disabled={isLoading}
@@ -348,30 +346,8 @@ export default function AuthPage() {
             >
               {isLoading ? 'Đang xử lý...' : 'Đăng nhập'}
             </button>
-
-            <p className="text-center text-xs text-slate-400">
-              Tài khoản demo: <span className="font-semibold text-slate-600">cms@gmail.com</span> /{' '}
-              <span className="font-semibold text-slate-600">123456</span>
-            </p>
-            <p className="text-center text-sm text-slate-500">
-              Khách hàng?{' '}
-              <Link
-                href={`/${language}/dang-nhap`}
-                className="font-semibold text-blue-600 hover:text-blue-700"
-              >
-                Đăng nhập khách hàng
-              </Link>
-            </p>
           </form>
         </section>
-
-        <Link
-          href={`/${language}`}
-          className="flex items-center gap-2 text-sm font-medium text-sky-200 hover:text-white"
-        >
-          <Globe2 size={16} />
-          Quay lại website khách hàng
-        </Link>
       </div>
 
       {/* Shared OTP Modal for Admin 2FA verify / forced setup */}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   LIST_BUTTON_STYLES,
   ListActionBar,
   ListDataGrid,
@@ -30,14 +31,17 @@ interface FilterState {
   sortDirection: 'ASC' | 'DESC';
 }
 
-const DEFAULT_FILTERS: FilterState = {
-  keyword: '',
-  categoryId: '',
-  fromDate: '',
-  toDate: '',
-  sortBy: 'pageViews',
-  sortDirection: 'DESC',
-};
+function createDefaultFilters(): FilterState {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    keyword: '',
+    categoryId: '',
+    fromDate,
+    toDate,
+    sortBy: 'pageViews',
+    sortDirection: 'DESC',
+  };
+}
 
 const CATEGORY_OPTIONS = [
   { value: '', label: 'Tất cả danh mục' },
@@ -77,8 +81,8 @@ export default function PostAnalyticsReportSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [draftFilters, setDraftFilters] = useState<FilterState>(DEFAULT_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [draftFilters, setDraftFilters] = useState<FilterState>(createDefaultFilters);
+  const [appliedFilters, setAppliedFilters] = useState<FilterState>(createDefaultFilters);
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -106,7 +110,13 @@ export default function PostAnalyticsReportSection({
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || 'Không thể tải báo cáo bài viết');
       }
-      setData(await res.json());
+      const report = (await res.json()) as PostAnalyticsReportResponse;
+      if (report.size && report.size > 0 && report.size !== pageSize) {
+        setPageSize(report.size);
+        setPage(1);
+        return;
+      }
+      setData(report);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể tải báo cáo bài viết');
     } finally {
@@ -146,22 +156,15 @@ export default function PostAnalyticsReportSection({
   };
 
   const handleSearch = () => {
-    if (
-      draftFilters.fromDate &&
-      draftFilters.toDate &&
-      draftFilters.fromDate > draftFilters.toDate
-    ) {
-      toast.warning('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
-      return;
-    }
     setSelectedIds([]);
     setPage(1);
     setAppliedFilters({ ...draftFilters });
   };
 
   const handleReset = () => {
-    setDraftFilters(DEFAULT_FILTERS);
-    setAppliedFilters(DEFAULT_FILTERS);
+    const nextFilters = createDefaultFilters();
+    setDraftFilters(nextFilters);
+    setAppliedFilters(nextFilters);
     setSelectedIds([]);
     setPage(1);
     setPageSize(10);
@@ -463,6 +466,7 @@ export default function PostAnalyticsReportSection({
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={loading}
           canView={selectedItems.length === 1}
           onView={() => {
             const target = selectedItems[0];

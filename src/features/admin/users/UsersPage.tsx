@@ -169,6 +169,12 @@ export default function Users() {
       placeholder: 'Nhập tài khoản hoặc email',
     },
     {
+      name: 'phoneNumber',
+      label: 'Số điện thoại',
+      type: 'text',
+      placeholder: 'Nhập số điện thoại',
+    },
+    {
       name: 'employeeCode',
       label: 'Mã tài khoản / nhân viên',
       type: 'text',
@@ -258,12 +264,13 @@ export default function Users() {
   }
 
   async function confirmBulkDelete() {
-    const ok = await user.deleteSelectedUsers(
-      selectedUsers.map((item) => item.userId),
-      user.activeTab === 'deleted'
-    );
+    const targetIds = selectedUsers.map((item) => item.userId);
+    const ok = await user.deleteSelectedUsers(targetIds, user.activeTab === 'deleted');
     setBulkDeleteOpen(false);
     if (ok) {
+      if (user.detailUser && targetIds.includes(user.detailUser.userId)) {
+        user.closeDetail();
+      }
       clearSelection();
     }
   }
@@ -271,11 +278,39 @@ export default function Users() {
   async function confirmBulkAction() {
     if (!bulkAction) return;
 
-    const ok = await user.executeBulkAction(validSelectedIds, bulkAction);
+    const targetIds = [...validSelectedIds];
+    const ok = await user.executeBulkAction(targetIds, bulkAction);
     setBulkAction(null);
     if (ok) {
+      if (user.detailUser && targetIds.includes(user.detailUser.userId)) {
+        user.closeDetail();
+      }
       clearSelection();
     }
+  }
+
+  function requestDetailAction(
+    target: UserResponse,
+    action: 'lock' | 'unlock' | 'reset-password' | 'delete'
+  ) {
+    if (user.saving) {
+      toast.error('Đang xử lý thao tác khác. Vui lòng đợi hoàn tất.');
+      return;
+    }
+
+    if (user.isSecurityActionDisabled(target)) {
+      toast.error(
+        'Không thể thực hiện thao tác với tài khoản của bạn hoặc quản trị viên hệ thống.'
+      );
+      return;
+    }
+
+    setSelectedUserIds([target.userId]);
+    if (action === 'delete') {
+      setBulkDeleteOpen(true);
+      return;
+    }
+    setBulkAction(action);
   }
 
   function requestBulkAction(action: UserBulkAction) {
@@ -327,6 +362,7 @@ export default function Users() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={user.saving}
           onCreate={user.openCreateModal}
           onView={() => user.openDetail(selectedUsers[0])}
           onEdit={() => user.openEditModal(selectedUsers[0])}
@@ -468,7 +504,18 @@ export default function Users() {
           user={user.detailUser}
           userDirectory={[...user.users, ...user.deletedUsers]}
           loading={user.detailLoading}
+          isDeleted={user.activeTab === 'deleted'}
+          busy={user.saving}
           onClose={user.closeDetail}
+          onEdit={(target) => {
+            user.closeDetail();
+            user.openEditModal(target);
+          }}
+          onToggleLock={(target) =>
+            requestDetailAction(target, target.isActive ? 'lock' : 'unlock')
+          }
+          onResetPassword={(target) => requestDetailAction(target, 'reset-password')}
+          onDelete={(target) => requestDetailAction(target, 'delete')}
         />
       )}
 
