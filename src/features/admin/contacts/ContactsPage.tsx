@@ -32,7 +32,7 @@ import { formatDate } from '@/utils/format';
 
 type ConsultationTab = 'forms' | 'categories';
 
-const BULK_CONCURRENCY = 10;
+const MAX_BATCH_SIZE = 100;
 
 const STATUS_CONFIG: Record<string, { label: string }> = {
   new: { label: 'Mới' },
@@ -279,6 +279,10 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
   function handleToggleRow(rowKey: string | number) {
     const id = Number(rowKey);
+    if (!selectedIds.includes(id) && selectedIds.length >= MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setSelectedIds((current) => {
       const active = current.filter((item) => visibleIds.has(item));
       return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
@@ -286,11 +290,14 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
   }
 
   function handleTogglePage(checked: boolean) {
-    if (isFormsTab) {
-      setSelectedIds(checked ? visibleContacts.map((item) => item.formId) : []);
-    } else {
-      setSelectedIds(checked ? paginatedCategories.map((item) => item.formCategoryId) : []);
+    const pageIds = isFormsTab
+      ? visibleContacts.map((item) => item.formId)
+      : paginatedCategories.map((item) => item.formCategoryId);
+    if (checked && new Set([...selectedIds, ...pageIds]).size > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
     }
+    setSelectedIds(checked ? [...new Set([...selectedIds, ...pageIds])] : []);
   }
 
   const handleView = async (contact: FormDetail) => {
@@ -362,25 +369,20 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
   const handleConfirmUnreply = async () => {
     if (!unreplyTargets?.length || actionLoading) return;
+    if (unreplyTargets.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setActionLoading(true);
     try {
-      const results = await runInBatches(unreplyTargets, async (item) => {
-        await FormDetailService.updateFormDetailStatus(item.formId, 'read');
-      });
-      const succeeded = results.filter((result) => result.status === 'fulfilled').length;
-      const failed = results.length - succeeded;
-
-      if (succeeded > 0) {
-        await fetchContacts();
-        clearSelection();
-      }
+      const response = await FormDetailService.updateFormDetailStatuses(
+        unreplyTargets.map((item) => item.formId),
+        'read'
+      );
+      await fetchContacts();
+      clearSelection();
       setUnreplyTargets(null);
-
-      if (failed === 0) {
-        toast.success(`Đã chuyển ${succeeded} đơn tư vấn về Chưa phản hồi.`);
-      } else {
-        toast.error(`Đã cập nhật ${succeeded} đơn; ${failed} đơn thất bại.`);
-      }
+      toast.success(`Đã chuyển ${response.data} đơn tư vấn về Chưa phản hồi.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Cập nhật trạng thái thất bại.');
     } finally {
@@ -451,38 +453,23 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
   const handleConfirmBulkDelete = async () => {
     if (validSelectedIds.length === 0 || actionLoading) return;
+    if (validSelectedIds.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setActionLoading(true);
     try {
-      const results = await runInBatches(validSelectedIds, async (id) => {
-        if (isFormsTab) {
-          await FormDetailService.deleteFormDetail(id);
-        } else {
-          await FormDetailService.deleteCategory(id);
-        }
-      });
-
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
+      const response = isFormsTab
+        ? await FormDetailService.deleteFormDetails(validSelectedIds)
+        : await FormDetailService.deleteCategories(validSelectedIds);
+      const deleted = response.data;
       const targetLabel = isFormsTab ? 'đơn tư vấn' : 'danh mục đơn tư vấn';
 
-      if (succeededIds.length > 0) {
-        if (isFormsTab) await fetchContacts();
-        else await fetchCategories();
-        setSelectedIds((current) =>
-          current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
-        );
-      }
+      if (isFormsTab) await fetchContacts();
+      else await fetchCategories();
+      clearSelection();
       setBulkDeleteOpen(false);
-
-      if (failed === 0) {
-        toast.success(`Đã xóa ${succeededIds.length} ${targetLabel}.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể xóa ${failed} ${targetLabel} đã chọn.`);
-      } else {
-        toast.error(`Đã xóa ${succeededIds.length} ${targetLabel}; ${failed} mục thất bại.`);
-      }
+      toast.success(`Đã xóa ${deleted} ${targetLabel}.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Xóa thất bại.');
     } finally {
@@ -1126,20 +1113,4 @@ function ContactDetailSkeleton() {
       </div>
     </SkeletonGroup>
   );
-}
-
-async function runInBatches<T>(items: T[], task: (item: T) => Promise<unknown>) {
-  const results: PromiseSettledResult<T>[] = [];
-  for (let offset = 0; offset < items.length; offset += BULK_CONCURRENCY) {
-    const batch = items.slice(offset, offset + BULK_CONCURRENCY);
-    results.push(
-      ...(await Promise.allSettled(
-        batch.map(async (item) => {
-          await task(item);
-          return item;
-        })
-      ))
-    );
-  }
-  return results;
 }

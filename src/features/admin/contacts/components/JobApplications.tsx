@@ -41,7 +41,7 @@ const PdfViewer = dynamic(() => import('./PdfViewer'), {
 
 type ApplicationTab = 'applications' | 'categories';
 
-const BULK_CONCURRENCY = 10;
+const MAX_BATCH_SIZE = 100;
 
 const STATUS_CONFIG: Record<string, { label: string }> = {
   new: { label: 'Mới' },
@@ -287,6 +287,10 @@ export default function JobApplications({
 
   function handleToggleRow(rowKey: string | number) {
     const id = Number(rowKey);
+    if (!selectedIds.includes(id) && selectedIds.length >= MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setSelectedIds((current) => {
       const active = current.filter((item) => visibleIds.has(item));
       return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
@@ -294,11 +298,14 @@ export default function JobApplications({
   }
 
   function handleTogglePage(checked: boolean) {
-    if (isApplicationsTab) {
-      setSelectedIds(checked ? items.map((item) => item.applicationId) : []);
-    } else {
-      setSelectedIds(checked ? paginatedCategories.map((item) => item.categoryId) : []);
+    const pageIds = isApplicationsTab
+      ? items.map((item) => item.applicationId)
+      : paginatedCategories.map((item) => item.categoryId);
+    if (checked && new Set([...selectedIds, ...pageIds]).size > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
     }
+    setSelectedIds(checked ? [...new Set([...selectedIds, ...pageIds])] : []);
   }
 
   const openDetail = async (item: JobApplication) => {
@@ -323,34 +330,30 @@ export default function JobApplications({
       toast.warning('Vui lòng chọn ít nhất một đơn ứng tuyển.');
       return;
     }
+    if (targets.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
 
     setActionLoading(true);
     try {
-      const results = await runInBatches(targets, async (item) => {
-        const response = await FormDetailService.updateJobApplicationStatus(
-          item.applicationId,
-          nextStatus,
-          nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
-        );
-        if (view?.applicationId === item.applicationId && response.data) {
-          setView(response.data);
-        }
-      });
-
-      const succeeded = results.filter((result) => result.status === 'fulfilled').length;
-      const failed = results.length - succeeded;
-
-      if (succeeded > 0) {
-        await fetchItems();
-        clearSelection();
+      const response = await FormDetailService.updateJobApplicationsStatus(
+        targets.map((item) => item.applicationId),
+        nextStatus,
+        nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : undefined
+      );
+      if (view && targets.some((item) => item.applicationId === view.applicationId)) {
+        setView({
+          ...view,
+          status: nextStatus,
+          replyMessage: nextStatus === 'replied' ? 'Đã phản hồi đơn ứng tuyển' : view.replyMessage,
+        });
       }
+      await fetchItems();
+      clearSelection();
 
       const label = nextStatus === 'replied' ? 'Đã phản hồi' : 'Chưa phản hồi';
-      if (failed === 0) {
-        toast.success(`Đã cập nhật ${succeeded} đơn ứng tuyển thành ${label}.`);
-      } else {
-        toast.error(`Đã cập nhật ${succeeded} đơn; ${failed} đơn thất bại.`);
-      }
+      toast.success(`Đã cập nhật ${response.data} đơn ứng tuyển thành ${label}.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.');
     } finally {
@@ -402,38 +405,24 @@ export default function JobApplications({
 
   const handleConfirmBulkDelete = async () => {
     if (validSelectedIds.length === 0 || actionLoading) return;
+    if (validSelectedIds.length > MAX_BATCH_SIZE) {
+      toast.warning('Tối đa 100 mục mỗi lần xử lý.');
+      return;
+    }
     setActionLoading(true);
     try {
-      const results = await runInBatches(validSelectedIds, async (id) => {
-        if (isApplicationsTab) {
-          await FormDetailService.deleteJobApplication(id);
-        } else {
-          await FormDetailService.deleteJobApplicationCategory(id);
-        }
-      });
-
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
+      const response = isApplicationsTab
+        ? await FormDetailService.deleteJobApplications(validSelectedIds)
+        : await FormDetailService.deleteJobApplicationCategories(validSelectedIds);
+      const deleted = response.data;
       const targetLabel = isApplicationsTab ? 'đơn ứng tuyển' : 'danh mục đơn ứng tuyển';
 
-      if (succeededIds.length > 0) {
-        if (isApplicationsTab) await fetchItems();
-        else await fetchCategories();
-        setSelectedIds((current) =>
-          current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
-        );
-      }
+      if (isApplicationsTab) await fetchItems();
+      else await fetchCategories();
+      clearSelection();
       setBulkDeleteOpen(false);
 
-      if (failed === 0) {
-        toast.success(`Đã xóa ${succeededIds.length} ${targetLabel}.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể xóa ${failed} ${targetLabel} đã chọn.`);
-      } else {
-        toast.error(`Đã xóa ${succeededIds.length} ${targetLabel}; ${failed} mục thất bại.`);
-      }
+      toast.success(`Đã xóa ${deleted} ${targetLabel}.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Xóa thất bại.');
     } finally {
@@ -1049,20 +1038,4 @@ function ApplicationDetailSkeleton() {
       </div>
     </SkeletonGroup>
   );
-}
-
-async function runInBatches<T>(items: T[], task: (item: T) => Promise<unknown>) {
-  const results: PromiseSettledResult<T>[] = [];
-  for (let offset = 0; offset < items.length; offset += BULK_CONCURRENCY) {
-    const batch = items.slice(offset, offset + BULK_CONCURRENCY);
-    results.push(
-      ...(await Promise.allSettled(
-        batch.map(async (item) => {
-          await task(item);
-          return item;
-        })
-      ))
-    );
-  }
-  return results;
 }
