@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { AlertCircle, FileText, Reply, RotateCcw } from 'lucide-react';
+import { AlertCircle, FileText, Reply, RotateCcw, Trash2 } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -206,6 +206,12 @@ export default function JobApplications({
         toDate: appliedAppFilters.toDate ?? '',
       });
       const data = response.data;
+      const serverPageSize = data?.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
       setItems(data?.result ?? []);
       setTotal(data?.meta?.total ?? 0);
       setTotalPages(Math.max(1, data?.meta?.pages ?? 1));
@@ -419,6 +425,9 @@ export default function JobApplications({
       const targetLabel = isApplicationsTab ? 'đơn ứng tuyển' : 'danh mục đơn ứng tuyển';
 
       if (succeededIds.length > 0) {
+        if (view && isApplicationsTab && succeededIds.includes(view.applicationId)) {
+          setView(null);
+        }
         if (isApplicationsTab) await fetchItems();
         else await fetchCategories();
         setSelectedIds((current) =>
@@ -452,41 +461,46 @@ export default function JobApplications({
       ),
     },
     {
-      key: 'candidate',
-      header: 'Ứng viên',
+      key: 'fullName',
+      header: 'Người ứng tuyển',
       align: 'left',
-      className: 'min-w-[220px]',
+      className: 'min-w-[170px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div className="truncate font-medium text-text" title={item.fullName || undefined}>
-            {item.fullName || 'Không có tên'}
-          </div>
-          <div className="truncate text-xs text-text-muted">
-            {item.email || '—'} · {item.phoneNumber || '—'}
-          </div>
-        </div>
+        <span className="block truncate font-medium text-text" title={item.fullName || undefined}>
+          {item.fullName || 'Không có tên'}
+        </span>
       ),
     },
     {
-      key: 'applicationCode',
-      header: 'Mã đơn / Vị trí',
+      key: 'email',
+      header: 'Mail',
       align: 'left',
-      className: 'min-w-[200px]',
+      className: 'min-w-[190px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div
-            className="truncate font-medium text-text-secondary"
-            title={item.applicationCode || undefined}
-          >
-            {item.applicationCode || '—'}
-          </div>
-          <div
-            className="mt-0.5 truncate text-xs text-text-muted"
-            title={item.position || undefined}
-          >
-            {item.position || '—'}
-          </div>
-        </div>
+        <span className="block truncate text-text-secondary" title={item.email || undefined}>
+          {item.email || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'phoneNumber',
+      header: 'SĐT',
+      align: 'left',
+      className: 'w-36',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">{item.phoneNumber || '—'}</span>
+      ),
+    },
+    {
+      key: 'position',
+      header: 'Vị trí',
+      align: 'left',
+      className: 'min-w-[160px]',
+      render: (item) => (
+        <span className="block truncate text-text-secondary" title={item.position || undefined}>
+          {item.position || '—'}
+        </span>
       ),
     },
     {
@@ -634,6 +648,7 @@ export default function JobApplications({
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={actionLoading}
           onCreate={
             !isApplicationsTab
               ? () => {
@@ -743,7 +758,7 @@ export default function JobApplications({
             emptyText="Không có đơn ứng tuyển nào."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="860px"
+            minWidth="1040px"
             onToggleRow={handleToggleRow}
             onTogglePage={handleTogglePage}
           />
@@ -803,30 +818,56 @@ export default function JobApplications({
           onClose={() => setView(null)}
           size="lg"
           title="Chi tiết đơn ứng tuyển"
-          description={view.applicationCode || undefined}
           footer={
-            <>
-              <Button type="button" variant="outline" size="compact" onClick={() => setView(null)}>
-                Đóng
-              </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="compact"
+                  loading={actionLoading}
+                  onClick={() =>
+                    void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [
+                      view,
+                    ])
+                  }
+                  style={
+                    getStatus(view) === 'replied'
+                      ? LIST_BUTTON_STYLES.warningLight
+                      : LIST_BUTTON_STYLES.success
+                  }
+                  className="hover:brightness-90"
+                >
+                  {!actionLoading && <Reply className="h-3.5 w-3.5" />}
+                  {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="compact"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    setSelectedIds([view.applicationId]);
+                    setBulkDeleteOpen(true);
+                  }}
+                  style={LIST_BUTTON_STYLES.danger}
+                  className="hover:brightness-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Xóa
+                </Button>
+              </div>
+
               <Button
                 type="button"
+                variant="outline"
                 size="compact"
-                loading={actionLoading}
-                onClick={() =>
-                  void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [view])
-                }
-                style={
-                  getStatus(view) === 'replied'
-                    ? LIST_BUTTON_STYLES.warningLight
-                    : LIST_BUTTON_STYLES.success
-                }
-                className="hover:brightness-90"
+                onClick={() => setView(null)}
+                className="ml-auto"
               >
-                {!actionLoading && <Reply className="h-3.5 w-3.5" />}
-                {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                Đóng
               </Button>
-            </>
+            </div>
           }
         >
           {detailLoading ? (
@@ -858,7 +899,6 @@ export default function JobApplications({
                   </div>
                 </div>
                 <DetailField label="Mức lương mong muốn" value={view.expectedSalary || '—'} />
-                <DetailField label="Mã đơn ứng tuyển" value={view.applicationCode || '—'} />
                 <DetailField label="Thời gian gửi" value={formatDate(view.createdAt)} />
                 <DetailField
                   label="Trạng thái"

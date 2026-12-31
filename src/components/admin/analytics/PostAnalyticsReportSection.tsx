@@ -106,7 +106,13 @@ export default function PostAnalyticsReportSection({
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || 'Không thể tải báo cáo bài viết');
       }
-      setData(await res.json());
+      const report = (await res.json()) as PostAnalyticsReportResponse;
+      if (report.size && report.size > 0 && report.size !== pageSize) {
+        setPageSize(report.size);
+        setPage(1);
+        return;
+      }
+      setData(report);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể tải báo cáo bài viết');
     } finally {
@@ -463,6 +469,7 @@ export default function PostAnalyticsReportSection({
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={loading}
           canView={selectedItems.length === 1}
           onView={() => {
             const target = selectedItems[0];

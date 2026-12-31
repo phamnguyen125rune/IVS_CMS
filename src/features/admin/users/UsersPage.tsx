@@ -236,11 +236,12 @@ export default function Users() {
   }
 
   async function confirmBulkDelete() {
-    const result = await user.deleteSelectedUsers(
-      selectedUsers.map((item) => item.userId),
-      user.activeTab === 'deleted'
-    );
+    const targetIds = selectedUsers.map((item) => item.userId);
+    const result = await user.deleteSelectedUsers(targetIds, user.activeTab === 'deleted');
     if (result) {
+      if (user.detailUser && targetIds.includes(user.detailUser.userId)) {
+        user.closeDetail();
+      }
       clearSelection();
       setBulkDeleteOpen(false);
     }
@@ -252,10 +253,37 @@ export default function Users() {
     const result = await user.executeBulkAction(validSelectedIds, bulkAction);
     if (!result) return;
 
+    if (user.detailUser && result.succeededIds.includes(user.detailUser.userId)) {
+      user.closeDetail();
+    }
     setSelectedUserIds((current) =>
       current.filter((id) => visibleUserIds.has(id) && !result.succeededIds.includes(id))
     );
     setBulkAction(null);
+  }
+
+  function requestDetailAction(
+    target: UserResponse,
+    action: 'lock' | 'unlock' | 'reset-password' | 'delete'
+  ) {
+    if (user.saving) {
+      toast.error('Đang xử lý thao tác khác. Vui lòng đợi hoàn tất.');
+      return;
+    }
+
+    if (user.isSecurityActionDisabled(target)) {
+      toast.error(
+        'Không thể thực hiện thao tác với tài khoản của bạn hoặc quản trị viên hệ thống.'
+      );
+      return;
+    }
+
+    setSelectedUserIds([target.userId]);
+    if (action === 'delete') {
+      setBulkDeleteOpen(true);
+      return;
+    }
+    setBulkAction(action);
   }
 
   function requestBulkAction(action: UserBulkAction) {
@@ -302,6 +330,7 @@ export default function Users() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={user.saving}
           onCreate={user.openCreateModal}
           onView={() => user.openDetail(selectedUsers[0])}
           onEdit={() => user.openEditModal(selectedUsers[0])}
@@ -443,7 +472,18 @@ export default function Users() {
           user={user.detailUser}
           userDirectory={[...user.users, ...user.deletedUsers]}
           loading={user.detailLoading}
+          isDeleted={user.activeTab === 'deleted'}
+          busy={user.saving}
           onClose={user.closeDetail}
+          onEdit={(target) => {
+            user.closeDetail();
+            user.openEditModal(target);
+          }}
+          onToggleLock={(target) =>
+            requestDetailAction(target, target.isActive ? 'lock' : 'unlock')
+          }
+          onResetPassword={(target) => requestDetailAction(target, 'reset-password')}
+          onDelete={(target) => requestDetailAction(target, 'delete')}
         />
       )}
 

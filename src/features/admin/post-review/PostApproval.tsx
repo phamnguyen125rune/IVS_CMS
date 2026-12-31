@@ -127,6 +127,12 @@ export default function PostApproval() {
         pageSize
       );
       if (currentRequest !== requestId.current) return;
+      const serverPageSize = response.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
       const pages = Math.max(1, response.meta?.pages || 1);
       if (page > pages) {
         setPage(pages);
@@ -498,6 +504,7 @@ export default function PostApproval() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={busy}
           onView={() => void openPreview(selectedPosts[0])}
           canView={permissionsReady && permissions.reviewView && selectedPosts.length === 1}
           extraActions={extraActions}
@@ -617,17 +624,78 @@ export default function PostApproval() {
         title="Chi tiết bài viết và lịch sử kiểm duyệt"
         size="xl"
         footer={
-          <Button
-            type="button"
-            variant="outline"
-            size="compact"
-            onClick={() => {
-              setOpenModal(null);
-              setPreviewPost(null);
-            }}
-          >
-            Đóng
-          </Button>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!detailLoading &&
+                previewPost &&
+                permissions.reviewCreate &&
+                (activeTab === 'PENDING' || previewCanReject) && (
+                  <>
+                    {activeTab === 'PENDING' && (
+                      <>
+                        <Button
+                          type="button"
+                          size="compact"
+                          loading={busy}
+                          onClick={async () => {
+                            const ok = await approvePosts([previewPost], false);
+                            if (ok) {
+                              setOpenModal(null);
+                              setPreviewPost(null);
+                            }
+                          }}
+                          style={LIST_BUTTON_STYLES.success}
+                          className="hover:brightness-90"
+                        >
+                          Duyệt bài viết
+                        </Button>
+                        {permissions.update && (
+                          <Button
+                            type="button"
+                            size="compact"
+                            disabled={busy}
+                            onClick={() => {
+                              setOpenModal(null);
+                              setPublishTargets([previewPost as ResPostListDTO]);
+                            }}
+                            style={LIST_BUTTON_STYLES.primary}
+                            className="hover:brightness-90"
+                          >
+                            Duyệt & xuất bản ngay
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    {previewCanReject && (
+                      <Button
+                        type="button"
+                        size="compact"
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => startReject([previewPost])}
+                        style={LIST_BUTTON_STYLES.danger}
+                        className="hover:brightness-90"
+                      >
+                        Từ chối bài viết
+                      </Button>
+                    )}
+                  </>
+                )}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              onClick={() => {
+                setOpenModal(null);
+                setPreviewPost(null);
+              }}
+              className="ml-auto"
+            >
+              Đóng
+            </Button>
+          </div>
         }
       >
         {detailLoading ? (
@@ -710,56 +778,6 @@ export default function PostApproval() {
                     <p className="text-sm text-text-muted">Chưa có lịch sử kiểm duyệt.</p>
                   )}
                 </section>
-              )}
-
-              {permissions.reviewCreate && (activeTab === 'PENDING' || previewCanReject) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                  {activeTab === 'PENDING' && (
-                    <>
-                      <Button
-                        size="compact"
-                        loading={busy}
-                        onClick={async () => {
-                          const ok = await approvePosts([previewPost], false);
-                          if (ok) {
-                            setOpenModal(null);
-                            setPreviewPost(null);
-                          }
-                        }}
-                        style={LIST_BUTTON_STYLES.success}
-                        className="hover:brightness-90"
-                      >
-                        Duyệt bài viết
-                      </Button>
-                      {permissions.update && (
-                        <Button
-                          size="compact"
-                          disabled={busy}
-                          onClick={() => {
-                            setOpenModal(null);
-                            setPublishTargets([previewPost as ResPostListDTO]);
-                          }}
-                          style={LIST_BUTTON_STYLES.primary}
-                          className="hover:brightness-90"
-                        >
-                          Duyệt & xuất bản ngay
-                        </Button>
-                      )}
-                    </>
-                  )}
-                  {previewCanReject && (
-                    <Button
-                      size="compact"
-                      variant="danger"
-                      disabled={busy}
-                      onClick={() => startReject([previewPost])}
-                      style={LIST_BUTTON_STYLES.danger}
-                      className="hover:brightness-90"
-                    >
-                      Từ chối bài viết
-                    </Button>
-                  )}
-                </div>
               )}
             </div>
           )

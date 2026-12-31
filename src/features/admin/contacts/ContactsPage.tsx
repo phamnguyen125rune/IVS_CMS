@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle, ImagePlus, Reply, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, CheckCircle, ImagePlus, Reply, RotateCcw, Trash2, X } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -108,7 +108,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
   const statusFilter = appliedFormFilters.status ?? 'ALL';
   const appliedFromDate = appliedFormFilters.fromDate ?? '';
   const appliedToDate = appliedFormFilters.toDate ?? '';
-  const useClientPagination = Boolean(appliedFromDate || appliedToDate || pageSize > 100);
+  const useClientPagination = Boolean(appliedFromDate || appliedToDate);
 
   useEffect(() => {
     if (!replyImagePreview) return;
@@ -123,7 +123,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
 
     try {
       if (useClientPagination) {
-        const requestSize = appliedFromDate || appliedToDate ? 100 : pageSize;
+        const requestSize = 100;
         const firstResponse = await FormDetailService.getFormDetails(
           1,
           requestSize,
@@ -171,6 +171,12 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
         );
         if (requestId !== fetchRequestIdRef.current) return;
         const contacts = response.data?.result ?? [];
+        const serverPageSize = response.data?.meta?.pageSize;
+        if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+          setPageSize(serverPageSize);
+          setPage(1);
+          return;
+        }
         setContactList(contacts);
         setTotalElements(response.data?.meta?.total ?? contacts.length);
       }
@@ -468,6 +474,9 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       const targetLabel = isFormsTab ? 'đơn tư vấn' : 'danh mục đơn tư vấn';
 
       if (succeededIds.length > 0) {
+        if (viewContact && isFormsTab && succeededIds.includes(viewContact.formId)) {
+          setViewContact(null);
+        }
         if (isFormsTab) await fetchContacts();
         else await fetchCategories();
         setSelectedIds((current) =>
@@ -501,44 +510,38 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       ),
     },
     {
-      key: 'contact',
+      key: 'fullName',
       header: 'Người liên hệ',
       align: 'left',
-      className: 'min-w-[230px]',
+      className: 'min-w-[180px]',
       render: (contact) => (
-        <div className="min-w-0">
-          <div className="truncate font-medium text-text" title={contact.fullName || undefined}>
-            {contact.fullName || 'Không có tên'}
-          </div>
-          <div className="truncate text-xs text-text-muted">
-            {contact.email || '—'} · {contact.company || '—'}
-          </div>
-          <div className="mt-0.5 truncate text-xs text-text-muted">
-            {contact.phoneNumber || '—'}
-          </div>
-        </div>
+        <span
+          className="block truncate font-medium text-text"
+          title={contact.fullName || undefined}
+        >
+          {contact.fullName || 'Không có tên'}
+        </span>
       ),
     },
     {
-      key: 'formCode',
-      header: 'Mã biểu mẫu / Nội dung',
+      key: 'email',
+      header: 'Mail',
       align: 'left',
-      className: 'min-w-[220px]',
+      className: 'min-w-[200px]',
       render: (contact) => (
-        <div className="min-w-0">
-          <div
-            className="truncate font-medium text-text-secondary"
-            title={contact.formCode || undefined}
-          >
-            {contact.formCode || '—'}
-          </div>
-          <div
-            className="mt-0.5 truncate text-xs text-text-muted"
-            title={contact.message || undefined}
-          >
-            {contact.message || '—'}
-          </div>
-        </div>
+        <span className="block truncate text-text-secondary" title={contact.email || undefined}>
+          {contact.email || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'phoneNumber',
+      header: 'SĐT',
+      align: 'left',
+      className: 'w-36',
+      nowrap: true,
+      render: (contact) => (
+        <span className="tabular-nums text-text-secondary">{contact.phoneNumber || '—'}</span>
       ),
     },
     {
@@ -664,6 +667,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={actionLoading}
           onCreate={
             !isFormsTab
               ? () => {
@@ -773,7 +777,7 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
             emptyText="Không tìm thấy đơn tư vấn nào."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="860px"
+            minWidth="920px"
             onToggleRow={handleToggleRow}
             onTogglePage={handleTogglePage}
           />
@@ -833,42 +837,61 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
           onClose={() => setViewContact(null)}
           size="lg"
           title="Chi tiết đơn tư vấn"
-          description={viewContact.formCode || undefined}
           footer={
-            <>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="compact"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    const target = viewContact;
+                    setViewContact(null);
+                    if (getStatus(target) === 'replied') {
+                      setUnreplyTargets([target]);
+                    } else {
+                      clearReplyImage();
+                      setReplyContact(target);
+                    }
+                  }}
+                  style={
+                    getStatus(viewContact) === 'replied'
+                      ? LIST_BUTTON_STYLES.warningLight
+                      : LIST_BUTTON_STYLES.success
+                  }
+                  className="hover:brightness-90"
+                >
+                  <Reply className="h-3.5 w-3.5" />
+                  {getStatus(viewContact) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="compact"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    setSelectedIds([viewContact.formId]);
+                    setBulkDeleteOpen(true);
+                  }}
+                  style={LIST_BUTTON_STYLES.danger}
+                  className="hover:brightness-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Xóa
+                </Button>
+              </div>
+
               <Button
                 type="button"
                 variant="outline"
                 size="compact"
                 onClick={() => setViewContact(null)}
+                className="ml-auto"
               >
                 Đóng
               </Button>
-              <Button
-                type="button"
-                size="compact"
-                disabled={actionLoading}
-                onClick={() => {
-                  const target = viewContact;
-                  setViewContact(null);
-                  if (getStatus(target) === 'replied') {
-                    setUnreplyTargets([target]);
-                  } else {
-                    clearReplyImage();
-                    setReplyContact(target);
-                  }
-                }}
-                style={
-                  getStatus(viewContact) === 'replied'
-                    ? LIST_BUTTON_STYLES.warningLight
-                    : LIST_BUTTON_STYLES.success
-                }
-                className="hover:brightness-90"
-              >
-                <Reply className="h-3.5 w-3.5" />
-                {getStatus(viewContact) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
-              </Button>
-            </>
+            </div>
           }
         >
           {detailLoading ? (
@@ -889,7 +912,6 @@ export default function Contacts({ mode = 'forms' }: { mode?: ConsultationTab })
                   }
                 />
                 <DetailField label="Thời gian gửi" value={formatDate(viewContact.createdAt)} />
-                <DetailField label="Mã biểu mẫu" value={viewContact.formCode || '—'} />
                 <DetailField
                   label="Trạng thái"
                   value={STATUS_CONFIG[getStatus(viewContact)]?.label || getStatus(viewContact)}
@@ -1109,7 +1131,7 @@ function ContactDetailSkeleton() {
   return (
     <SkeletonGroup label="Đang tải chi tiết đơn tư vấn..." className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {Array.from({ length: 8 }, (_, index) => (
+        {Array.from({ length: 7 }, (_, index) => (
           <div key={index} className="rounded-xl border border-border p-3" aria-hidden="true">
             <div className="flex h-4 items-center">
               <Skeleton className="h-3 w-24 rounded" />

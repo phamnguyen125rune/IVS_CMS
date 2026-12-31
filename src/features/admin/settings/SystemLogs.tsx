@@ -186,6 +186,12 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       setLoading(true);
       setErrorMsg(null);
       const res = await auditLogService.getAuditLogs(buildFilterParams(true));
+      const serverPageSize = res.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
       setData(res);
     } catch (error: unknown) {
       console.error('Lỗi khi tải nhật ký hệ thống:', error);
@@ -194,7 +200,7 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
     } finally {
       setLoading(false);
     }
-  }, [buildFilterParams]);
+  }, [buildFilterParams, pageSize]);
 
   useEffect(() => {
     void fetchLogs();
@@ -430,6 +436,7 @@ export default function SystemLogs({ registerHeader = true }: SystemLogsProps) {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={loading}
           onView={() => setSelectedLog(selectedLogs[0])}
           exportHandlers={{
             csv: () => void handleExport(),

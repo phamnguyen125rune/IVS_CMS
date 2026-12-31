@@ -1,16 +1,15 @@
 'use client';
 
-import { Download, X } from 'lucide-react';
+import { Download, Trash2, X } from 'lucide-react';
+import { LIST_BUTTON_STYLES } from '@/components/admin/list-management/button-colors';
+import { Button } from '@/components/ui';
 import { Media } from '@/types/media.type';
 
 import {
   getFileName,
   getFileTypeLabel,
-  isExcel,
   isImage,
-  isPdf,
   isVideo,
-  isWord,
 } from '@/features/admin/media/utils/media-file';
 
 import { formatDate, formatFileSize } from '@/features/admin/media/utils/media-format';
@@ -20,18 +19,22 @@ import VideoPreview from './VideoPreview';
 
 interface MediaPreviewProps {
   file: Media;
+  busy?: boolean;
   onClose: () => void;
   onDownload: (file: Media) => void;
+  onDelete?: (file: Media) => void;
 }
 
-export default function MediaPreview({ file, onClose, onDownload }: MediaPreviewProps) {
+export default function MediaPreview({
+  file,
+  busy = false,
+  onClose,
+  onDownload,
+  onDelete,
+}: MediaPreviewProps) {
   const image = isImage(file);
-  const pdf = isPdf(file);
-  const word = isWord(file);
-  const excel = isExcel(file);
   const video = isVideo(file);
-
-  const unsupported = !image && !pdf && !word && !excel && !video;
+  const unsupported = !image && !video;
 
   return (
     <div
@@ -71,25 +74,59 @@ export default function MediaPreview({ file, onClose, onDownload }: MediaPreview
           {image && <ImagePreview file={file} />}
 
           {video && <VideoPreview file={file} />}
+
+          {unsupported && (
+            <div className="flex h-full min-h-60 flex-col items-center justify-center p-6 text-center">
+              <p className="text-sm font-medium text-text">
+                Định dạng này không được hỗ trợ xem trước trực tiếp trong Media.
+              </p>
+              <p className="mt-1 text-xs text-text-muted">
+                Thư viện Media hiện chỉ hỗ trợ xem trước ảnh, GIF và video. Hãy bấm{' '}
+                <strong>Tải xuống</strong> để mở tệp.
+              </p>
+            </div>
+          )}
         </div>
 
-        <div className="flex shrink-0 justify-end gap-3 border-t border-border bg-surface px-5 py-4">
-          <button
-            type="button"
-            onClick={() => onDownload(file)}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-text-secondary hover:bg-hover"
-          >
-            <Download size={16} />
-            Tải xuống
-          </button>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-5 py-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onDelete && (
+              <Button
+                type="button"
+                variant="danger"
+                size="compact"
+                disabled={busy}
+                onClick={() => onDelete(file)}
+                style={LIST_BUTTON_STYLES.danger}
+                className="hover:brightness-90"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Xóa
+              </Button>
+            )}
 
-          <button
+            <Button
+              type="button"
+              size="compact"
+              disabled={busy}
+              onClick={() => onDownload(file)}
+              style={LIST_BUTTON_STYLES.info}
+              className="hover:brightness-90"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Tải xuống
+            </Button>
+          </div>
+
+          <Button
             type="button"
+            variant="outline"
+            size="compact"
             onClick={onClose}
-            className="rounded-lg bg-dark-background px-4 py-2 text-sm font-medium text-dark-text hover:bg-dark-surface"
+            className="ml-auto"
           >
             Đóng
-          </button>
+          </Button>
         </div>
       </div>
     </div>

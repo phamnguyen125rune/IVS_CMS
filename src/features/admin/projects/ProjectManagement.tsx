@@ -312,6 +312,7 @@ export default function ProjectManagement() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={list.busy}
           onCreate={() => {
             if (isProjectsTab) {
               setCreateProjectOpen(true);

@@ -127,6 +127,9 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
     const result = await state.deleteSelectedItems(validSelectedIds);
     if (!result) return;
 
+    if (state.detailItem && result.succeededIds.includes(state.detailItem.id)) {
+      state.closeDetailModal();
+    }
     setSelectedIds((current) =>
       current.filter((id) => visibleIds.has(id) && !result.succeededIds.includes(id))
     );
@@ -138,6 +141,7 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={state.saving}
           onCreate={state.openCreateModal}
           onView={() => state.openDetailModal(selectedItems[0])}
           onEdit={() => state.openEditModal(selectedItems[0])}
@@ -252,7 +256,16 @@ export default function PostCategoriesPage({ initialTab = 'categories' }: PostCa
         <PostCategoryDetailModal
           item={state.detailItem}
           loading={state.detailLoading}
+          busy={state.saving}
           onClose={state.closeDetailModal}
+          onEdit={(target) => {
+            state.closeDetailModal();
+            state.openEditModal(target);
+          }}
+          onDelete={(target) => {
+            setSelectedIds([target.id]);
+            setBulkDeleteOpen(true);
+          }}
         />
       )}
 

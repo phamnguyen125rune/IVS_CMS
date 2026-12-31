@@ -1,7 +1,7 @@
 'use client';
 
 import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
-import { Eye, EyeOff, Send, UploadCloud } from 'lucide-react';
+import { ArrowUpDown, Eye, EyeOff, Pencil, Save, Send, Trash2, UploadCloud, X } from 'lucide-react';
 
 import {
   ListActionBar,
@@ -10,6 +10,8 @@ import {
   ListPagination,
   ListSearchFilters,
   ListTabs,
+  createDragHandleColumn,
+  useListReorder,
   type ListDataGridColumn,
   type ListExtraAction,
   type ListSearchField,
@@ -141,23 +143,64 @@ export default function FormTemplateManagement() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const visibleIds = new Set(paginatedTemplates.map((item) => item.id));
-  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
-  const selectedTemplates = paginatedTemplates.filter((item) => validSelectedIds.includes(item.id));
+  const sortedTemplates = useMemo(
+    () => [...templates].sort((a, b) => a.displayOrder - b.displayOrder),
+    [templates]
+  );
+
+  const isFiltered = statusTab !== 'ALL' || Boolean(appliedKeyword.trim());
+
+  const reorder = useListReorder<ContactFormTemplate, string>({
+    items: sortedTemplates,
+    getKey: (item) => item.id,
+    getPosition: (item) => item.displayOrder,
+    withPosition: (item, position) => ({ ...item, displayOrder: position }),
+    itemLabel: 'mẫu đơn',
+    onSave: async (changedItems, orderedItems) => {
+      persist(orderedItems);
+      toast.success(`Đã cập nhật thứ tự (${changedItems.length} mẫu đơn thay đổi).`);
+    },
+  });
+
+  const isReordering = reorder.isReordering;
+  const displayRows = isReordering ? reorder.draftOrder : paginatedTemplates;
+  const visibleIds = new Set(displayRows.map((item) => item.id));
+  const validSelectedIds = isReordering
+    ? reorder.selectedKeys
+    : selectedIds.filter((id) => visibleIds.has(id));
+  const selectedTemplates = displayRows.filter((item) => validSelectedIds.includes(item.id));
 
   function clearSelection() {
     setSelectedIds([]);
+    reorder.clearSelectedKeys();
   }
 
   function handleTabChange(nextTab: string) {
+    if (isReordering) {
+      reorder.cancelReorder();
+    }
     clearSelection();
     setStatusTab(nextTab as StatusTab);
     setPage(1);
   }
 
   function togglePageSelection(checked: boolean) {
-    setSelectedIds(checked ? paginatedTemplates.map((item) => item.id) : []);
+    if (isReordering) {
+      reorder.setAllKeys(checked);
+      return;
+    }
+    setSelectedIds(checked ? displayRows.map((item) => item.id) : []);
   }
+
+  const startReorderMode = () => {
+    const started = reorder.startReorder({
+      blocked: isFiltered,
+      blockedMessage: 'Vui lòng chuyển về tab Tất cả và xóa từ khóa lọc trước khi sắp xếp thứ tự.',
+    });
+    if (started) {
+      setSelectedIds([]);
+    }
+  };
 
   const openEdit = (item: ContactFormTemplate) => {
     setEditing(item);
@@ -218,6 +261,9 @@ export default function FormTemplateManagement() {
       return;
     }
     const deleteIds = new Set(validSelectedIds);
+    if (preview && deleteIds.has(preview.id)) {
+      setPreview(null);
+    }
     persist(templates.filter((item) => !deleteIds.has(item.id)));
     clearSelection();
     setBulkDeleteOpen(false);
@@ -225,6 +271,14 @@ export default function FormTemplateManagement() {
   };
 
   const columns: ListDataGridColumn<ContactFormTemplate>[] = [
+    ...(isReordering
+      ? [
+          createDragHandleColumn<ContactFormTemplate, string>({
+            getKey: (item) => item.id,
+            selectedKeys: reorder.selectedKeys,
+          }),
+        ]
+      : []),
     {
       key: 'index',
       header: 'STT',
@@ -235,23 +289,28 @@ export default function FormTemplateManagement() {
       ),
     },
     {
-      key: 'template',
+      key: 'name',
       header: 'Mẫu đơn',
+      align: 'left',
+      className: 'min-w-[200px]',
+      render: (item) => (
+        <div className="truncate font-medium text-text" title={item.name}>
+          {item.name}
+          {item.isDefault && (
+            <span className="ml-1.5 text-xs font-normal text-primary">[Mặc định]</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'description',
+      header: 'Mô tả',
       align: 'left',
       className: 'min-w-[260px]',
       render: (item) => (
-        <div className="min-w-0 space-y-0.5">
-          <div className="text-xs text-text-muted">{item.code}</div>
-          <div className="truncate font-semibold text-text" title={item.name}>
-            {item.name}
-            {item.isDefault && (
-              <span className="ml-1.5 text-xs font-normal text-primary">[Mặc định]</span>
-            )}
-          </div>
-          <p className="truncate text-xs text-text-muted" title={item.description}>
-            {item.description}
-          </p>
-        </div>
+        <span className="block truncate text-text-secondary" title={item.description || undefined}>
+          {item.description || '—'}
+        </span>
       ),
     },
     {
@@ -262,19 +321,6 @@ export default function FormTemplateManagement() {
       nowrap: true,
       render: (item) => (
         <span className="tabular-nums text-text-secondary">{item.displayOrder}</span>
-      ),
-    },
-    {
-      key: 'fields',
-      header: 'Trường nhập',
-      align: 'center',
-      className: 'w-36',
-      nowrap: true,
-      render: (item) => (
-        <div className="text-text-secondary">
-          <span>{item.fields.length} trường nhập</span>
-          {item.cvRequired && <div className="text-xs text-text-muted">Có tải CV</div>}
-        </div>
       ),
     },
     {
@@ -298,45 +344,93 @@ export default function FormTemplateManagement() {
     },
   ];
 
-  const extraActions: ListExtraAction[] = [
-    {
-      key: 'enable',
-      label: 'Bật',
-      icon: Eye,
-      onClick: () => handleBulkVisibility(true),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.success,
-    },
-    {
-      key: 'disable',
-      label: 'Ẩn',
-      icon: EyeOff,
-      onClick: () => handleBulkVisibility(false),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.warningLight,
-    },
-  ];
+  const extraActions: ListExtraAction[] = isReordering
+    ? [
+        {
+          key: 'save-order',
+          label: 'Lưu',
+          icon: Save,
+          disabled: reorder.savingOrder,
+          onClick: () => void reorder.saveOrder(),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.success,
+        },
+        {
+          key: 'cancel-order',
+          label: 'Hủy',
+          icon: X,
+          disabled: reorder.savingOrder,
+          onClick: reorder.cancelReorder,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.secondary,
+        },
+      ]
+    : [
+        {
+          key: 'enable',
+          label: 'Bật',
+          icon: Eye,
+          onClick: () => handleBulkVisibility(true),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.success,
+        },
+        {
+          key: 'disable',
+          label: 'Ẩn',
+          icon: EyeOff,
+          onClick: () => handleBulkVisibility(false),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.warningLight,
+        },
+        {
+          key: 'reorder',
+          label: 'Sắp xếp',
+          icon: ArrowUpDown,
+          onClick: startReorderMode,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.aqua,
+        },
+      ];
 
   return (
     <ListPage>
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
-          onCreate={() =>
-            toast.warning('Chức năng tạo mẫu đơn mới chưa được cấu hình. Vui lòng thử lại sau.')
+          busy={reorder.savingOrder}
+          onCreate={
+            !isReordering
+              ? () =>
+                  toast.warning(
+                    'Chức năng tạo mẫu đơn mới chưa được cấu hình. Vui lòng thử lại sau.'
+                  )
+              : undefined
           }
-          onView={() => setPreview(selectedTemplates[0])}
-          onEdit={() => openEdit(selectedTemplates[0])}
-          onDelete={() => setBulkDeleteOpen(true)}
-          canCreate
-          canView={selectedTemplates.length === 1}
-          canEdit={selectedTemplates.length === 1}
+          onView={!isReordering ? () => setPreview(selectedTemplates[0]) : undefined}
+          onEdit={!isReordering ? () => openEdit(selectedTemplates[0]) : undefined}
+          onDelete={!isReordering ? () => setBulkDeleteOpen(true) : undefined}
+          canCreate={!isReordering}
+          canView={!isReordering && selectedTemplates.length === 1}
+          canEdit={!isReordering && selectedTemplates.length === 1}
           canDelete={
-            selectedTemplates.length > 0 && selectedTemplates.every((item) => !item.isDefault)
+            !isReordering &&
+            selectedTemplates.length > 0 &&
+            selectedTemplates.every((item) => !item.isDefault)
           }
           extraActions={extraActions}
         />
       </div>
+
+      {isReordering && (
+        <div
+          role="status"
+          className="rounded-md border border-primary/30 bg-primary-light px-4 py-2.5 text-sm text-text"
+        >
+          Chế độ sắp xếp: kéo biểu tượng <strong>⋮</strong> để đổi vị trí từng dòng, hoặc tick chọn{' '}
+          <strong>cụm dòng liên tiếp</strong> rồi kéo cả cụm. Bấm <strong>Lưu</strong> để cập nhật
+          lại thứ tự.
+        </div>
+      )}
 
       <ListSearchFilters
         fields={filterFields}
@@ -372,38 +466,45 @@ export default function FormTemplateManagement() {
       />
 
       <ListDataGrid
-        rows={paginatedTemplates}
+        rows={displayRows}
         columns={columns}
         rowKey={(item) => item.id}
         emptyText="Không có mẫu đơn nào phù hợp."
-        startIndex={(page - 1) * pageSize}
+        startIndex={isReordering ? 0 : (page - 1) * pageSize}
         selectedRowKeys={validSelectedIds}
-        minWidth="760px"
+        minWidth={isReordering ? '860px' : '800px'}
         onToggleRow={(rowKey) => {
           const id = String(rowKey);
+          if (isReordering) {
+            reorder.toggleKey(id);
+            return;
+          }
           setSelectedIds((current) => {
             const active = current.filter((item) => visibleIds.has(item));
             return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
           });
         }}
         onTogglePage={togglePageSelection}
+        rowProps={isReordering ? reorder.getRowProps : undefined}
       />
 
-      <ListPagination
-        totalItems={filtered.length}
-        page={page}
-        pageSize={pageSize}
-        totalPages={totalPages}
-        onPageSizeChange={(nextSize) => {
-          clearSelection();
-          setPageSize(nextSize);
-          setPage(1);
-        }}
-        onPageChange={(nextPage) => {
-          clearSelection();
-          setPage(nextPage);
-        }}
-      />
+      {!isReordering && (
+        <ListPagination
+          totalItems={filtered.length}
+          page={page}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          onPageSizeChange={(nextSize) => {
+            clearSelection();
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+          onPageChange={(nextPage) => {
+            clearSelection();
+            setPage(nextPage);
+          }}
+        />
+      )}
 
       {editing && (
         <Modal
@@ -483,9 +584,84 @@ export default function FormTemplateManagement() {
             </span>
           }
           footer={
-            <Button type="button" variant="outline" size="compact" onClick={() => setPreview(null)}>
-              Đóng
-            </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="compact"
+                  onClick={() => {
+                    const target = preview;
+                    setPreview(null);
+                    openEdit(target);
+                  }}
+                  style={LIST_BUTTON_STYLES.warning}
+                  className="hover:brightness-90"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Chỉnh sửa
+                </Button>
+
+                <Button
+                  type="button"
+                  size="compact"
+                  onClick={() => {
+                    const nextActive = !preview.isActive;
+                    persist(
+                      templates.map((item) =>
+                        item.id === preview.id ? { ...item, isActive: nextActive } : item
+                      )
+                    );
+                    setPreview({ ...preview, isActive: nextActive });
+                    toast.success(nextActive ? 'Đã bật mẫu đơn.' : 'Đã ẩn mẫu đơn.');
+                  }}
+                  style={
+                    preview.isActive ? LIST_BUTTON_STYLES.warningLight : LIST_BUTTON_STYLES.success
+                  }
+                  className="hover:brightness-90"
+                >
+                  {preview.isActive ? (
+                    <>
+                      <EyeOff className="h-3.5 w-3.5" />
+                      Ẩn
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="h-3.5 w-3.5" />
+                      Bật
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="compact"
+                  onClick={() => {
+                    if (preview.isDefault) {
+                      toast.error('Không thể xóa mẫu đơn mặc định.');
+                      return;
+                    }
+                    setSelectedIds([preview.id]);
+                    setBulkDeleteOpen(true);
+                  }}
+                  style={LIST_BUTTON_STYLES.danger}
+                  className="hover:brightness-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Xóa
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                onClick={() => setPreview(null)}
+                className="ml-auto"
+              >
+                Đóng
+              </Button>
+            </div>
           }
         >
           {preview.code === 'consultation' ? (
@@ -573,127 +749,11 @@ export default function FormTemplateManagement() {
                 <div className="mb-1.5 text-sm font-medium text-text">
                   Tải CV (PDF, DOC, DOCX - tối đa 5MB) <span className="text-error">*</span>
                 </div>
-                ) : (
-                <div className="pointer-events-none select-none">
-                  <h2
-                    className="mb-2 font-display text-2xl font-bold"
-                    style={{ color: 'var(--text)' }}
-                  >
-                    Ứng tuyển vị trí
-                  </h2>
-                  <p className="mb-6 text-sm" style={{ color: 'var(--text-muted)' }}>
-                    Gửi hồ sơ ứng tuyển đến đội ngũ tuyển dụng của chúng tôi.
-                  </p>
-                  <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <Input label="Họ và tên" required readOnly placeholder="Nguyễn Văn A" />
-                      <Input
-                        label="Email"
-                        required
-                        readOnly
-                        placeholder="email@company.vn"
-                        type="email"
-                      />
-                      <Input label="Số điện thoại" required readOnly placeholder="0900 000 000" />
-                      <div>
-                        <label
-                          className="mb-1.5 block text-xs font-medium"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          Vị trí ứng tuyển <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
-                          style={{
-                            background: 'var(--surface)',
-                            color: 'var(--text)',
-                            borderColor: 'var(--border)',
-                          }}
-                        >
-                          <option>-- Chọn vị trí --</option>
-                          <option>Frontend Developer</option>
-                          <option>Backend Developer</option>
-                          <option>Digital Marketing</option>
-                          <option>UI/UX Designer</option>
-                          <option>Tester/QA</option>
-                          <option>Khác</option>
-                        </select>
-                      </div>
-                      <Input
-                        label="Portfolio / LinkedIn / GitHub"
-                        readOnly
-                        placeholder="https://..."
-                      />
-                      <Input
-                        label="Mức lương mong muốn"
-                        readOnly
-                        placeholder="15 - 20 triệu hoặc Thỏa thuận"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="mb-1.5 block text-xs font-medium"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Tải CV (PDF - tối đa 5MB) <span className="text-red-500">*</span>
-                      </label>
-                      <div
-                        className="rounded-xl border border-dashed p-6 text-center"
-                        style={{
-                          borderColor: 'var(--border)',
-                          background: 'var(--surface-secondary)',
-                        }}
-                      >
-                        <UploadCloud
-                          size={24}
-                          className="mx-auto"
-                          style={{ color: 'var(--primary)' }}
-                        />
-                        <div className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                          Kéo thả hoặc nhấn để chọn CV
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <label
-                        className="mb-1.5 block text-xs font-medium"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Giới thiệu ngắn / Ghi chú
-                      </label>
-                      <textarea
-                        rows={4}
-                        placeholder="Chia sẻ ngắn gọn kinh nghiệm và lý do ứng tuyển..."
-                        className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none"
-                        style={{
-                          background: 'var(--surface)',
-                          color: 'var(--text)',
-                          borderColor: 'var(--border)',
-                        }}
-                      />
-                    </div>
-                    <label
-                      className="flex items-start gap-2 text-xs"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      <input type="checkbox" className="mt-0.5" />
-                      <span>
-                        Tôi đồng ý cho công ty xử lý thông tin cá nhân phục vụ tuyển dụng.
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      disabled
-                      className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold shadow-md"
-                      style={{
-                        background: 'var(--primary)',
-                        color: 'var(--primary-foreground)',
-                        opacity: 0.9,
-                      }}
-                    >
-                      <Send size={16} /> Gửi hồ sơ
-                    </button>
-                  </form>
+                <div className="rounded-xl border border-dashed border-border bg-surface-secondary p-6 text-center">
+                  <UploadCloud size={24} className="mx-auto text-primary" aria-hidden="true" />
+                  <div className="mt-2 text-sm text-text-secondary">
+                    Kéo thả hoặc nhấn để chọn CV
+                  </div>
                 </div>
               </div>
               <Textarea

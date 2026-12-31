@@ -81,6 +81,12 @@ export function usePostList(enabled = true) {
       );
 
       if (currentRequest !== requestId.current) return;
+      const serverPageSize = response.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSizeState(serverPageSize);
+        setPage(1);
+        return;
+      }
       const pages = Math.max(1, response.meta?.pages || 1);
       if (page > pages) {
         setPage(pages);

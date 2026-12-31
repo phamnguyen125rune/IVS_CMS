@@ -160,6 +160,7 @@ export default function MediaPage() {
   async function handleConfirmDelete() {
     const deleted = await confirmDelete();
     if (deleted) {
+      setPreviewFile(null);
       clearSelection();
     }
   }
@@ -263,8 +264,11 @@ export default function MediaPage() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={viewMode === 'list' ? validSelectedIds.length : 0}
+          busy={uploading || deleting}
+          onCreate={viewMode === 'list' ? () => uploadInputRef.current?.click() : undefined}
           onView={() => setPreviewFile(selectedItems[0])}
           onDelete={() => void deleteMultipleMedia(validSelectedIds)}
+          canCreate={viewMode === 'list'}
           canView={viewMode === 'list' && selectedItems.length === 1}
           canDelete={viewMode === 'list' && validSelectedIds.length > 0}
           extraActions={extraActions}
@@ -294,7 +298,23 @@ export default function MediaPage() {
         compactPlaceholder="Tìm kiếm tệp..."
       />
 
-      <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
+      {viewMode === 'grid' ? (
+        <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
+      ) : (
+        <input
+          ref={uploadInputRef}
+          type="file"
+          multiple
+          accept="*/*"
+          className="hidden"
+          onChange={(event) => {
+            if (event.target.files) {
+              uploadFiles(Array.from(event.target.files));
+              event.target.value = '';
+            }
+          }}
+        />
+      )}
 
       {viewMode === 'grid' ? (
         loading ? (
@@ -353,8 +373,10 @@ export default function MediaPage() {
       {previewFile && (
         <MediaPreview
           file={previewFile}
+          busy={deleting}
           onClose={() => setPreviewFile(null)}
           onDownload={handleDownload}
+          onDelete={(file) => void deleteMedia(file.mediaId)}
         />
       )}
 

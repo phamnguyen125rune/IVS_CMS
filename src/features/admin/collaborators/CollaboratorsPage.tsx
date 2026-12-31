@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react';
+import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 
 import '@/features/admin/collaborators/styles/Collaborator.css';
 
@@ -13,6 +13,8 @@ import {
   ListPagination,
   ListSearchFilters,
   ListTabs,
+  createDragHandleColumn,
+  useListReorder,
   type ListDataGridColumn,
   type ListExtraAction,
   type ListSearchField,
@@ -23,6 +25,7 @@ import { ConfirmDialog, useToast } from '@/components/ui';
 import type { Collaborator, CollaboratorForm, Media } from '@/types/collaborator.type';
 import { initialForm } from '@/types/collaborator.type';
 
+import CollaboratorDetailModal from './components/CollaboratorDetailModal';
 import CollaboratorMediaModal from './components/CollaboratorMediaModal';
 import CollaboratorModal from './components/CollaboratorModal';
 import CollaboratorPreview from './components/CollaboratorPreview';
@@ -52,6 +55,7 @@ export default function CollaboratorPage() {
   const [pageSize, setPageSize] = useState(10);
 
   const [showModal, setShowModal] = useState(false);
+  const [detailItem, setDetailItem] = useState<Collaborator | null>(null);
   const [showMediaModal, setShowMediaModal] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
@@ -118,23 +122,66 @@ export default function CollaboratorPage() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const visibleIds = new Set(paginatedCollaborators.map((item) => item.collabId));
-  const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
-  const selectedItems = paginatedCollaborators.filter((item) =>
-    validSelectedIds.includes(item.collabId)
-  );
+  const reorder = useListReorder<Collaborator, number>({
+    items: collaborators,
+    getKey: (item) => item.collabId,
+    getPosition: (item) => item.position,
+    withPosition: (item, position) => ({ ...item, position }),
+    itemLabel: 'đối tác',
+    onSave: async (changedItems, orderedItems) => {
+      await Promise.all(
+        changedItems.map((item) =>
+          fetch(`/api/v1/collaborator/${item.collabId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              collabName: item.collabName,
+              description: item.description ?? '',
+              position: item.position,
+              companyImage: item.companyImage,
+              visible: item.visible,
+            }),
+          }).then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          })
+        )
+      );
+      setCollaborators(orderedItems);
+      toast.success(`Đã cập nhật thứ tự (${changedItems.length} đối tác thay đổi).`);
+    },
+  });
+
+  const isReordering = reorder.isReordering;
+  const displayRows = isReordering ? reorder.draftOrder : paginatedCollaborators;
+  const visibleIds = new Set(displayRows.map((item) => item.collabId));
+  const validSelectedIds = isReordering
+    ? reorder.selectedKeys
+    : selectedIds.filter((id) => visibleIds.has(id));
+  const selectedItems = displayRows.filter((item) => validSelectedIds.includes(item.collabId));
 
   function clearSelection() {
     setSelectedIds([]);
+    reorder.clearSelectedKeys();
   }
 
   function handleViewModeChange(nextMode: string) {
+    if (isReordering) {
+      reorder.cancelReorder();
+    }
     clearSelection();
     setViewMode(nextMode as CollaboratorViewMode);
   }
 
-  function togglePageSelection(checked: boolean) {
-    setSelectedIds(checked ? paginatedCollaborators.map((item) => item.collabId) : []);
+  function handleToggleRow(rowId: string | number) {
+    const id = Number(rowId);
+    if (isReordering) {
+      reorder.toggleKey(id);
+      return;
+    }
+    setSelectedIds((current) => {
+      const active = current.filter((item) => visibleIds.has(item));
+      return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
+    });
   }
 
   const loadMedia = async () => {
@@ -304,6 +351,9 @@ export default function CollaboratorPage() {
       const failed = results.length - succeededIds.length;
 
       if (succeededIds.length > 0) {
+        if (detailItem && succeededIds.includes(detailItem.collabId)) {
+          setDetailItem(null);
+        }
         await loadCollaborators();
         setSelectedIds((current) =>
           current.filter((id) => visibleIds.has(id) && !succeededIds.includes(id))
@@ -393,71 +443,59 @@ export default function CollaboratorPage() {
     }
   };
 
-  const handleMove = async (direction: 'up' | 'down') => {
-    if (!isListView) {
-      toast.warning('Vui lòng chuyển sang tab Danh sách để sắp xếp thứ tự.');
-      return;
+  const startReorderMode = () => {
+    const started = reorder.startReorder({
+      blocked: !isListView || isFiltered || saving,
+      blockedMessage: !isListView
+        ? 'Vui lòng chuyển sang tab Danh sách để sắp xếp thứ tự.'
+        : isFiltered
+          ? 'Vui lòng xóa bộ lọc trước khi sắp xếp thứ tự.'
+          : 'Đang xử lý thao tác khác. Vui lòng đợi.',
+    });
+    if (started) {
+      setSelectedIds([]);
     }
-    if (isFiltered) {
-      toast.warning('Vui lòng xóa bộ lọc trước khi thay đổi thứ tự.');
-      return;
-    }
-    if (selectedItems.length !== 1) {
-      toast.warning('Vui lòng chọn đúng một đối tác để thay đổi thứ tự.');
-      return;
-    }
-    if (saving) {
-      toast.warning('Đang xử lý thao tác khác. Vui lòng đợi.');
-      return;
-    }
+  };
 
-    const target = selectedItems[0];
-    const currentIndex = collaborators.findIndex((item) => item.collabId === target.collabId);
-    const swapIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
-
-    if (currentIndex === -1 || swapIndex < 0 || swapIndex >= collaborators.length) {
-      toast.warning(
-        direction === 'up' ? 'Đối tác đang ở vị trí đầu tiên.' : 'Đối tác đang ở vị trí cuối cùng.'
-      );
-      return;
-    }
-
-    const newList = [...collaborators];
-    const [moved] = newList.splice(currentIndex, 1);
-    newList.splice(swapIndex, 0, moved);
-    const updatedList = newList.map((item, index) => ({ ...item, position: index + 1 }));
-    setCollaborators(updatedList);
+  const handleToggleEditingVisibility = async () => {
+    if (!editingId || saving) return;
+    const target = collaborators.find((item) => item.collabId === editingId);
+    if (!target) return;
+    const nextVisible = !target.visible;
 
     try {
       setSaving(true);
-      await Promise.all(
-        updatedList.map((item) =>
-          fetch(`/api/v1/collaborator/${item.collabId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              collabName: item.collabName,
-              description: item.description ?? '',
-              position: item.position,
-              companyImage: item.companyImage,
-              visible: item.visible,
-            }),
-          }).then((response) => {
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          })
-        )
-      );
-      toast.success('Đã cập nhật thứ tự đối tác.');
+      const response = await fetch(`/api/v1/collaborator/${target.collabId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          collabName: target.collabName,
+          description: target.description ?? '',
+          position: target.position,
+          companyImage: target.companyImage,
+          visible: nextVisible,
+        }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await loadCollaborators();
+      toast.success(nextVisible ? 'Đã hiển thị đối tác.' : 'Đã ẩn đối tác.');
     } catch (error) {
       console.error(error);
-      toast.error('Không thể lưu thứ tự đối tác.');
-      await loadCollaborators();
+      toast.error('Không thể thay đổi trạng thái hiển thị.');
     } finally {
       setSaving(false);
     }
   };
 
   const columns: ListDataGridColumn<Collaborator>[] = [
+    ...(isReordering
+      ? [
+          createDragHandleColumn<Collaborator, number>({
+            getKey: (item) => item.collabId,
+            selectedKeys: reorder.selectedKeys,
+          }),
+        ]
+      : []),
     {
       key: 'index',
       header: 'STT',
@@ -555,55 +593,82 @@ export default function CollaboratorPage() {
     },
   ];
 
-  const extraActions: ListExtraAction[] = [
-    {
-      key: 'show',
-      label: 'Hiện',
-      icon: Eye,
-      onClick: () => void handleBulkVisibility(true),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.success,
-    },
-    {
-      key: 'hide',
-      label: 'Ẩn',
-      icon: EyeOff,
-      onClick: () => void handleBulkVisibility(false),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.warningLight,
-    },
-    {
-      key: 'move-up',
-      label: 'Lên',
-      icon: ArrowUp,
-      onClick: () => void handleMove('up'),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.aqua,
-    },
-    {
-      key: 'move-down',
-      label: 'Xuống',
-      icon: ArrowDown,
-      onClick: () => void handleMove('down'),
-      variant: 'primary',
-      style: LIST_BUTTON_STYLES.blueGray,
-    },
-  ];
+  const extraActions: ListExtraAction[] = isReordering
+    ? [
+        {
+          key: 'save-order',
+          label: 'Lưu',
+          icon: Save,
+          disabled: reorder.savingOrder,
+          onClick: () => void reorder.saveOrder(),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.success,
+        },
+        {
+          key: 'cancel-order',
+          label: 'Hủy',
+          icon: X,
+          disabled: reorder.savingOrder,
+          onClick: reorder.cancelReorder,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.secondary,
+        },
+      ]
+    : [
+        {
+          key: 'show',
+          label: 'Hiện',
+          icon: Eye,
+          onClick: () => void handleBulkVisibility(true),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.success,
+        },
+        {
+          key: 'hide',
+          label: 'Ẩn',
+          icon: EyeOff,
+          onClick: () => void handleBulkVisibility(false),
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.warningLight,
+        },
+        {
+          key: 'reorder',
+          label: 'Sắp xếp',
+          icon: ArrowUpDown,
+          onClick: startReorderMode,
+          variant: 'primary',
+          style: LIST_BUTTON_STYLES.aqua,
+        },
+      ];
 
   return (
     <ListPage>
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={isListView ? validSelectedIds.length : 0}
-          onCreate={openCreateModal}
-          onEdit={() => openEditModal(selectedItems[0])}
-          onDelete={() => setBulkDeleteOpen(true)}
-          canCreate
-          canEdit={isListView && selectedItems.length === 1}
-          canDelete={isListView && validSelectedIds.length > 0}
+          busy={saving || reorder.savingOrder}
+          onCreate={!isReordering ? openCreateModal : undefined}
+          onView={!isReordering ? () => setDetailItem(selectedItems[0]) : undefined}
+          onEdit={!isReordering ? () => openEditModal(selectedItems[0]) : undefined}
+          onDelete={!isReordering ? () => setBulkDeleteOpen(true) : undefined}
+          canCreate={!isReordering}
+          canView={isListView && !isReordering && selectedItems.length === 1}
+          canEdit={isListView && !isReordering && selectedItems.length === 1}
+          canDelete={isListView && !isReordering && validSelectedIds.length > 0}
           extraActions={extraActions}
         />
       </div>
+
+      {isReordering && (
+        <div
+          role="status"
+          className="rounded-md border border-primary/30 bg-primary-light px-4 py-2.5 text-sm text-text"
+        >
+          Chế độ sắp xếp: kéo biểu tượng <strong>⋮</strong> để đổi vị trí từng dòng, hoặc tick chọn{' '}
+          <strong>cụm dòng liên tiếp</strong> rồi kéo cả cụm. Bấm <strong>Lưu</strong> để cập nhật
+          lại thứ tự.
+        </div>
+      )}
 
       <ListSearchFilters
         fields={filterFields}
@@ -640,39 +705,40 @@ export default function CollaboratorPage() {
       {isListView ? (
         <>
           <ListDataGrid
-            rows={paginatedCollaborators}
+            rows={displayRows}
             columns={columns}
             rowKey={(item) => item.collabId}
             loading={loading}
             emptyText="Chưa có đối tác nào."
-            startIndex={(page - 1) * pageSize}
+            startIndex={isReordering ? 0 : (page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="760px"
-            onToggleRow={(collabId) => {
-              const id = Number(collabId);
-              setSelectedIds((current) => {
-                const active = current.filter((item) => visibleIds.has(item));
-                return active.includes(id) ? active.filter((item) => item !== id) : [...active, id];
-              });
-            }}
-            onTogglePage={togglePageSelection}
+            minWidth={isReordering ? '820px' : '760px'}
+            onToggleRow={handleToggleRow}
+            onTogglePage={(checked) =>
+              isReordering
+                ? reorder.setAllKeys(checked)
+                : setSelectedIds(checked ? displayRows.map((item) => item.collabId) : [])
+            }
+            rowProps={isReordering ? reorder.getRowProps : undefined}
           />
 
-          <ListPagination
-            totalItems={filteredCollaborators.length}
-            page={page}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            onPageSizeChange={(nextSize) => {
-              clearSelection();
-              setPageSize(nextSize);
-              setPage(1);
-            }}
-            onPageChange={(nextPage) => {
-              clearSelection();
-              setPage(nextPage);
-            }}
-          />
+          {!isReordering && (
+            <ListPagination
+              totalItems={filteredCollaborators.length}
+              page={page}
+              pageSize={pageSize}
+              totalPages={totalPages}
+              onPageSizeChange={(nextSize) => {
+                clearSelection();
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              onPageChange={(nextPage) => {
+                clearSelection();
+                setPage(nextPage);
+              }}
+            />
+          )}
         </>
       ) : (
         <CollaboratorPreview
@@ -682,10 +748,31 @@ export default function CollaboratorPage() {
         />
       )}
 
+      {detailItem && (
+        <CollaboratorDetailModal
+          collaborator={detailItem}
+          busy={saving}
+          onClose={() => setDetailItem(null)}
+          onEdit={(target) => {
+            setDetailItem(null);
+            openEditModal(target);
+          }}
+          onDelete={(target) => {
+            setSelectedIds([target.collabId]);
+            setBulkDeleteOpen(true);
+          }}
+        />
+      )}
+
       {showModal && (
         <CollaboratorModal
           form={form}
           editingId={editingId}
+          isVisible={
+            editingId
+              ? (collaborators.find((item) => item.collabId === editingId)?.visible ?? true)
+              : true
+          }
           loading={saving}
           fileInputRef={fileInputRef}
           onChange={setForm}
@@ -693,6 +780,7 @@ export default function CollaboratorPage() {
           onSubmit={handleSubmit}
           onFileSelect={handleFileSelect}
           onOpenMedia={openMediaModal}
+          onToggleVisibility={() => void handleToggleEditingVisibility()}
         />
       )}
 
