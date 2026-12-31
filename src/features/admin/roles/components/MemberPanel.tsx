@@ -62,7 +62,7 @@ export default function MemberPanel({
   );
   const removedIdSet = useMemo(() => new Set(removedUserIds), [removedUserIds]);
 
-  const showActions = role.roleId !== 0;
+  const showActions = role.roleId !== 0 && role.roleName !== 'Customer';
 
   useEffect(() => {
     setSelectedIds([]);
@@ -93,6 +93,7 @@ export default function MemberPanel({
   const totalPages = Math.max(1, Math.ceil(filteredMembers.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * pageSize;
+
   const pagedMembers = useMemo(
     () => filteredMembers.slice(startIndex, startIndex + pageSize),
     [filteredMembers, startIndex, pageSize]
@@ -126,7 +127,7 @@ export default function MemberPanel({
 
   const handleMarkRemoveSelected = () => {
     if (!showActions) {
-      toast.warning('Không thể thay đổi thành viên của nhóm mặc định.');
+      toast.warning('Không thể thay đổi thành viên của nhóm này.');
       return;
     }
     if (validSelectedIds.length === 0) {
@@ -139,7 +140,7 @@ export default function MemberPanel({
 
   const handleKeepSelected = () => {
     if (!showActions) {
-      toast.warning('Không thể thay đổi thành viên của nhóm mặc định.');
+      toast.warning('Không thể thay đổi thành viên của nhóm này.');
       return;
     }
     if (validSelectedIds.length === 0) {
@@ -197,7 +198,7 @@ export default function MemberPanel({
             setSelectedIds([]);
             onReset();
           },
-          disabled: !hasChanged,
+          disabled: !hasChanged || saving,
           disabledReason: 'Chưa có thay đổi nào để hoàn tác.',
           style: LIST_BUTTON_STYLES.warning,
         },
@@ -210,7 +211,7 @@ export default function MemberPanel({
             setSelectedIds([]);
             onSave();
           },
-          disabled: !hasChanged,
+          disabled: !hasChanged || saving,
           disabledReason: 'Chưa có thay đổi nào để lưu.',
           style: LIST_BUTTON_STYLES.success,
         },
@@ -222,7 +223,7 @@ export default function MemberPanel({
       key: 'index',
       header: 'STT',
       align: 'center',
-      render: (_row, index) => index + 1,
+      render: (_row, index) => startIndex + index + 1,
     },
     {
       key: 'employeeCode',
@@ -327,7 +328,7 @@ export default function MemberPanel({
 
           {!showActions && (
             <span className="text-xs text-text-muted">
-              Nhóm mặc định không hỗ trợ chỉnh sửa thành viên.
+              Nhóm này không hỗ trợ chỉnh sửa thành viên.
             </span>
           )}
         </div>
