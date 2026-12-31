@@ -26,8 +26,6 @@ export interface PostBulkActionResult {
   failed: number;
 }
 
-const BULK_ACTION_CONCURRENCY = 10;
-
 const EMPTY_FILTERS: PostListFilters = {
   keyword: '',
   status: '',
@@ -125,33 +123,20 @@ export function usePostList(enabled = true) {
     setBusy(true);
     setErrorMessage('');
     try {
-      const results = await runInBatches(uniqueIds, (id) => postService.deletePost(id));
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
+      await postService.deletePosts(uniqueIds);
 
-      if (succeededIds.length > 0) {
-        if (succeededIds.length >= posts.length && page > 1) {
-          setPage((current) => Math.max(1, current - 1));
-        } else {
-          await fetchPosts();
-        }
-      }
-
-      if (failed === 0) {
-        toast.success(`Đã xóa ${succeededIds.length} bài viết.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể xóa ${failed} bài viết đã chọn. Vui lòng thử lại.`);
+      if (uniqueIds.length >= posts.length && page > 1) {
+        setPage((current) => Math.max(1, current - 1));
       } else {
-        toast.error(
-          `Đã xóa ${succeededIds.length} bài viết; ${failed} bài viết thất bại. Vui lòng kiểm tra và thử lại.`
-        );
+        await fetchPosts();
       }
 
-      return { succeededIds, failed };
+      toast.success(`Đã xóa ${uniqueIds.length} bài viết.`);
+      return { succeededIds: uniqueIds, failed: 0 };
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không thể xóa bài viết đã chọn.');
+      const message = error instanceof Error ? error.message : 'Không thể xóa bài viết đã chọn.';
+      setErrorMessage(message);
+      toast.error(message);
       return null;
     } finally {
       setBusy(false);
@@ -169,34 +154,17 @@ export function usePostList(enabled = true) {
     setBusy(true);
     setErrorMessage('');
     try {
-      const results = await runInBatches(uniqueIds, (id) =>
-        postService.changeStatus(id, action, withdrawReason)
-      );
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
-
-      if (succeededIds.length > 0) {
-        await fetchPosts();
-      }
+      await postService.changeStatuses(uniqueIds, action, withdrawReason);
+      await fetchPosts();
 
       const actionLabel = STATUS_ACTION_LABELS[action];
-      if (failed === 0) {
-        toast.success(`Đã ${actionLabel} ${succeededIds.length} bài viết.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể ${actionLabel} ${failed} bài viết đã chọn. Vui lòng thử lại.`);
-      } else {
-        toast.error(
-          `Đã ${actionLabel} ${succeededIds.length} bài viết; ${failed} bài viết thất bại. Vui lòng kiểm tra và thử lại.`
-        );
-      }
-
-      return { succeededIds, failed };
+      toast.success(`Đã ${actionLabel} ${uniqueIds.length} bài viết.`);
+      return { succeededIds: uniqueIds, failed: 0 };
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể thay đổi trạng thái bài viết.'
-      );
+      const message =
+        error instanceof Error ? error.message : 'Không thể thay đổi trạng thái bài viết.';
+      setErrorMessage(message);
+      toast.error(message);
       return null;
     } finally {
       setBusy(false);
@@ -246,20 +214,4 @@ export function usePostList(enabled = true) {
     deleteSelectedPosts,
     changePostsStatus,
   };
-}
-
-async function runInBatches(ids: number[], task: (id: number) => Promise<unknown>) {
-  const results: PromiseSettledResult<number>[] = [];
-  for (let offset = 0; offset < ids.length; offset += BULK_ACTION_CONCURRENCY) {
-    const batch = ids.slice(offset, offset + BULK_ACTION_CONCURRENCY);
-    results.push(
-      ...(await Promise.allSettled(
-        batch.map(async (id) => {
-          await task(id);
-          return id;
-        })
-      ))
-    );
-  }
-  return results;
 }

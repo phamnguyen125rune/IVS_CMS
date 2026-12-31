@@ -400,7 +400,7 @@ export function usePostEditor() {
       }
 
       if (targetStatus === 'PENDING' && !isNewlyCreated) {
-        await postService.changeStatus(currentPostId, 'PENDING');
+        await postService.changeStatuses([currentPostId], 'PENDING');
       }
 
       const savedMessage = isEditMode ? 'Đã cập nhật bài viết.' : 'Đã tạo bài viết.';
