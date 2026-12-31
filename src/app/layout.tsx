@@ -36,7 +36,11 @@ const roboto = Roboto({
 const APPEARANCE_THEME_SCRIPT = `
 (() => {
   try {
-    const theme = localStorage.getItem('theme');
+    const isAdminRoute = /^\\/[^/]+\\/admin(\\/|$)/.test(window.location.pathname) || window.location.pathname.startsWith('/admin');
+    const theme = isAdminRoute
+      ? localStorage.getItem('theme')
+      : sessionStorage.getItem('client_theme');
+    if (theme !== 'light' && theme !== 'dark') return;
     const isDark = theme === 'dark';
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);

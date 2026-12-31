@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 
+import { getDefaultDateRange } from '@/components/admin/list-management';
 import { useToast } from '@/components/ui';
 import { categoryService } from '@/services/category.service';
 import { tagService } from '@/services/tag.service';
@@ -17,6 +18,8 @@ export type PostCategoryTab = 'categories' | 'tags';
 export interface PostCategoryListFilters extends Record<string, string> {
   name: string;
   slug: string;
+  fromDate: string;
+  toDate: string;
 }
 
 export interface PostCategoryRow {
@@ -42,10 +45,15 @@ export interface PostCategoryBulkResult {
 
 const BULK_DELETE_CONCURRENCY = 10;
 
-const EMPTY_FILTERS: PostCategoryListFilters = {
-  name: '',
-  slug: '',
-};
+function createEmptyFilters(): PostCategoryListFilters {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    slug: '',
+    fromDate,
+    toDate,
+  };
+}
 
 const EMPTY_FORM: PostCategoryFormValues = {
   name: '',
@@ -83,8 +91,8 @@ export function usePostCategories(initialTab: PostCategoryTab = 'categories') {
   const [activeTab, setActiveTab] = useState<PostCategoryTab>(initialTab);
   const [categories, setCategories] = useState<PostCategory[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
-  const [filterValues, setFilterValues] = useState<PostCategoryListFilters>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<PostCategoryListFilters>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<PostCategoryListFilters>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<PostCategoryListFilters>(createEmptyFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeState] = useState(10);
   const [loading, setLoading] = useState(true);
@@ -133,11 +141,16 @@ export function usePostCategories(initialTab: PostCategoryTab = 'categories') {
   const filteredItems = useMemo(() => {
     const keywordName = appliedFilters.name.trim().toLowerCase();
     const keywordSlug = appliedFilters.slug.trim().toLowerCase();
+    const fromDate = appliedFilters.fromDate;
+    const toDate = appliedFilters.toDate;
 
     return rows.filter((item) => {
       const matchesName = !keywordName || item.name.toLowerCase().includes(keywordName);
       const matchesSlug = !keywordSlug || (item.slug || '').toLowerCase().includes(keywordSlug);
-      return matchesName && matchesSlug;
+      const createdDate = item.createdAt ? item.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return matchesName && matchesSlug && matchesFromDate && matchesToDate;
     });
   }, [appliedFilters, rows]);
 
@@ -152,8 +165,9 @@ export function usePostCategories(initialTab: PostCategoryTab = 'categories') {
   }, [page, totalPages]);
 
   const resetFilters = useCallback(() => {
-    setFilterValues(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    const nextFilters = createEmptyFilters();
+    setFilterValues(nextFilters);
+    setAppliedFilters(nextFilters);
     setPage(1);
   }, []);
 

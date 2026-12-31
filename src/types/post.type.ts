@@ -106,8 +106,9 @@ export type ReqPostUpdateDTO = ReqPostCreateDTO;
 
 export interface ReqPostFilterDTO {
   keyword?: string;
+  title?: string;
   status?: PostStatus | '';
-  reviewAction?: PostReviewAction | '';
+  reviewAction?: PostReviewAction | 'ALL' | '';
   categoryId?: number;
   authorName?: string;
   fromDate?: string;

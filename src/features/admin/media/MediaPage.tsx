@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -21,13 +22,21 @@ import MediaGrid from './components/MediaGrid';
 import MediaUploadZone from './components/MediaUploadZone';
 import MediaPreview from './components/preview/MediaPreview';
 import { useMedia } from './hooks/useMedia';
+import { MAX_MEDIA_FILE_SIZE_MB } from './media.constants';
 import { getFileName, getFileTypeLabel, isImage } from './utils/media-file';
 import { formatDate, formatFileSize } from './utils/media-format';
 
-const EMPTY_FILTERS = {
-  keyword: '',
-  fileType: 'all',
-};
+function createEmptyFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    keyword: '',
+    fileType: 'all',
+    minSize: '',
+    maxSize: '',
+    fromDate,
+    toDate,
+  };
+}
 
 const FILE_TYPE_OPTIONS = [
   { value: 'all', label: 'Tất cả loại file' },
@@ -73,28 +82,71 @@ export default function MediaPage() {
   } = useMedia();
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [filterValues, setFilterValues] = useState<Record<string, string>>(EMPTY_FILTERS);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(createEmptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState(() => {
+    const initial = createEmptyFilters();
+    return {
+      fromDate: initial.fromDate,
+      toDate: initial.toDate,
+      minSize: '',
+      maxSize: '',
+    };
+  });
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [previewFile, setPreviewFile] = useState<Media | null>(null);
 
+  const filteredMedia = useMemo(() => {
+    const { fromDate, toDate, minSize, maxSize } = appliedFilters;
+    const minBytes = minSize.trim() ? Number(minSize) * 1024 * 1024 : null;
+    const maxBytes = maxSize.trim() ? Number(maxSize) * 1024 * 1024 : null;
+    if (!fromDate && !toDate && minBytes === null && maxBytes === null) return mediaList;
+
+    return mediaList.filter((item) => {
+      const uploadedDate = item.uploadedAt ? item.uploadedAt.slice(0, 10) : '';
+      if (fromDate && (!uploadedDate || uploadedDate < fromDate)) return false;
+      if (toDate && (!uploadedDate || uploadedDate > toDate)) return false;
+      const sizeBytes = item.fileSize ?? 0;
+      if (minBytes !== null && sizeBytes < minBytes) return false;
+      if (maxBytes !== null && sizeBytes > maxBytes) return false;
+      return true;
+    });
+  }, [mediaList, appliedFilters]);
+
+  const filteredGridMedia = useMemo(() => {
+    const { fromDate, toDate, minSize, maxSize } = appliedFilters;
+    const minBytes = minSize.trim() ? Number(minSize) * 1024 * 1024 : null;
+    const maxBytes = maxSize.trim() ? Number(maxSize) * 1024 * 1024 : null;
+    if (!fromDate && !toDate && minBytes === null && maxBytes === null) return gridMediaList;
+
+    return gridMediaList.filter((item) => {
+      const uploadedDate = item.uploadedAt ? item.uploadedAt.slice(0, 10) : '';
+      if (fromDate && (!uploadedDate || uploadedDate < fromDate)) return false;
+      if (toDate && (!uploadedDate || uploadedDate > toDate)) return false;
+      const sizeBytes = item.fileSize ?? 0;
+      if (minBytes !== null && sizeBytes < minBytes) return false;
+      if (maxBytes !== null && sizeBytes > maxBytes) return false;
+      return true;
+    });
+  }, [gridMediaList, appliedFilters]);
+
   useAdminPageHeader({
     title: 'Quản lý Media',
-    description: `${viewMode === 'grid' ? gridMediaList.length : mediaList.length} tệp đang hiển thị`,
+    description: `${viewMode === 'grid' ? filteredGridMedia.length : filteredMedia.length} tệp đang hiển thị`,
   });
 
   // IDs thuộc trang hiện tại của danh sách
-  const visibleIds = new Set(mediaList.map((item) => item.mediaId));
+  const visibleIds = new Set(filteredMedia.map((item) => item.mediaId));
 
   const validSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
 
-  const selectedItems = mediaList.filter((item) => validSelectedIds.includes(item.mediaId));
+  const selectedItems = filteredMedia.filter((item) => validSelectedIds.includes(item.mediaId));
 
   // Nhóm media theo ngày tải lên
   const groupedMedia = useMemo(() => {
     const groups: Record<string, Media[]> = {};
 
-    gridMediaList.forEach((item) => {
+    filteredGridMedia.forEach((item) => {
       const key = item.uploadedAt
         ? new Date(item.uploadedAt).toLocaleDateString('vi-VN', {
             day: '2-digit',
@@ -111,7 +163,7 @@ export default function MediaPage() {
     });
 
     return Object.entries(groups);
-  }, [gridMediaList]);
+  }, [filteredGridMedia]);
 
   // Tải file
   const handleDownload = (item: Media) => {
@@ -147,21 +199,32 @@ export default function MediaPage() {
   // Tìm kiếm
   function handleSearch() {
     clearSelection();
-
+    setAppliedFilters({
+      fromDate: filterValues.fromDate || '',
+      toDate: filterValues.toDate || '',
+      minSize: filterValues.minSize || '',
+      maxSize: filterValues.maxSize || '',
+    });
     void searchAndFilter(filterValues.keyword.trim(), filterValues.fileType || 'all');
   }
 
   // Reset bộ lọc
   function handleReset() {
+    const nextFilters = createEmptyFilters();
     clearSelection();
-    setFilterValues(EMPTY_FILTERS);
-
+    setFilterValues(nextFilters);
+    setAppliedFilters({
+      fromDate: nextFilters.fromDate,
+      toDate: nextFilters.toDate,
+      minSize: '',
+      maxSize: '',
+    });
     void searchAndFilter('', 'all');
   }
 
   // Chọn tất cả media trong trang hiện tại
   function togglePageSelection(checked: boolean) {
-    setSelectedIds(checked ? mediaList.map((item) => item.mediaId) : []);
+    setSelectedIds(checked ? filteredMedia.map((item) => item.mediaId) : []);
   }
 
   // Tải xuống nhiều file
@@ -184,6 +247,7 @@ export default function MediaPage() {
     const deleted = await confirmDelete();
 
     if (deleted) {
+      setPreviewFile(null);
       clearSelection();
     }
   }
@@ -306,6 +370,36 @@ export default function MediaPage() {
       type: 'select',
       options: FILE_TYPE_OPTIONS,
     },
+    {
+      name: 'minSize',
+      label: `Kích thước từ (MB, 0–${MAX_MEDIA_FILE_SIZE_MB})`,
+      type: 'number',
+      min: 0,
+      max: MAX_MEDIA_FILE_SIZE_MB,
+      step: 'any',
+      placeholder: '0',
+    },
+    {
+      name: 'maxSize',
+      label: `Kích thước đến (MB, 0–${MAX_MEDIA_FILE_SIZE_MB})`,
+      type: 'number',
+      min: 0,
+      max: MAX_MEDIA_FILE_SIZE_MB,
+      step: 'any',
+      placeholder: String(MAX_MEDIA_FILE_SIZE_MB),
+    },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: filterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: filterValues.fromDate || undefined,
+    },
   ];
 
   // Các thao tác bổ sung
@@ -326,8 +420,11 @@ export default function MediaPage() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={viewMode === 'list' ? validSelectedIds.length : 0}
+          busy={uploading || deleting}
+          onCreate={viewMode === 'list' ? () => uploadInputRef.current?.click() : undefined}
           onView={() => setPreviewFile(selectedItems[0])}
           onDelete={() => void deleteMultipleMedia(validSelectedIds)}
+          canCreate={viewMode === 'list'}
           canView={viewMode === 'list' && selectedItems.length === 1}
           canDelete={viewMode === 'list' && validSelectedIds.length > 0}
           extraActions={extraActions}
@@ -358,15 +455,30 @@ export default function MediaPage() {
         compactPlaceholder="Tìm kiếm tệp..."
       />
 
-      {/* Upload */}
-      <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
+      {viewMode === 'grid' ? (
+        <MediaUploadZone uploading={uploading} onUpload={uploadFiles} inputRef={uploadInputRef} />
+      ) : (
+        <input
+          ref={uploadInputRef}
+          type="file"
+          multiple
+          accept="*/*"
+          className="hidden"
+          onChange={(event) => {
+            if (event.target.files) {
+              uploadFiles(Array.from(event.target.files));
+              event.target.value = '';
+            }
+          }}
+        />
+      )}
 
       {/* Grid mode */}
       {viewMode === 'grid' ? (
         <>
           {gridLoading ? (
             <MediaGridSkeleton />
-          ) : gridMediaList.length === 0 ? (
+          ) : filteredGridMedia.length === 0 ? (
             <div className="rounded-lg border border-border bg-surface p-12 text-center text-sm text-text-muted">
               Không có file nào
             </div>
@@ -396,7 +508,7 @@ export default function MediaPage() {
         /* List mode */
         <>
           <ListDataGrid
-            rows={mediaList}
+            rows={filteredMedia}
             columns={columns}
             rowKey={(item) => item.mediaId}
             loading={loading}
@@ -416,23 +528,21 @@ export default function MediaPage() {
             onTogglePage={togglePageSelection}
           />
 
-          {!loading && total > 0 && (
-            <ListPagination
-              totalItems={total}
-              page={page}
-              pageSize={pageSize}
-              totalPages={totalPages}
-              pageSizeOptions={pageSizeOptions}
-              onPageChange={(nextPage) => {
-                clearSelection();
-                void changePage(nextPage);
-              }}
-              onPageSizeChange={(nextSize) => {
-                clearSelection();
-                void changePageSize(nextSize);
-              }}
-            />
-          )}
+          <ListPagination
+            totalItems={total}
+            page={page}
+            pageSize={pageSize}
+            totalPages={Math.max(1, totalPages)}
+            pageSizeOptions={pageSizeOptions}
+            onPageChange={(nextPage) => {
+              clearSelection();
+              void changePage(nextPage);
+            }}
+            onPageSizeChange={(nextSize) => {
+              clearSelection();
+              void changePageSize(nextSize);
+            }}
+          />
         </>
       )}
 
@@ -440,8 +550,10 @@ export default function MediaPage() {
       {previewFile && (
         <MediaPreview
           file={previewFile}
+          busy={deleting}
           onClose={() => setPreviewFile(null)}
           onDownload={handleDownload}
+          onDelete={(file) => void deleteMedia(file.mediaId)}
         />
       )}
 

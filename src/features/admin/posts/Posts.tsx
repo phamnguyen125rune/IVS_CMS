@@ -352,6 +352,7 @@ export default function Posts() {
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={postList.busy}
           onCreate={() => navigate('/admin/bai-viet/tao-moi')}
           onView={() => navigate(`/admin/bai-viet/sua/${selectedPosts[0].id}`)}
           onEdit={() => navigate(`/admin/bai-viet/sua/${selectedPosts[0].id}`)}

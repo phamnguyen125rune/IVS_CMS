@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { AlertCircle, FileText, Reply, RotateCcw } from 'lucide-react';
+import { AlertCircle, FileText, Reply, RotateCcw, Trash2 } from 'lucide-react';
 
 import {
+  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -49,16 +50,25 @@ const STATUS_CONFIG: Record<string, { label: string }> = {
   replied: { label: 'Đã phản hồi' },
 };
 
-const EMPTY_APP_FILTERS = {
-  search: '',
-  status: 'ALL',
-  fromDate: '',
-  toDate: '',
-};
+function createEmptyAppFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    search: '',
+    position: '',
+    status: 'ALL',
+    fromDate,
+    toDate,
+  };
+}
 
-const EMPTY_CATEGORY_FILTERS = {
-  name: '',
-};
+function createEmptyCategoryFilters() {
+  const { fromDate, toDate } = getDefaultDateRange();
+  return {
+    name: '',
+    fromDate,
+    toDate,
+  };
+}
 
 function getStatus(application: JobApplication) {
   return application.status?.toLowerCase() || 'new';
@@ -95,18 +105,21 @@ export default function JobApplications({
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [appFilterValues, setAppFilterValues] = useState<Record<string, string>>(EMPTY_APP_FILTERS);
+  const [appFilterValues, setAppFilterValues] =
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [appliedAppFilters, setAppliedAppFilters] =
-    useState<Record<string, string>>(EMPTY_APP_FILTERS);
+    useState<Record<string, string>>(createEmptyAppFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [categoryFilterValues, setCategoryFilterValues] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
-  const [appliedCategoryFilters, setAppliedCategoryFilters] =
-    useState<Record<string, string>>(EMPTY_CATEGORY_FILTERS);
+  const [categoryFilterValues, setCategoryFilterValues] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
+  const [appliedCategoryFilters, setAppliedCategoryFilters] = useState<Record<string, string>>(
+    createEmptyCategoryFilters
+  );
   const [categoryPage, setCategoryPage] = useState(1);
   const [categoryPageSize, setCategoryPageSize] = useState(10);
 
@@ -201,11 +214,18 @@ export default function JobApplications({
         page,
         size: pageSize,
         search: appliedAppFilters.search ?? '',
+        position: appliedAppFilters.position?.trim() || undefined,
         status: appliedAppFilters.status ?? 'ALL',
         fromDate: appliedAppFilters.fromDate ?? '',
         toDate: appliedAppFilters.toDate ?? '',
       });
       const data = response.data;
+      const serverPageSize = data?.meta?.pageSize;
+      if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+        setPageSize(serverPageSize);
+        setPage(1);
+        return;
+      }
       setItems(data?.result ?? []);
       setTotal(data?.meta?.total ?? 0);
       setTotalPages(Math.max(1, data?.meta?.pages ?? 1));
@@ -245,7 +265,16 @@ export default function JobApplications({
 
   const filteredCategories = useMemo(() => {
     const keyword = (appliedCategoryFilters.name ?? '').trim().toLowerCase();
-    return categories.filter((cat) => !keyword || cat.categoryName.toLowerCase().includes(keyword));
+    const fromDate = appliedCategoryFilters.fromDate ?? '';
+    const toDate = appliedCategoryFilters.toDate ?? '';
+
+    return categories.filter((cat) => {
+      const matchesName = !keyword || cat.categoryName.toLowerCase().includes(keyword);
+      const createdDate = cat.createdAt ? cat.createdAt.slice(0, 10) : '';
+      const matchesFromDate = !fromDate || (Boolean(createdDate) && createdDate >= fromDate);
+      const matchesToDate = !toDate || (Boolean(createdDate) && createdDate <= toDate);
+      return matchesName && matchesFromDate && matchesToDate;
+    });
   }, [appliedCategoryFilters, categories]);
 
   const categoryTotalPages = Math.max(1, Math.ceil(filteredCategories.length / categoryPageSize));
@@ -419,6 +448,9 @@ export default function JobApplications({
       const targetLabel = isApplicationsTab ? 'đơn ứng tuyển' : 'danh mục đơn ứng tuyển';
 
       if (succeededIds.length > 0) {
+        if (view && isApplicationsTab && succeededIds.includes(view.applicationId)) {
+          setView(null);
+        }
         if (isApplicationsTab) await fetchItems();
         else await fetchCategories();
         setSelectedIds((current) =>
@@ -452,41 +484,46 @@ export default function JobApplications({
       ),
     },
     {
-      key: 'candidate',
-      header: 'Ứng viên',
+      key: 'fullName',
+      header: 'Người ứng tuyển',
       align: 'left',
-      className: 'min-w-[220px]',
+      className: 'min-w-[170px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div className="truncate font-medium text-text" title={item.fullName || undefined}>
-            {item.fullName || 'Không có tên'}
-          </div>
-          <div className="truncate text-xs text-text-muted">
-            {item.email || '—'} · {item.phoneNumber || '—'}
-          </div>
-        </div>
+        <span className="block truncate font-medium text-text" title={item.fullName || undefined}>
+          {item.fullName || 'Không có tên'}
+        </span>
       ),
     },
     {
-      key: 'applicationCode',
-      header: 'Mã đơn / Vị trí',
+      key: 'email',
+      header: 'Mail',
       align: 'left',
-      className: 'min-w-[200px]',
+      className: 'min-w-[190px]',
       render: (item) => (
-        <div className="min-w-0">
-          <div
-            className="truncate font-medium text-text-secondary"
-            title={item.applicationCode || undefined}
-          >
-            {item.applicationCode || '—'}
-          </div>
-          <div
-            className="mt-0.5 truncate text-xs text-text-muted"
-            title={item.position || undefined}
-          >
-            {item.position || '—'}
-          </div>
-        </div>
+        <span className="block truncate text-text-secondary" title={item.email || undefined}>
+          {item.email || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'phoneNumber',
+      header: 'SĐT',
+      align: 'left',
+      className: 'w-36',
+      nowrap: true,
+      render: (item) => (
+        <span className="tabular-nums text-text-secondary">{item.phoneNumber || '—'}</span>
+      ),
+    },
+    {
+      key: 'position',
+      header: 'Vị trí',
+      align: 'left',
+      className: 'min-w-[160px]',
+      render: (item) => (
+        <span className="block truncate text-text-secondary" title={item.position || undefined}>
+          {item.position || '—'}
+        </span>
       ),
     },
     {
@@ -554,7 +591,13 @@ export default function JobApplications({
   ];
 
   const appFilterFields: ListSearchField[] = [
-    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email...' },
+    { name: 'search', label: 'Từ khóa', type: 'text', placeholder: 'Tìm theo tên, email, SĐT...' },
+    {
+      name: 'position',
+      label: 'Vị trí ứng tuyển',
+      type: 'text',
+      placeholder: 'Nhập vị trí...',
+    },
     {
       name: 'status',
       label: 'Trạng thái',
@@ -582,6 +625,18 @@ export default function JobApplications({
 
   const categoryFilterFields: ListSearchField[] = [
     { name: 'name', label: 'Tên danh mục', type: 'text', placeholder: 'Tìm kiếm theo tên...' },
+    {
+      name: 'fromDate',
+      label: 'Từ ngày',
+      type: 'date',
+      max: categoryFilterValues.toDate || undefined,
+    },
+    {
+      name: 'toDate',
+      label: 'Đến ngày',
+      type: 'date',
+      min: categoryFilterValues.fromDate || undefined,
+    },
   ];
 
   const extraActions: ListExtraAction[] = isApplicationsTab
@@ -634,6 +689,7 @@ export default function JobApplications({
       <div className="flex w-full justify-end">
         <ListActionBar
           selectedCount={validSelectedIds.length}
+          busy={actionLoading}
           onCreate={
             !isApplicationsTab
               ? () => {
@@ -718,12 +774,14 @@ export default function JobApplications({
         onReset={() => {
           clearSelection();
           if (isApplicationsTab) {
-            setAppFilterValues(EMPTY_APP_FILTERS);
-            setAppliedAppFilters(EMPTY_APP_FILTERS);
+            const nextFilters = createEmptyAppFilters();
+            setAppFilterValues(nextFilters);
+            setAppliedAppFilters(nextFilters);
             setPage(1);
           } else {
-            setCategoryFilterValues(EMPTY_CATEGORY_FILTERS);
-            setAppliedCategoryFilters(EMPTY_CATEGORY_FILTERS);
+            const nextFilters = createEmptyCategoryFilters();
+            setCategoryFilterValues(nextFilters);
+            setAppliedCategoryFilters(nextFilters);
             setCategoryPage(1);
           }
         }}
@@ -743,7 +801,7 @@ export default function JobApplications({
             emptyText="Không có đơn ứng tuyển nào."
             startIndex={(page - 1) * pageSize}
             selectedRowKeys={validSelectedIds}
-            minWidth="860px"
+            minWidth="1040px"
             onToggleRow={handleToggleRow}
             onTogglePage={handleTogglePage}
           />
@@ -803,30 +861,56 @@ export default function JobApplications({
           onClose={() => setView(null)}
           size="lg"
           title="Chi tiết đơn ứng tuyển"
-          description={view.applicationCode || undefined}
           footer={
-            <>
-              <Button type="button" variant="outline" size="compact" onClick={() => setView(null)}>
-                Đóng
-              </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="compact"
+                  loading={actionLoading}
+                  onClick={() =>
+                    void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [
+                      view,
+                    ])
+                  }
+                  style={
+                    getStatus(view) === 'replied'
+                      ? LIST_BUTTON_STYLES.warningLight
+                      : LIST_BUTTON_STYLES.success
+                  }
+                  className="hover:brightness-90"
+                >
+                  {!actionLoading && <Reply className="h-3.5 w-3.5" />}
+                  {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="compact"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    setSelectedIds([view.applicationId]);
+                    setBulkDeleteOpen(true);
+                  }}
+                  style={LIST_BUTTON_STYLES.danger}
+                  className="hover:brightness-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Xóa
+                </Button>
+              </div>
+
               <Button
                 type="button"
+                variant="outline"
                 size="compact"
-                loading={actionLoading}
-                onClick={() =>
-                  void handleBulkStatus(getStatus(view) === 'replied' ? 'read' : 'replied', [view])
-                }
-                style={
-                  getStatus(view) === 'replied'
-                    ? LIST_BUTTON_STYLES.warningLight
-                    : LIST_BUTTON_STYLES.success
-                }
-                className="hover:brightness-90"
+                onClick={() => setView(null)}
+                className="ml-auto"
               >
-                {!actionLoading && <Reply className="h-3.5 w-3.5" />}
-                {getStatus(view) === 'replied' ? 'Chưa phản hồi' : 'Đã phản hồi'}
+                Đóng
               </Button>
-            </>
+            </div>
           }
         >
           {detailLoading ? (
@@ -858,7 +942,6 @@ export default function JobApplications({
                   </div>
                 </div>
                 <DetailField label="Mức lương mong muốn" value={view.expectedSalary || '—'} />
-                <DetailField label="Mã đơn ứng tuyển" value={view.applicationCode || '—'} />
                 <DetailField label="Thời gian gửi" value={formatDate(view.createdAt)} />
                 <DetailField
                   label="Trạng thái"

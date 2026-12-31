@@ -7,11 +7,7 @@ import { postService } from '@/services/post.service';
 import type { ResPostDTO, ResPostListDTO, ResPostReviewDTO } from '@/types/post.type';
 
 import { usePostPermissions } from '../../posts/hooks/usePostPermissions';
-import {
-  BULK_REVIEW_CONCURRENCY,
-  type OpenModal,
-  type ReviewTab,
-} from '../postApproval.constants';
+import { BULK_REVIEW_CONCURRENCY, type OpenModal, type ReviewTab } from '../postApproval.constants';
 
 export function usePostApproval() {
   const toast = useToast();

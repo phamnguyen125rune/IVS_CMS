@@ -107,6 +107,12 @@ export function useProjectList(perms: ProjectPermissions, permsLoaded: boolean) 
       ]);
 
       if (listRes) {
+        const serverPageSize = listRes.meta?.pageSize;
+        if (serverPageSize && serverPageSize > 0 && serverPageSize !== pageSize) {
+          setPageSizeState(serverPageSize);
+          setPage(1);
+          return;
+        }
         setProjects(listRes.result || []);
         setTotalPages(Math.max(1, listRes.meta?.pages || 1));
         setTotalCount(listRes.meta?.total || 0);
