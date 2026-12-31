@@ -173,6 +173,7 @@ export default function RoleManagement() {
         <AddMemberModal
           open={isAddMemberModalOpen}
           role={selectedRole}
+          roles={roles}
           members={members}
           availableMembers={availableMembers}
           selectedNewMembers={selectedNewMembers}

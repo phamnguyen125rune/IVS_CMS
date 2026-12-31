@@ -59,7 +59,7 @@ export default function MemberPanel({
   const pagedMembers = filteredMembers.slice(startIndex, startIndex + pageSize);
   const rangeStart = filteredMembers.length === 0 ? 0 : startIndex + 1;
   const rangeEnd = Math.min(startIndex + pageSize, filteredMembers.length);
-  const showActions = role.roleId !== 0;
+  const showActions = role.roleId !== 0 && role.roleName !== 'Customer';
 
   function applySearch(event?: FormEvent) {
     event?.preventDefault();
@@ -84,10 +84,12 @@ export default function MemberPanel({
         <div className={styles.actions}>
           {showActions && (
             <>
-              <button type="button" className={styles.addMemberHeaderBtn} onClick={onAddMember}>
-                <UserPlus size={16} />
-                Thêm thành viên
-              </button>
+              {showActions && (
+                <button type="button" className={styles.addMemberHeaderBtn} onClick={onAddMember}>
+                  <UserPlus size={16} />
+                  Thêm thành viên
+                </button>
+              )}
 
               <button type="button" onClick={onReset} disabled={saving} className={styles.resetBtn}>
                 <RefreshCw size={16} />
@@ -101,7 +103,6 @@ export default function MemberPanel({
                 className={styles.saveBtn}
               >
                 <Save size={16} />
-
                 {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
             </>

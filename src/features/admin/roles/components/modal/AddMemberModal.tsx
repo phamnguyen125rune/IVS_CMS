@@ -10,6 +10,7 @@ import styles from '../../Role.module.css';
 interface AddMemberModalProps {
   open: boolean;
   role: RolePermissions;
+  roles: RolePermissions[];
 
   members: RoleUser2[];
   availableMembers: RoleUser2[];
@@ -34,6 +35,7 @@ interface AddMemberModalProps {
 export default function AddMemberModal({
   open,
   role,
+  roles,
   members,
   availableMembers,
   selectedNewMembers,
@@ -124,7 +126,11 @@ export default function AddMemberModal({
 
                     <div className={styles.availableUserName}>{user.fullName}</div>
 
-                    <div className={styles.availableUserRole}>Đang thuộc role: {user.roleId}</div>
+                    <div className={styles.availableUserRole}>
+                      Đang thuộc nhóm:{' '}
+                      {roles.find((item) => item.roleId === user.roleId)?.roleName ??
+                        'Không xác định'}
+                    </div>
                   </button>
                 ))
               )}
@@ -150,9 +156,9 @@ export default function AddMemberModal({
                       {selectedNewMembers.map((user) => (
                         <div
                           key={`new-${user.userId}`}
-                          className={`${styles.selectedMemberItem} ${styles.newMemberItem}`}
+                          className={styles.pendingSelectedMemberItem}
                         >
-                          <div>
+                          <div className={styles.pendingMemberInfo}>
                             <div className={styles.memberEmployeeCode}>{user.employeeCode}</div>
 
                             <div className={styles.memberFullName}>{user.fullName}</div>
@@ -162,7 +168,7 @@ export default function AddMemberModal({
 
                           <button
                             type="button"
-                            className={styles.removeNewMemberBtn}
+                            className={styles.removePendingMemberBtn}
                             onClick={() => onCancelMember(user)}
                             aria-label={`Bỏ ${user.fullName} khỏi danh sách thêm`}
                             title="Bỏ chọn"
