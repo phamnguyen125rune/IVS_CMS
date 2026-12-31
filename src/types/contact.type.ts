@@ -176,6 +176,12 @@ export interface SingleJobApplicationResponse {
   data: JobApplication;
 }
 
+export interface BatchActionResponse {
+  statusCode: number;
+  message: string;
+  data: number;
+}
+
 export type ContactFormTemplateCode = 'consultation' | 'recruitment';
 
 export interface ContactFormTemplate {
