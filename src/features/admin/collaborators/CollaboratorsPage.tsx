@@ -7,7 +7,6 @@ import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 import '@/features/admin/collaborators/styles/Collaborator.css';
 
 import {
-  getDefaultDateRange,
   ListActionBar,
   ListDataGrid,
   ListPage,
@@ -37,13 +36,12 @@ type CollaboratorViewMode = 'list' | 'grid';
 const BULK_CONCURRENCY = 10;
 
 function createEmptyFilters() {
-  const { fromDate, toDate } = getDefaultDateRange();
   return {
     name: '',
     description: '',
     visibility: 'ALL',
-    fromDate,
-    toDate,
+    fromDate: '',
+    toDate: '',
   };
 }
 
