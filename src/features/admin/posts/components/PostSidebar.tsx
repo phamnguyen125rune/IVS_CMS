@@ -1,11 +1,15 @@
 /* eslint-disable @next/next/no-img-element */
 
-import { Image as ImageIcon, LayoutList, Share2, Tags, UploadCloud, X } from 'lucide-react';
+import { LayoutList, Share2 } from 'lucide-react';
 
 import type { PostCategory } from '@/types/category.type';
 import type { ReqPostCreateDTO } from '@/types/post.type';
 import type { Tag } from '@/types/tag.type';
+import { getMediaViewUrl } from '@/utils/media';
 import type { PostMediaTarget } from '../hooks/usePostEditor';
+
+import PostFeaturedImageCard from './PostFeaturedImageCard';
+import PostTagsField from './PostTagsField';
 
 interface PostSidebarProps {
   formData: ReqPostCreateDTO;
@@ -67,14 +71,12 @@ export default function PostSidebar({
           style={{ borderColor: 'var(--border)' }}
         >
           <LayoutList size={16} style={{ color: 'var(--text-secondary)' }} />
-
           <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
             Phân loại
           </h2>
         </div>
 
         <div className="space-y-5">
-          {/* ================= CATEGORY ================= */}
           <div>
             <label
               className="mb-1.5 block text-xs font-semibold"
@@ -98,7 +100,6 @@ export default function PostSidebar({
               <option value={0} disabled>
                 -- Chọn danh mục --
               </option>
-
               {categories.map((category) => (
                 <option key={category.categoryId} value={category.categoryId}>
                   {category.categoryName}
@@ -107,110 +108,18 @@ export default function PostSidebar({
             </select>
           </div>
 
-          {/* ================= TAGS ================= */}
-          <div>
-            <label
-              className="mb-2 flex items-center gap-1.5 text-xs font-semibold"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <Tags size={13} />
-              Thẻ bài viết (Tags)
-            </label>
+          <PostTagsField
+            selectedTags={selectedTags}
+            filteredTags={filteredTags}
+            availableTagCount={availableTagCount}
+            tagSearch={tagSearch}
+            showTagDropdown={showTagDropdown}
+            disabled={disabled}
+            onTagSearchChange={onTagSearchChange}
+            onTagDropdownChange={onTagDropdownChange}
+            onToggleTag={onToggleTag}
+          />
 
-            {selectedTags.length > 0 && (
-              <div className="mb-3 flex flex-wrap gap-2">
-                {selectedTags.map((tag) => (
-                  <span
-                    key={tag.tagId}
-                    className="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium"
-                    style={{
-                      background: 'var(--primary-light)',
-                      color: 'var(--primary-text)',
-                      borderColor: 'var(--primary-soft)',
-                    }}
-                  >
-                    {tag.tagName}
-
-                    <button
-                      type="button"
-                      onClick={() => onToggleTag(tag.tagId)}
-                      disabled={disabled}
-                      className="transition-colors hover:text-[var(--error)]"
-                      style={{ color: 'var(--primary-text)' }}
-                      title="Gỡ thẻ"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="relative">
-              <input
-                type="text"
-                value={tagSearch}
-                onChange={(event) => onTagSearchChange(event.target.value)}
-                disabled={disabled}
-                onFocus={() => onTagDropdownChange(true)}
-                onBlur={() => window.setTimeout(() => onTagDropdownChange(false), 200)}
-                placeholder="Tìm và chọn thẻ..."
-                className="w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary)]"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
-              />
-
-              {showTagDropdown && (
-                <div
-                  className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border shadow-lg"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  {filteredTags.length > 0 ? (
-                    filteredTags.map((tag) => (
-                      <button
-                        key={tag.tagId}
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => {
-                          onToggleTag(tag.tagId);
-                          onTagSearchChange('');
-                        }}
-                        disabled={disabled}
-                        className="flex w-full items-center justify-between px-4 py-2 text-left text-sm transition-colors hover:bg-[var(--hover)]"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        <span>{tag.tagName}</span>
-
-                        <span
-                          className="font-mono text-[10px]"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          #{tag.slug}
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    <div
-                      className="bg-[var(--surface-secondary)] px-4 py-3 text-center text-sm italic"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {availableTagCount === 0
-                        ? 'Hệ thống chưa có thẻ nào.'
-                        : 'Không tìm thấy thẻ phù hợp.'}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ================= ALLOW COMMENTS ================= */}
           <label
             className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-semibold"
             style={{ color: 'var(--text-secondary)' }}
@@ -229,104 +138,14 @@ export default function PostSidebar({
         </div>
       </section>
 
-      {/* ================= FEATURED IMAGE ================= */}
-      <section
-        className="rounded-2xl border p-5 shadow-sm"
-        style={{
-          background: 'var(--surface)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <div
-          className="mb-4 flex items-center justify-between border-b pb-2"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <div className="flex items-center gap-2">
-            <ImageIcon size={16} style={{ color: 'var(--text-secondary)' }} />
-
-            <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
-              Ảnh đại diện
-            </h2>
-          </div>
-
-          {featuredImageUrl && (
-            <button
-              type="button"
-              onClick={onRemoveFeatured}
-              disabled={disabled}
-              className="text-xs transition-colors hover:underline"
-              style={{ color: 'var(--error)' }}
-            >
-              Xóa
-            </button>
-          )}
-        </div>
-
-        {featuredImageUrl ? (
-          <img
-            src={featuredImageUrl}
-            alt="Ảnh đại diện bài viết"
-            className="mb-2 aspect-video w-full rounded-xl border object-cover"
-            style={{ borderColor: 'var(--border)' }}
-          />
-        ) : (
-          <div
-            className="mb-2 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-3 py-6 text-center"
-            style={{
-              background: 'var(--surface-secondary)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <UploadCloud size={24} style={{ color: 'var(--text-muted)' }} />
-
-            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              Chọn ảnh cho bài viết
-            </span>
-
-            <div className="mt-1 flex gap-2">
-              <label
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 ${disabled ? 'pointer-events-none opacity-50' : ''}`}
-                style={{
-                  background: 'var(--primary)',
-                  color: 'var(--primary-foreground)',
-                }}
-              >
-                Tải lên
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={onImageUpload}
-                  disabled={disabled || uploadingImage}
-                />
-              </label>
-
-              <button
-                type="button"
-                onClick={() => onOpenMedia('featured')}
-                disabled={disabled}
-                className="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--hover)]"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Thư viện
-              </button>
-            </div>
-          </div>
-        )}
-
-        {uploadingImage && (
-          <p
-            className="mt-2 animate-pulse text-center text-xs font-semibold"
-            style={{ color: 'var(--primary)' }}
-          >
-            Đang tải lên...
-          </p>
-        )}
-      </section>
+      <PostFeaturedImageCard
+        featuredImageUrl={featuredImageUrl}
+        uploadingImage={uploadingImage}
+        disabled={disabled}
+        onImageUpload={onImageUpload}
+        onOpenLibrary={() => onOpenMedia('featured')}
+        onRemove={onRemoveFeatured}
+      />
 
       {/* ================= SOCIAL / OG ================= */}
       <section
@@ -341,14 +160,12 @@ export default function PostSidebar({
           style={{ borderColor: 'var(--border)' }}
         >
           <Share2 size={16} className="text-violet-600" />
-
           <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
             Mạng xã hội (OG)
           </h2>
         </div>
 
         <div className="space-y-3">
-          {/* ================= OG TITLE ================= */}
           <div>
             <label
               className="mb-1 block text-[11px] font-semibold"
@@ -356,7 +173,6 @@ export default function PostSidebar({
             >
               Tiêu đề
             </label>
-
             <input
               type="text"
               name="ogTitle"
@@ -373,7 +189,6 @@ export default function PostSidebar({
             />
           </div>
 
-          {/* ================= OG DESCRIPTION ================= */}
           <div>
             <label
               className="mb-1 block text-[11px] font-semibold"
@@ -381,7 +196,6 @@ export default function PostSidebar({
             >
               Mô tả
             </label>
-
             <textarea
               name="ogDescription"
               value={formData.ogDescription || ''}
@@ -398,7 +212,6 @@ export default function PostSidebar({
             />
           </div>
 
-          {/* ================= OG IMAGE ================= */}
           <div>
             <label
               className="mb-1.5 block text-[11px] font-semibold"
@@ -410,7 +223,7 @@ export default function PostSidebar({
             {formData.ogImageId ? (
               <div className="space-y-2">
                 <img
-                  src={`/api/v1/media/${formData.ogImageId}/view`}
+                  src={getMediaViewUrl(formData.ogImageId)}
                   alt="Ảnh chia sẻ bài viết"
                   className="aspect-video w-full rounded-xl border object-cover"
                   style={{ borderColor: 'var(--border)' }}
@@ -426,7 +239,6 @@ export default function PostSidebar({
                   >
                     Đổi ảnh
                   </button>
-
                   <button
                     type="button"
                     className="text-xs font-semibold transition-colors hover:opacity-80"

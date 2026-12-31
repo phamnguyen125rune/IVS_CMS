@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, Eye, EyeOff, Save, X } from 'lucide-react';
 
 import '@/features/admin/collaborators/styles/Collaborator.css';
@@ -70,6 +70,10 @@ export default function CollaboratorPage() {
   const [saving, setSaving] = useState(false);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaList, setMediaList] = useState<Media[]>([]);
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaPageSize, setMediaPageSize] = useState(10);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -205,27 +209,43 @@ export default function CollaboratorPage() {
     });
   }
 
-  const loadMedia = async () => {
-    try {
-      setMediaLoading(true);
-      const response = await fetch('/api/v1/media');
-      if (!response.ok) {
-        throw new Error('Không thể lấy danh sách media');
+  const loadMedia = useCallback(
+    async (targetPage: number, targetPageSize: number) => {
+      try {
+        setMediaLoading(true);
+        const params = new URLSearchParams({
+          fileType: 'image',
+          page: String(targetPage),
+          size: String(targetPageSize),
+        });
+        const response = await fetch(`/api/v1/media?${params.toString()}`);
+        if (!response.ok) {
+          throw new Error('Không thể lấy danh sách media');
+        }
+        const result = await response.json();
+        const rawItems = Array.isArray(result) ? result : (result.result ?? result.data ?? []);
+        const items = Array.isArray(rawItems) ? rawItems : [];
+        const meta = result.meta ?? {};
+        setMediaList(items);
+        setMediaTotal(Number(meta.total ?? items.length));
+        setMediaTotalPages(Math.max(1, Number(meta.pages ?? 1)));
+      } catch (error) {
+        console.error(error);
+        setMediaList([]);
+        setMediaTotal(0);
+        setMediaTotalPages(1);
+        toast.error('Không thể tải danh sách Media');
+      } finally {
+        setMediaLoading(false);
       }
-      const result = await response.json();
-      const data = result.data ?? result;
-      const images = (Array.isArray(data) ? data : []).filter(
-        (media: Media) =>
-          media.mimeType?.startsWith('image/') || media.fileType?.toLowerCase() === 'image'
-      );
-      setMediaList(images);
-    } catch (error) {
-      console.error(error);
-      toast.error('Không thể tải danh sách Media');
-    } finally {
-      setMediaLoading(false);
-    }
-  };
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!showMediaModal) return;
+    void loadMedia(mediaPage, mediaPageSize);
+  }, [showMediaModal, mediaPage, mediaPageSize, loadMedia]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -303,9 +323,18 @@ export default function CollaboratorPage() {
     }
   };
 
-  const openMediaModal = async () => {
-    await loadMedia();
+  const openMediaModal = () => {
+    setMediaPage(1);
     setShowMediaModal(true);
+  };
+
+  const handleMediaPageChange = (nextPage: number) => {
+    setMediaPage(nextPage);
+  };
+
+  const handleMediaPageSizeChange = (nextPageSize: number) => {
+    setMediaPageSize(nextPageSize);
+    setMediaPage(1);
   };
 
   const selectMedia = (media: Media) => {
@@ -828,6 +857,12 @@ export default function CollaboratorPage() {
         <CollaboratorMediaModal
           mediaList={mediaList}
           loading={mediaLoading}
+          page={mediaPage}
+          pageSize={mediaPageSize}
+          totalItems={mediaTotal}
+          totalPages={mediaTotalPages}
+          onPageChange={handleMediaPageChange}
+          onPageSizeChange={handleMediaPageSizeChange}
           onClose={() => setShowMediaModal(false)}
           onSelect={selectMedia}
         />

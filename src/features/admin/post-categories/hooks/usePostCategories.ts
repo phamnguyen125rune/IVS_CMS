@@ -9,6 +9,10 @@ import { tagService } from '@/services/tag.service';
 import type { PostCategory } from '@/types/category.type';
 import type { Tag } from '@/types/tag.type';
 
+import { slugify as slugifyCategory } from '@/features/posts/shared/utils/slug';
+
+export { slugifyCategory };
+
 export type PostCategoryTab = 'categories' | 'tags';
 
 export interface PostCategoryListFilters extends Record<string, string> {
@@ -55,17 +59,6 @@ const EMPTY_FORM: PostCategoryFormValues = {
   name: '',
   slug: '',
 };
-
-export function slugifyCategory(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 function mapCategoryToRow(item: PostCategory): PostCategoryRow {
   return {

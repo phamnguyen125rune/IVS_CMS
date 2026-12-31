@@ -37,3 +37,4 @@ export {
   type ListFilterValidationResult,
 } from './list-filter-utils';
 export { LIST_BUTTON_STYLES } from './button-colors';
+export { default as ListMediaLibrary } from './ListMediaLibrary';

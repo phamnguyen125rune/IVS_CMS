@@ -1,162 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
-import {
-  ClassicEditor,
-  Essentials,
-  Paragraph,
-  Heading,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  Subscript,
-  Superscript,
-  Code,
-  RemoveFormat,
-  Highlight,
-  Alignment,
-  BlockQuote,
-  CodeBlock,
-  HorizontalLine,
-  List,
-  ListProperties,
-  TodoList,
-  Link,
-  AutoLink,
-  Image,
-  ImageInsert,
-  ImageUpload,
-  FileRepository,
-  PendingActions,
-  type FileLoader,
-  type Editor,
-  type UploadAdapter,
-  ImageCaption,
-  ImageResize,
-  ImageStyle,
-  ImageToolbar,
-  MediaEmbed,
-  GeneralHtmlSupport,
-  ButtonView,
-  Table,
-  TableToolbar,
-  TableProperties,
-  TableCellProperties,
-  SpecialCharacters,
-  FindAndReplace,
-  SelectAll,
-  Undo,
-  PasteFromOffice,
-} from 'ckeditor5';
-
+import { ClassicEditor, PendingActions } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
-import { apiFetch } from '@/utils/api-client';
+
 import type { Media } from '@/types/media.type';
+import { getMediaViewUrl } from '@/utils/media';
+
+import { useEditorMediaLibrary } from '../hooks/useEditorMediaLibrary';
 import PostMediaLibraryModal from './PostMediaLibraryModal';
-
-class MediaUploadAdapter implements UploadAdapter {
-  private controller = new AbortController();
-
-  constructor(
-    private loader: FileLoader,
-    private onRegisterPendingFile?: (blobUrl: string, file: File) => void
-  ) {}
-
-  async upload() {
-    const file = await this.loader.file;
-    if (this.controller.signal.aborted) throw new Error('Đã hủy tải ảnh.');
-    if (!file || !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
-      throw new Error('Vui lòng chọn ảnh JPEG, PNG, GIF hoặc WebP.');
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      throw new Error('Ảnh không được vượt quá 10 MB.');
-    }
-    if (this.onRegisterPendingFile) {
-      const blobUrl = URL.createObjectURL(file);
-      this.onRegisterPendingFile(blobUrl, file);
-      return { default: blobUrl };
-    }
-    const body = new FormData();
-    body.append('file', file);
-    const media = await apiFetch<Media>('/api/v1/media/upload', {
-      method: 'POST',
-      body,
-      signal: this.controller.signal,
-    });
-    if (!media?.mediaId) throw new Error('Máy chủ không trả về thông tin ảnh hợp lệ.');
-    return { default: `/api/v1/media/${media.mediaId}/view` };
-  }
-
-  abort() {
-    this.controller.abort();
-  }
-}
-
-function mediaLibraryPlugin(editor: Editor) {
-  editor.ui.componentFactory.add('insertFromMedia', (locale) => {
-    const view = new ButtonView(locale);
-    view.set({
-      label: 'Chọn từ Thư viện Media',
-      tooltip: true,
-      icon: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 4.5A1.5 1.5 0 0 1 4 3h4.2l1.5 1.5H16A1.5 1.5 0 0 1 17.5 6v9.5A1.5 1.5 0 0 1 16 17H4a1.5 1.5 0 0 1-1.5-1.5v-11Zm1.5 0v11h12V6H9.08l-1.5-1.5H4Z"/></svg>',
-    });
-    view.on('execute', () => {
-      window.dispatchEvent(new CustomEvent('ckeditor:open-media-library'));
-    });
-    return view;
-  });
-}
-
-function mediaUploadPlugin(editor: Editor) {
-  editor.plugins.get(FileRepository).createUploadAdapter = (loader) =>
-    new MediaUploadAdapter(loader, (blobUrl, file) => {
-      window.dispatchEvent(
-        new CustomEvent('ckeditor:register-pending-file', { detail: { blobUrl, file } })
-      );
-    });
-}
-
-function videoUploadPlugin(editor: Editor) {
-  editor.ui.componentFactory.add('uploadVideo', (locale) => {
-    const view = new ButtonView(locale);
-    view.set({
-      label: 'Tải video lên',
-      tooltip: true,
-      icon: '<svg viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 4.5A1.5 1.5 0 0 1 4 3h9a1.5 1.5 0 0 1 1.5 1.5v3.3l3.15-2.1A.75.75 0 0 1 18.75 6.3v7.4a.75.75 0 0 1-1.1.66L14.5 12.2v3.3A1.5 1.5 0 0 1 13 17H4a1.5 1.5 0 0 1-1.5-1.5v-11Zm1.5 0v11h9v-11H4Zm10.5 5.1 2.75 1.83V8.57L14.5 10.4Z"/></svg>',
-    });
-
-    view.on('execute', () => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'video/*';
-      input.onchange = () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        const blobUrl = URL.createObjectURL(file);
-        window.dispatchEvent(
-          new CustomEvent('ckeditor:register-pending-file', { detail: { blobUrl, file } })
-        );
-        const viewFragment = editor.data.processor.toView(
-          `<figure class="media"><video controls src="${blobUrl}"></video></figure>`
-        );
-        const modelFragment = editor.data.toModel(viewFragment);
-        editor.model.insertContent(modelFragment);
-      };
-      input.click();
-    });
-
-    return view;
-  });
-}
+import {
+  CKEDITOR_HEADING_CONFIG,
+  CKEDITOR_IMAGE_CONFIG,
+  CKEDITOR_PLUGINS,
+  CKEDITOR_TOOLBAR_ITEMS,
+} from './richTextEditor.config';
+import {
+  CKEDITOR_EXTRA_PLUGINS,
+  editorHandlersMap,
+  type RegisterPendingFile,
+} from './richTextEditor.plugins';
 
 interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   onPendingChange?: (pending: boolean) => void;
-  onRegisterPendingFile?: (blobUrl: string, file: File) => void;
+  onRegisterPendingFile?: RegisterPendingFile;
   readOnly?: boolean;
 }
 
@@ -164,8 +35,8 @@ const emptySubscribe = () => () => {};
 export function useIsMounted() {
   return useSyncExternalStore(
     emptySubscribe,
-    () => true, // Client
-    () => false // Server
+    () => true,
+    () => false
   );
 }
 
@@ -178,52 +49,23 @@ export default function RichTextEditor({
   readOnly = false,
 }: RichTextEditorProps) {
   const isMounted = useIsMounted();
-  // Khai báo đúng kiểu instance ClassicEditor
   const editorRef = useRef<ClassicEditor | null>(null);
-  const [mediaModalOpen, setMediaModalOpen] = useState(false);
-  const [mediaLoading, setMediaLoading] = useState(false);
-  const [mediaItems, setMediaItems] = useState<Media[]>([]);
-  const openMediaLibrary = useCallback(async () => {
-    setMediaModalOpen(true);
-    setMediaLoading(true);
-    try {
-      const res = await apiFetch<Media[] | { data?: Media[]; result?: Media[] }>('/api/v1/media');
-      const items = Array.isArray(res) ? res : res?.data || res?.result || [];
-      setMediaItems(Array.isArray(items) ? items : []);
-    } catch {
-      setMediaItems([]);
-    } finally {
-      setMediaLoading(false);
-    }
-  }, []);
+  const mediaLibrary = useEditorMediaLibrary();
 
   useEffect(() => {
-    const handler = () => void openMediaLibrary();
-    window.addEventListener('ckeditor:open-media-library', handler);
-    return () => window.removeEventListener('ckeditor:open-media-library', handler);
-  }, [openMediaLibrary]);
-
-  const registerPendingFileRef = useRef(onRegisterPendingFile);
-
-  useEffect(() => {
-    registerPendingFileRef.current = onRegisterPendingFile;
-  }, [onRegisterPendingFile]);
-
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ blobUrl: string; file: File }>).detail;
-      if (detail?.blobUrl && detail?.file) {
-        registerPendingFileRef.current?.(detail.blobUrl, detail.file);
-      }
-    };
-    window.addEventListener('ckeditor:register-pending-file', handler);
-    return () => window.removeEventListener('ckeditor:register-pending-file', handler);
-  }, []);
+    if (!editorRef.current) return;
+    editorHandlersMap.set(editorRef.current, {
+      openMediaLibrary: mediaLibrary.openLibrary,
+      registerPendingFile: onRegisterPendingFile,
+    });
+  }, [mediaLibrary.openLibrary, onRegisterPendingFile]);
 
   const handleSelectMedia = (media: Media) => {
     const editor = editorRef.current;
     if (!editor) return;
-    const url = media.filePath || `/api/v1/media/${media.mediaId}/view`;
+
+    const url = getMediaViewUrl(media.mediaId, media.filePath);
+
     if (media.fileType?.startsWith('video/')) {
       const viewFragment = editor.data.processor.toView(
         `<figure class="media"><video controls src="${url}"></video></figure>`
@@ -233,60 +75,59 @@ export default function RichTextEditor({
     } else {
       editor.execute('insertImage', { source: url });
     }
-    setMediaModalOpen(false);
+
+    mediaLibrary.closeLibrary();
   };
 
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
-    if (readOnly) editor.enableReadOnlyMode('post-readonly');
-    else editor.disableReadOnlyMode('post-readonly');
+
+    if (readOnly) {
+      editor.enableReadOnlyMode('post-readonly');
+    } else {
+      editor.disableReadOnlyMode('post-readonly');
+    }
   }, [readOnly]);
 
   if (!isMounted) {
-    return <div className="min-h-[600px] border rounded-xl bg-slate-50 animate-pulse"></div>;
+    return <div className="min-h-[600px] animate-pulse rounded-xl border bg-surface-secondary" />;
   }
 
   return (
-    <div className="prose max-w-none w-full">
-      {/* Inject CSS nội bộ để ép kích thước CKEditor chuẩn mà không cần sửa file globals.css */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-          .ck-editor__editable_inline {
-            min-height: 600px !important;
-            padding: 2rem !important;
-            font-size: 1rem !important;
-            line-height: 1.75 !important;
-          }
-          .ck-editor__editable_inline:focus {
-            border-color: transparent !important;
-            box-shadow: none !important;
-            outline: none !important;
-          }
-        `,
-        }}
-      />
-
+    <div className="prose w-full max-w-none">
       <CKEditor
         editor={ClassicEditor}
         data={value}
         onChange={(_event, editor) => {
-          const data = editor.getData();
-          onChange(data);
+          onChange(editor.getData());
         }}
         onReady={(editor) => {
           editorRef.current = editor;
-          if (readOnly) editor.enableReadOnlyMode('post-readonly');
+          editorHandlersMap.set(editor, {
+            openMediaLibrary: mediaLibrary.openLibrary,
+            registerPendingFile: onRegisterPendingFile,
+          });
+
+          if (readOnly) {
+            editor.enableReadOnlyMode('post-readonly');
+          }
+
           const pending = editor.plugins.get(PendingActions);
-          pending.on('change:hasAny', () => onPendingChange?.(pending.hasAny));
+          pending.on('change:hasAny', () => {
+            onPendingChange?.(pending.hasAny);
+          });
         }}
-        onAfterDestroy={() => onPendingChange?.(false)}
+        onAfterDestroy={() => {
+          if (editorRef.current) {
+            editorHandlersMap.delete(editorRef.current);
+          }
+          editorRef.current = null;
+          onPendingChange?.(false);
+        }}
         config={{
-          extraPlugins: [mediaUploadPlugin, videoUploadPlugin, mediaLibraryPlugin],
-          mediaEmbed: {
-            previewsInData: true,
-          },
+          extraPlugins: CKEDITOR_EXTRA_PLUGINS,
+          mediaEmbed: { previewsInData: true },
           htmlSupport: {
             allow: [
               {
@@ -297,122 +138,15 @@ export default function RichTextEditor({
               },
             ],
           },
-          licenseKey: 'GPL', // Bắt buộc cho bản mã nguồn mở miễn phí
-          plugins: [
-            Essentials,
-            Paragraph,
-            Heading,
-            Bold,
-            Italic,
-            Underline,
-            Strikethrough,
-            Subscript,
-            Superscript,
-            Code,
-            RemoveFormat,
-            Highlight,
-            Alignment,
-            BlockQuote,
-            CodeBlock,
-            HorizontalLine,
-            List,
-            ListProperties,
-            TodoList,
-            Link,
-            AutoLink,
-            Image,
-            ImageInsert,
-            ImageUpload,
-            PendingActions,
-            ImageCaption,
-            ImageResize,
-            ImageStyle,
-            ImageToolbar,
-            MediaEmbed,
-            GeneralHtmlSupport,
-            Table,
-            TableToolbar,
-            TableProperties,
-            TableCellProperties,
-            SpecialCharacters,
-            FindAndReplace,
-            SelectAll,
-            Undo,
-            PasteFromOffice,
-          ],
+          licenseKey: 'GPL',
+          plugins: CKEDITOR_PLUGINS,
           toolbar: {
-            items: [
-              'undo',
-              'redo',
-              '|',
-              'heading',
-              '|',
-              'bold',
-              'italic',
-              'underline',
-              'strikethrough',
-              'removeFormat',
-              '|',
-              'highlight',
-              'alignment',
-              '|',
-              'link',
-              'insertImage',
-              'insertFromMedia',
-              'uploadVideo',
-              'mediaEmbed',
-              'insertTable',
-              '|',
-              'bulletedList',
-              'numberedList',
-              'todoList',
-              '|',
-              'blockQuote',
-              'codeBlock',
-              'horizontalLine',
-              '|',
-              'specialCharacters',
-              'findAndReplace',
-              'selectAll',
-            ],
+            items: CKEDITOR_TOOLBAR_ITEMS,
             shouldNotGroupWhenFull: true,
           },
           placeholder: placeholder || 'Viết nội dung bài viết...',
-          heading: {
-            options: [
-              { model: 'paragraph', title: 'Paragraph', class: 'ck-heading_paragraph' },
-              {
-                model: 'heading2',
-                view: 'h2',
-                title: 'Heading 2 (H2)',
-                class: 'ck-heading_heading2',
-              },
-              {
-                model: 'heading3',
-                view: 'h3',
-                title: 'Heading 3 (H3)',
-                class: 'ck-heading_heading3',
-              },
-              {
-                model: 'heading4',
-                view: 'h4',
-                title: 'Heading 4 (H4)',
-                class: 'ck-heading_heading4',
-              },
-            ],
-          },
-          image: {
-            upload: { types: ['jpeg', 'png', 'gif', 'webp'] },
-            insert: { type: 'auto' },
-            toolbar: [
-              'imageTextAlternative',
-              'toggleImageCaption',
-              '|',
-              'imageStyle:inline',
-              'imageStyle:block',
-              'imageStyle:side',
-            ],
-          },
+          heading: CKEDITOR_HEADING_CONFIG,
+          image: CKEDITOR_IMAGE_CONFIG,
           table: {
             contentToolbar: [
               'tableColumn',
@@ -437,11 +171,21 @@ export default function RichTextEditor({
           },
         }}
       />
+
       <PostMediaLibraryModal
-        open={mediaModalOpen}
-        loading={mediaLoading}
-        items={mediaItems}
-        onClose={() => setMediaModalOpen(false)}
+        open={mediaLibrary.open}
+        loading={mediaLibrary.loading}
+        items={mediaLibrary.items}
+        search={mediaLibrary.search}
+        onSearchChange={mediaLibrary.setSearch}
+        onSearch={mediaLibrary.submitSearch}
+        page={mediaLibrary.page}
+        pageSize={mediaLibrary.pageSize}
+        totalItems={mediaLibrary.totalItems}
+        totalPages={mediaLibrary.totalPages}
+        onPageChange={mediaLibrary.setPage}
+        onPageSizeChange={mediaLibrary.changePageSize}
+        onClose={mediaLibrary.closeLibrary}
         onSelect={handleSelectMedia}
       />
     </div>
