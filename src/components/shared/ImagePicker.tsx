@@ -5,6 +5,7 @@ import { FolderOpen, Loader2, Trash2, Upload } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import ListMediaLibrary from '@/components/admin/list-management/ListMediaLibrary';
 import type { Media } from '@/types/media.type';
+export type MediaPickerItem = Media;
 import { apiFetch } from '@/utils/api-client';
 
 interface ImagePickerProps {
