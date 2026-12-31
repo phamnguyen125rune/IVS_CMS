@@ -20,12 +20,12 @@ export interface IUserService {
   getUserById(id: number): Promise<UserResponse>;
   createUser(payload: UserCreateRequest): Promise<UserCreateResponse>;
   updateUser(id: number, payload: UserUpdateRequest): Promise<UserUpdateResponse>;
-  updateUserStatus(id: number, status: UserStatus): Promise<void>;
+  updateUsersStatus(ids: number[], status: UserStatus): Promise<void>;
   getDeletedUsers(): Promise<UserResponse[]>;
-  softDeleteUser(id: number): Promise<void>;
-  restoreUser(id: number): Promise<void>;
-  hardDeleteUser(id: number): Promise<void>;
-  resetUserPassword(id: number): Promise<void>;
+  softDeleteUsers(ids: number[]): Promise<void>;
+  restoreUsers(ids: number[]): Promise<void>;
+  hardDeleteUsers(ids: number[]): Promise<void>;
+  resetUsersPassword(ids: number[]): Promise<void>;
   uploadMyAvatar(file: File): Promise<UserAvatarResponse>;
   removeMyAvatar(): Promise<void>;
   uploadUserAvatar(id: number, file: File): Promise<UserAvatarResponse>;
@@ -73,10 +73,10 @@ export class UserService implements IUserService {
     });
   }
 
-  async updateUserStatus(id: number, status: UserStatus): Promise<void> {
-    await apiFetch(`/api/v1/users/${id}/status`, {
+  async updateUsersStatus(ids: number[], status: UserStatus): Promise<void> {
+    await apiFetch('/api/v1/users/status', {
       method: 'PUT',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ ids, status }),
     });
   }
 
@@ -84,20 +84,32 @@ export class UserService implements IUserService {
     return apiFetch<UserResponse[]>('/api/v1/users/deleted');
   }
 
-  async softDeleteUser(id: number): Promise<void> {
-    await apiFetch(`/api/v1/users/${id}`, { method: 'DELETE' });
+  async softDeleteUsers(ids: number[]): Promise<void> {
+    await apiFetch('/api/v1/users', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids }),
+    });
   }
 
-  async restoreUser(id: number): Promise<void> {
-    await apiFetch(`/api/v1/users/${id}/restore`, { method: 'PUT' });
+  async restoreUsers(ids: number[]): Promise<void> {
+    await apiFetch('/api/v1/users/restore', {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    });
   }
 
-  async hardDeleteUser(id: number): Promise<void> {
-    await apiFetch(`/api/v1/users/${id}/hard`, { method: 'DELETE' });
+  async hardDeleteUsers(ids: number[]): Promise<void> {
+    await apiFetch('/api/v1/users/hard', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids }),
+    });
   }
 
-  async resetUserPassword(id: number): Promise<void> {
-    await apiFetch(`/api/v1/users/${id}/reset-password`, { method: 'PUT' });
+  async resetUsersPassword(ids: number[]): Promise<void> {
+    await apiFetch('/api/v1/users/reset-password', {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    });
   }
 
   uploadMyAvatar(file: File): Promise<UserAvatarResponse> {
