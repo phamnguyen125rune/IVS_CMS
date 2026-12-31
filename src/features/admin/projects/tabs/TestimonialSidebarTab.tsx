@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
+import {
+  ClientPageSectionCard,
+  LIST_BUTTON_STYLES,
+} from '@/components/admin/client-page-management';
 import { Button, Input, Textarea } from '@/components/ui';
 import ImagePicker from '@/components/shared/ImagePicker';
 import type { ProjectSettings, ProjectTestimonial } from '@/types/project.type';
@@ -37,21 +41,22 @@ export default function TestimonialSidebarTab({
   const t = testimonial || { quote: '', author: '', role: '', company: '', avatarUrl: '' };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Testimonial */}
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-text">Đánh giá khách hàng (Testimonial)</h3>
-          {testimonial && !disabled && (
+      <ClientPageSectionCard
+        title="Đánh giá khách hàng (Testimonial)"
+        actions={
+          testimonial && !disabled ? (
             <button
               type="button"
               onClick={() => onChangeTestimonial(null)}
-              className="text-xs text-error hover:underline"
+              className="text-xs font-medium text-error hover:underline"
             >
               Xóa đánh giá
             </button>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         <Textarea
           label="Nội dung trích dẫn"
           rows={3}
@@ -86,11 +91,10 @@ export default function TestimonialSidebarTab({
           aspectClass="h-24 w-24"
           onChange={(url) => onChangeTestimonial({ ...t, avatarUrl: url })}
         />
-      </div>
+      </ClientPageSectionCard>
 
       {/* Technologies */}
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Công nghệ sử dụng (Sidebar)</h3>
+      <ClientPageSectionCard title="Công nghệ sử dụng (Sidebar)">
         <Input
           label="Tiêu đề box công nghệ"
           value={settings.techStackTitle || ''}
@@ -111,9 +115,9 @@ export default function TestimonialSidebarTab({
                 }
               }}
               placeholder="Nhập tên công nghệ (VD: Next.js) rồi bấm Enter..."
-              className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+              className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
             />
-            <Button onClick={addTech}>
+            <Button size="compact" style={LIST_BUTTON_STYLES.primary} onClick={addTech}>
               <Plus size={14} /> Thêm
             </Button>
           </div>
@@ -138,11 +142,10 @@ export default function TestimonialSidebarTab({
             </span>
           ))}
         </div>
-      </div>
+      </ClientPageSectionCard>
 
       {/* CTA Box */}
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Hộp kêu gọi hành động CTA (Sidebar)</h3>
+      <ClientPageSectionCard title="Hộp kêu gọi hành động CTA (Sidebar)">
         <Input
           label="Tiêu đề CTA"
           value={settings.ctaTitle || ''}
@@ -171,7 +174,7 @@ export default function TestimonialSidebarTab({
             placeholder="/lien-he"
           />
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

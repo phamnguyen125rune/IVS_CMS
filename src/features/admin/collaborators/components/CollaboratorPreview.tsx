@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ExternalLink, Layers, Megaphone, Save, Sparkles, Users } from 'lucide-react';
+import { Layers, Megaphone, Sparkles, Users } from 'lucide-react';
 
-import { LocalizedLink as Link } from '@/components/navigation/LocalizedLink';
 import type { Collaborator } from '@/types/collaborator.type';
 
 import CollaboratorPreviewPane from './CollaboratorPreviewPane';
@@ -47,7 +46,6 @@ interface Props {
   collaborators: Collaborator[];
   settings: CollaboratorSettings;
   onSettingsChange: (settings: Partial<CollaboratorSettings>) => void;
-  onSave: () => void;
   saving: boolean;
 }
 
@@ -64,7 +62,6 @@ export default function CollaboratorPreview({
   collaborators,
   settings,
   onSettingsChange,
-  onSave,
   saving,
 }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('layout');
@@ -80,35 +77,6 @@ export default function CollaboratorPreview({
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-text">
-            Cấu hình trang đối tác
-          </h2>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Link
-            to="/doi-tac"
-            target="_blank"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-transparent px-3 text-xs font-medium text-text transition-colors hover:bg-hover"
-          >
-            <ExternalLink size={14} />
-            Xem trang thật
-          </Link>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onSave}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Save size={15} />
-            {saving ? 'Đang lưu...' : 'Lưu'}
-          </button>
-        </div>
-      </div>
-
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border pb-1">
         {TABS.map(({ key, label, icon: Icon }) => {
           const active = activeTab === key;

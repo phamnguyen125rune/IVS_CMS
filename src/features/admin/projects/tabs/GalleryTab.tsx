@@ -4,6 +4,11 @@
 
 import { useState } from 'react';
 import { Check, FolderOpen, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import {
+  ClientPageEmptyState,
+  ClientPageSectionCard,
+  LIST_BUTTON_STYLES,
+} from '@/components/admin/client-page-management';
 import { Button, Input, Modal, Select, useToast } from '@/components/ui';
 import ImagePicker, { type MediaPickerItem } from '@/components/shared/ImagePicker';
 import ReorderButtons from '@/components/shared/ReorderButtons';
@@ -91,40 +96,45 @@ export default function GalleryTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-3">
-        <div className="sm:col-span-2">
-          <Input
-            label="Tiêu đề thư viện ảnh"
-            value={settings.galleryTitle || ''}
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Cấu hình thư viện ảnh">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Input
+              label="Tiêu đề thư viện ảnh"
+              value={settings.galleryTitle || ''}
+              disabled={disabled}
+              onChange={(e) => onPatchSettings({ galleryTitle: e.target.value })}
+              placeholder="Hình ảnh giao diện thực tế"
+            />
+          </div>
+          <Select
+            label="Số cột"
+            value={String(settings.galleryColumns || 3)}
             disabled={disabled}
-            onChange={(e) => onPatchSettings({ galleryTitle: e.target.value })}
-            placeholder="Hình ảnh giao diện thực tế"
+            onChange={(e) =>
+              onPatchSettings({ galleryColumns: Number(e.target.value) as 2 | 3 | 4 })
+            }
+            options={[
+              { value: '2', label: '2 cột' },
+              { value: '3', label: '3 cột' },
+              { value: '4', label: '4 cột' },
+            ]}
           />
         </div>
-        <Select
-          label="Số cột"
-          value={String(settings.galleryColumns || 3)}
-          disabled={disabled}
-          onChange={(e) => onPatchSettings({ galleryColumns: Number(e.target.value) as 2 | 3 | 4 })}
-          options={[
-            { value: '2', label: '2 cột' },
-            { value: '3', label: '3 cột' },
-            { value: '4', label: '4 cột' },
-          ]}
-        />
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-text">Danh sách ảnh ({items.length})</h3>
-          {!disabled && (
+      <ClientPageSectionCard
+        title={`Danh sách ảnh (${items.length})`}
+        actions={
+          !disabled ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={openMultiPicker}>
+              <Button size="compact" style={LIST_BUTTON_STYLES.info} onClick={openMultiPicker}>
                 <FolderOpen size={14} /> Chọn nhiều từ Media
               </Button>
               <Button
-                size="sm"
+                size="compact"
+                style={LIST_BUTTON_STYLES.primary}
                 onClick={() =>
                   onChange([
                     ...items,
@@ -135,17 +145,18 @@ export default function GalleryTab({
                 <Plus size={14} /> Thêm 1 ảnh
               </Button>
             </div>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-text-muted">
-            Chưa có ảnh giao diện nào. Bấm &ldquo;Chọn nhiều từ Media&rdquo; để thêm nhanh nhiều ảnh cùng lúc.
-          </p>
+          <ClientPageEmptyState message='Chưa có ảnh giao diện nào. Bấm "Chọn nhiều từ Media" để thêm nhanh nhiều ảnh cùng lúc.' />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {items.map((item, idx) => (
-              <div key={item.id} className="space-y-3 rounded-xl border border-border bg-surface-secondary p-4">
+              <div
+                key={item.id}
+                className="space-y-3 rounded-lg border border-border bg-background p-3"
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-text">Ảnh #{idx + 1}</span>
                   <div className="flex items-center gap-1.5">
@@ -155,18 +166,27 @@ export default function GalleryTab({
                         checked={item.isActive}
                         disabled={disabled}
                         onChange={(e) =>
-                          onChange(items.map((g, i) => (i === idx ? { ...g, isActive: e.target.checked } : g)))
+                          onChange(
+                            items.map((g, i) =>
+                              i === idx ? { ...g, isActive: e.target.checked } : g
+                            )
+                          )
                         }
                         className="h-3.5 w-3.5 accent-primary"
                       />
                       Hiện
                     </label>
-                    <ReorderButtons index={idx} total={items.length} disabled={disabled} onMove={move} />
+                    <ReorderButtons
+                      index={idx}
+                      total={items.length}
+                      disabled={disabled}
+                      onMove={move}
+                    />
                     {!disabled && (
                       <button
                         type="button"
                         onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                        className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light"
+                        className="rounded-md border border-border bg-surface p-1.5 text-error hover:bg-error-light"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -187,7 +207,9 @@ export default function GalleryTab({
                   value={item.caption || ''}
                   disabled={disabled}
                   onChange={(e) =>
-                    onChange(items.map((g, i) => (i === idx ? { ...g, caption: e.target.value } : g)))
+                    onChange(
+                      items.map((g, i) => (i === idx ? { ...g, caption: e.target.value } : g))
+                    )
                   }
                   placeholder="Mô tả ngắn dưới ảnh..."
                 />
@@ -195,7 +217,7 @@ export default function GalleryTab({
             ))}
           </div>
         )}
-      </div>
+      </ClientPageSectionCard>
 
       {/* Multi-select Media Library Modal */}
       <Modal
@@ -206,10 +228,19 @@ export default function GalleryTab({
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setLibraryOpen(false)}>
+            <Button
+              size="compact"
+              style={LIST_BUTTON_STYLES.secondary}
+              onClick={() => setLibraryOpen(false)}
+            >
               Hủy
             </Button>
-            <Button disabled={selectedPaths.length === 0} onClick={confirmAddSelected}>
+            <Button
+              size="compact"
+              style={LIST_BUTTON_STYLES.success}
+              disabled={selectedPaths.length === 0}
+              onClick={confirmAddSelected}
+            >
               Thêm {selectedPaths.length > 0 ? `${selectedPaths.length} ` : ''}ảnh đã chọn
             </Button>
           </div>
@@ -229,7 +260,9 @@ export default function GalleryTab({
           </div>
 
           {libraryLoading ? (
-            <div className="py-12 text-center text-sm text-text-muted">Đang tải thư viện ảnh...</div>
+            <div className="py-12 text-center text-sm text-text-muted">
+              Đang tải thư viện ảnh...
+            </div>
           ) : libraryItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-text-muted">
               <ImageIcon size={28} />

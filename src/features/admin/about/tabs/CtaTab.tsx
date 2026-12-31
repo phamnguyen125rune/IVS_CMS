@@ -1,7 +1,8 @@
 'use client';
 
-import { Input, Textarea } from '@/components/ui';
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import ImagePicker from '@/components/shared/ImagePicker';
+import { Input, Textarea } from '@/components/ui';
 import type { AboutSettings } from '@/types/about.type';
 
 interface CtaTabProps {
@@ -12,10 +13,8 @@ interface CtaTabProps {
 
 export default function CtaTab({ settings, disabled = false, onChange }: CtaTabProps) {
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Nội dung</h3>
-
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Nội dung">
         <Input
           label="Tiêu đề"
           value={settings.ctaTitle || ''}
@@ -38,7 +37,7 @@ export default function CtaTab({ settings, disabled = false, onChange }: CtaTabP
           onChange={(url) => onChange({ ctaImageUrl: url })}
         />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Input
             label="Mô tả ảnh"
             value={settings.ctaImageAlt || ''}
@@ -49,7 +48,9 @@ export default function CtaTab({ settings, disabled = false, onChange }: CtaTabP
           <div>
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="text-text-secondary">Độ rõ ảnh nền</span>
-              <span className="font-semibold text-text">{settings.ctaOverlayOpacity ?? 60}%</span>
+              <span className="font-semibold tabular-nums text-text">
+                {settings.ctaOverlayOpacity ?? 60}%
+              </span>
             </div>
             <input
               type="range"
@@ -62,10 +63,9 @@ export default function CtaTab({ settings, disabled = false, onChange }: CtaTabP
             />
           </div>
         </div>
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Nút điều hướng</h3>
+      <ClientPageSectionCard title="Nút điều hướng">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Input
             value={settings.ctaPrimaryBtnText || ''}
@@ -92,7 +92,7 @@ export default function CtaTab({ settings, disabled = false, onChange }: CtaTabP
             placeholder="Link nút phụ (tùy chọn)"
           />
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

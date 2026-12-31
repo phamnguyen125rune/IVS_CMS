@@ -33,12 +33,12 @@ export default function AboutIconPicker({
             disabled={disabled}
             onClick={() => onChange(key)}
             title={label}
-            className={`flex flex-col items-center justify-center gap-1 rounded-xl border bg-surface-secondary p-2 text-[10px] text-text-secondary transition-all disabled:opacity-50 ${
+            className={`flex flex-col items-center justify-center gap-1 rounded-md border bg-surface-secondary p-2 text-[10px] text-text-secondary transition-colors disabled:opacity-50 ${
               selected ? 'border-primary ring-2 ring-primary' : 'border-border hover:bg-hover'
             }`}
           >
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg ${selected ? activeClass : ''}`}
+              className={`flex h-7 w-7 items-center justify-center rounded-md ${selected ? activeClass : ''}`}
             >
               <Icon size={15} />
             </span>

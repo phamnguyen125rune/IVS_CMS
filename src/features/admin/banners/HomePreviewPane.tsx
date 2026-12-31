@@ -103,27 +103,27 @@ export default function HomePreviewPane({
   const isMobileViewport = targetWidth <= 540;
 
   return (
-    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-secondary">
+    <div className="sticky top-4 flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-lg border border-border bg-surface-secondary">
       {/* Toolbar */}
       <div className="shrink-0 space-y-2 border-b border-border bg-surface px-3 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-text">
             <Eye size={14} className="text-primary" />
             <span>Xem trước</span>
-            <span className="rounded-md bg-surface-tertiary px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+            <span className="rounded-md bg-surface-tertiary px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
               {targetWidth}px · {scalePercent}%
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
             {/* Scope toggle: Hero only vs Full homepage */}
-            <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5 text-[11px] font-medium">
+            <div className="inline-flex items-center rounded-md border border-border bg-surface-secondary p-0.5 text-[11px] font-medium">
               <button
                 type="button"
                 onClick={() => onScopeChange('hero')}
-                className={`rounded-lg px-2 py-1 transition-colors ${
+                className={`rounded-sm px-2 py-1 transition-colors ${
                   scope === 'hero'
-                    ? 'bg-primary-light text-primary-text'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
@@ -132,9 +132,9 @@ export default function HomePreviewPane({
               <button
                 type="button"
                 onClick={() => onScopeChange('full')}
-                className={`rounded-lg px-2 py-1 transition-colors ${
+                className={`rounded-sm px-2 py-1 transition-colors ${
                   scope === 'full'
-                    ? 'bg-primary-light text-primary-text'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
@@ -142,16 +142,16 @@ export default function HomePreviewPane({
               </button>
             </div>
 
-            <div className="inline-flex items-center rounded-xl border border-border bg-surface-secondary p-0.5">
+            <div className="inline-flex items-center rounded-md border border-border bg-surface-secondary p-0.5">
               {PRESETS.map(({ key, width, icon: Icon, title }) => (
                 <button
                   key={key}
                   type="button"
                   title={title}
                   onClick={() => setTargetWidth(width)}
-                  className={`rounded-lg p-1.5 transition-colors ${
+                  className={`rounded-sm p-1.5 transition-colors ${
                     targetWidth === width
-                      ? 'bg-primary-light text-primary-text'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-text-muted hover:text-text'
                   }`}
                 >
@@ -164,7 +164,7 @@ export default function HomePreviewPane({
               type="button"
               title={fitMode ? 'Xem tỷ lệ thật (100%)' : 'Thu vừa khung'}
               onClick={() => setFitMode((v) => !v)}
-              className={`rounded-lg border p-1.5 transition-colors ${
+              className={`rounded-md border p-1.5 transition-colors ${
                 fitMode
                   ? 'border-primary bg-primary-light text-primary-text'
                   : 'border-border bg-surface-secondary text-text-muted hover:text-text'
@@ -177,7 +177,7 @@ export default function HomePreviewPane({
 
         {/* Custom width slider */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-text-muted">{MIN_WIDTH}</span>
+          <span className="text-[11px] tabular-nums text-text-muted">{MIN_WIDTH}</span>
           <input
             type="range"
             min={MIN_WIDTH}
@@ -188,12 +188,12 @@ export default function HomePreviewPane({
             aria-label="Chiều rộng khung xem trước"
             className="h-1.5 flex-1 cursor-pointer accent-primary"
           />
-          <span className="text-[11px] text-text-muted">{MAX_WIDTH}</span>
+          <span className="text-[11px] tabular-nums text-text-muted">{MAX_WIDTH}</span>
         </div>
 
         {/* Pinned banner indicator */}
         {pinnedBanner && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary-light px-2.5 py-1.5 text-[11px] text-primary-text">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary-light px-2.5 py-1.5 text-[11px] text-primary-text">
             <span className="truncate font-medium">
               Đang xem riêng banner: <strong>{pinnedBanner.title}</strong>
             </span>
@@ -220,7 +220,7 @@ export default function HomePreviewPane({
         }`}
       >
         <div
-          className="relative mx-auto overflow-hidden rounded-xl border border-border bg-background shadow-sm"
+          className="relative mx-auto overflow-hidden rounded-md border border-border bg-background"
           style={{
             width: `${scaledWidth}px`,
             height: scaledHeight ? `${scaledHeight}px` : undefined,

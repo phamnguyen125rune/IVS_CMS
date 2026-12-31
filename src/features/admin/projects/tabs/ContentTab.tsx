@@ -3,20 +3,22 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Plus, Trash2 } from 'lucide-react';
+import {
+  ClientPageEmptyState,
+  ClientPageSectionCard,
+  LIST_BUTTON_STYLES,
+} from '@/components/admin/client-page-management';
 import { Button, Input, Textarea } from '@/components/ui';
 import ReorderButtons from '@/components/shared/ReorderButtons';
 import { createItemId } from '@/features/projects/project.constants';
 import type { ProjectSettings } from '@/types/project.type';
 
-const RichTextEditor = dynamic(
-  () => import('@/features/admin/posts/components/RichTextEditor'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-64 animate-pulse rounded-xl border border-border bg-surface-secondary" />
-    ),
-  }
-);
+const RichTextEditor = dynamic(() => import('@/features/admin/posts/components/RichTextEditor'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-64 animate-pulse rounded-xl border border-border bg-surface-secondary" />
+  ),
+});
 
 interface ContentTabProps {
   settings: ProjectSettings;
@@ -73,16 +75,17 @@ export default function ContentTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-text">Tổng quan dự án</h3>
-          {!disabled && (
-            <Button size="sm" onClick={addParagraph}>
+    <div className="space-y-3">
+      <ClientPageSectionCard
+        title="Tổng quan dự án"
+        actions={
+          !disabled ? (
+            <Button size="compact" style={LIST_BUTTON_STYLES.primary} onClick={addParagraph}>
               <Plus size={14} /> Thêm đoạn
             </Button>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         <Input
           label="Tiêu đề khối tổng quan"
           value={settings.overviewTitle || ''}
@@ -92,14 +95,12 @@ export default function ContentTab({
         />
 
         {overviewParagraphs.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border py-6 text-center text-xs text-text-muted">
-            Chưa có đoạn văn tổng quan nào.
-          </p>
+          <ClientPageEmptyState message="Chưa có đoạn văn tổng quan nào." />
         ) : (
           overviewParagraphs.map((paragraph, idx) => (
             <div
               key={itemKeys[idx] || `ov-fallback-${idx}`}
-              className="space-y-2 rounded-xl border border-border bg-surface-secondary p-3"
+              className="space-y-2 rounded-lg border border-border bg-background p-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-text-muted">Đoạn #{idx + 1}</span>
@@ -114,7 +115,7 @@ export default function ContentTab({
                     <button
                       type="button"
                       onClick={() => removeParagraph(idx)}
-                      className="rounded-lg border border-border p-1.5 text-error hover:bg-error-light"
+                      className="rounded-md border border-border bg-surface p-1.5 text-error hover:bg-error-light"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -134,17 +135,13 @@ export default function ContentTab({
             </div>
           ))
         )}
-      </div>
+      </ClientPageSectionCard>
 
       {/* Rich HTML Block via CKEditor 5 */}
-      <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-text">Khối nội dung HTML nâng cao (CKEditor)</h3>
-            <p className="text-xs text-text-muted">
-              Dùng khi cần định dạng phong phú (bảng, ảnh, video, heading). Đoạn văn ngắn thông thường có thể viết ở mục Tổng quan phía trên.
-            </p>
-          </div>
+      <ClientPageSectionCard
+        title="Khối nội dung HTML nâng cao (CKEditor)"
+        description="Dùng khi cần định dạng phong phú (bảng, ảnh, video, heading). Đoạn văn ngắn thông thường có thể viết ở mục Tổng quan phía trên."
+        actions={
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-text">
             <input
               type="checkbox"
@@ -155,8 +152,8 @@ export default function ContentTab({
             />
             Hiển thị khối này
           </label>
-        </div>
-
+        }
+      >
         <Input
           label="Tiêu đề khối HTML"
           value={settings.richContentTitle || ''}
@@ -165,7 +162,7 @@ export default function ContentTab({
           placeholder="Phân tích chi tiết"
         />
 
-        <div className="project-ckeditor-compact overflow-hidden rounded-xl border border-border bg-white text-slate-900">
+        <div className="project-ckeditor-compact overflow-hidden rounded-lg border border-border bg-white text-slate-900">
           <style
             dangerouslySetInnerHTML={{
               __html: `
@@ -184,7 +181,7 @@ export default function ContentTab({
             placeholder="Soạn nội dung chi tiết dự án (hỗ trợ ảnh, bảng, video, heading...)"
           />
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

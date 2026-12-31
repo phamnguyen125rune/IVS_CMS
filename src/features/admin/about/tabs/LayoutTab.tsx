@@ -1,9 +1,13 @@
 'use client';
 
 import { Eye, EyeOff } from 'lucide-react';
+import {
+  ClientPageCollectionItem,
+  ClientPageSectionCard,
+} from '@/components/admin/client-page-management';
 import ReorderButtons from '@/components/shared/ReorderButtons';
-import type { AboutSectionKey, AboutSettings } from '@/types/about.type';
 import { ABOUT_SECTION_META, normalizeSectionOrder } from '@/features/about/about.constants';
+import type { AboutSectionKey, AboutSettings } from '@/types/about.type';
 
 interface LayoutTabProps {
   settings: AboutSettings;
@@ -36,7 +40,7 @@ export default function LayoutTab({
     onChange({ sectionOrder: next });
   };
 
-  const getBadgeText = (key: AboutSectionKey) => {
+  const getCountText = (key: AboutSectionKey) => {
     if (key === 'values') return `${counts.values} thẻ`;
     if (key === 'timeline') return `${counts.timeline} mốc`;
     if (key === 'team') return `${counts.team} thành viên`;
@@ -44,65 +48,63 @@ export default function LayoutTab({
   };
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-text">Thứ tự hiển thị</h3>
-
-      <div className="space-y-3">
+    <ClientPageSectionCard
+      title="Thứ tự hiển thị"
+      description="Sắp xếp thứ tự và bật/tắt các khu vực hiển thị trên trang Giới thiệu."
+    >
+      <div className="space-y-2">
         {order.map((key, index) => {
           const meta = ABOUT_SECTION_META[key];
           const field = SHOW_FIELD_MAP[key];
           const visible = Boolean(settings[field]);
-          const badge = getBadgeText(key);
+          const countText = getCountText(key);
 
           return (
-            <div
+            <ClientPageCollectionItem
               key={key}
-              className={`flex flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-4 transition-opacity sm:flex-row sm:items-center ${
-                visible ? 'opacity-100' : 'opacity-65'
-              }`}
+              hidden={!visible}
+              actions={
+                <>
+                  <ReorderButtons
+                    index={index}
+                    total={order.length}
+                    disabled={disabled}
+                    onMove={handleMove}
+                  />
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onChange({ [field]: !visible } as Partial<AboutSettings>)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                      visible
+                        ? 'border-success bg-success-light text-success'
+                        : 'border-border bg-surface text-text-muted hover:bg-hover'
+                    }`}
+                  >
+                    {visible ? <Eye size={14} /> : <EyeOff size={14} />}
+                    {visible ? 'Đang hiện' : 'Đang ẩn'}
+                  </button>
+                </>
+              }
             >
               <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-light text-xs font-bold text-primary-text">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary-light text-xs font-bold tabular-nums text-primary-text">
                   {index + 1}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-text">{meta.label}</span>
-                    {badge && (
-                      <span className="rounded-full bg-surface-tertiary px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-                        {badge}
-                      </span>
+                    {countText && (
+                      <span className="text-xs text-text-secondary">· {countText}</span>
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-text-muted">{meta.description}</p>
                 </div>
               </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <ReorderButtons
-                  index={index}
-                  total={order.length}
-                  disabled={disabled}
-                  onMove={handleMove}
-                />
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onChange({ [field]: !visible } as Partial<AboutSettings>)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                    visible
-                      ? 'border-success bg-success-light text-success'
-                      : 'border-border bg-surface-secondary text-text-muted hover:bg-hover'
-                  }`}
-                >
-                  {visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                  {visible ? 'Đang hiện' : 'Đang ẩn'}
-                </button>
-              </div>
-            </div>
+            </ClientPageCollectionItem>
           );
         })}
       </div>
-    </div>
+    </ClientPageSectionCard>
   );
 }

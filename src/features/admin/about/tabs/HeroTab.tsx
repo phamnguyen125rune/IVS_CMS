@@ -1,7 +1,8 @@
 'use client';
 
-import { Input, Textarea } from '@/components/ui';
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import ImagePicker from '@/components/shared/ImagePicker';
+import { Input, Textarea } from '@/components/ui';
 import type { AboutHeroBgMode, AboutSettings } from '@/types/about.type';
 
 interface HeroTabProps {
@@ -14,10 +15,8 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
   const bgMode = settings.heroBgMode || 'theme';
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Nội dung</h3>
-
+    <div className="space-y-3">
+      <ClientPageSectionCard title="Nội dung">
         <Input
           label="Nhãn nhỏ"
           value={settings.heroEyebrow || ''}
@@ -41,11 +40,9 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
           disabled={disabled}
           onChange={(e) => onChange({ heroDescription: e.target.value })}
         />
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Nền Hero</h3>
-
+      <ClientPageSectionCard title="Nền Hero">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(
             [
@@ -59,7 +56,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
               type="button"
               disabled={disabled}
               onClick={() => onChange({ heroBgMode: opt.key })}
-              className={`rounded-xl border px-3 py-2.5 text-xs font-medium transition-all disabled:opacity-50 ${
+              className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50 ${
                 bgMode === opt.key
                   ? 'border-primary bg-primary-light text-primary-text'
                   : 'border-border bg-background text-text-secondary hover:bg-hover'
@@ -71,7 +68,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
         </div>
 
         {bgMode === 'custom_gradient' && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {(
               [
                 { key: 'heroBgColorStart', label: 'Màu bắt đầu', fallback: '#0f172a' },
@@ -88,7 +85,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
                     disabled={disabled}
                     value={settings[key] || fallback}
                     onChange={(e) => onChange({ [key]: e.target.value })}
-                    className="h-10 w-10 cursor-pointer rounded-lg border border-border"
+                    className="h-9 w-9 cursor-pointer rounded-md border border-border"
                   />
                   <Input
                     disabled={disabled}
@@ -102,7 +99,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
         )}
 
         {bgMode === 'image' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <ImagePicker
               label="Ảnh nền Hero"
               value={settings.heroBgImageUrl}
@@ -112,7 +109,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs">
                 <span className="text-text-secondary">Độ tối lớp phủ</span>
-                <span className="font-semibold text-text">
+                <span className="font-semibold tabular-nums text-text">
                   {settings.heroBgOverlayOpacity ?? 60}%
                 </span>
               </div>
@@ -128,10 +125,9 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
             </div>
           </div>
         )}
-      </div>
+      </ClientPageSectionCard>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-        <h3 className="text-sm font-semibold text-text">Nút hành động</h3>
+      <ClientPageSectionCard title="Nút hành động">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Input
             value={settings.heroPrimaryBtnText || ''}
@@ -158,7 +154,7 @@ export default function HeroTab({ settings, disabled = false, onChange }: HeroTa
             placeholder="Link nút phụ"
           />
         </div>
-      </div>
+      </ClientPageSectionCard>
     </div>
   );
 }

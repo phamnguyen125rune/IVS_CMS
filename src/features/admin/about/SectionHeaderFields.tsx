@@ -1,5 +1,6 @@
 'use client';
 
+import { ClientPageSectionCard } from '@/components/admin/client-page-management';
 import { Input, Select, Textarea } from '@/components/ui';
 import type { AboutBgVariant } from '@/types/about.type';
 
@@ -33,10 +34,8 @@ export default function SectionHeaderFields({
   onChange,
 }: SectionHeaderFieldsProps) {
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-      <h3 className="text-sm font-semibold text-text">{title}</h3>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <ClientPageSectionCard title={title}>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Input
           label="Nhãn nhỏ"
           value={eyebrow || ''}
@@ -63,7 +62,7 @@ export default function SectionHeaderFields({
         placeholder="Tùy chọn mô tả ngắn dưới tiêu đề..."
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Select
           label="Kiểu nền section"
           value={bgVariant}
@@ -85,6 +84,6 @@ export default function SectionHeaderFields({
           />
         )}
       </div>
-    </div>
+    </ClientPageSectionCard>
   );
 }

@@ -205,13 +205,6 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
         requiresPermission: true,
       },
       {
-        id: 'settings-general',
-        label: 'Quản lý Thông tin chung',
-        icon: Globe,
-        path: '/admin/cai-dat?tab=general',
-        apiLink: 'setting',
-      },
-      {
         id: 'settings-privacy-policy',
         label: 'Quản lý Chính sách bảo mật',
         icon: ShieldCheck,
@@ -242,6 +235,13 @@ export const ADMIN_SIDEBAR_TREE: AdminSidebarNode[] = [
     label: 'Cài đặt',
     icon: Settings,
     children: [
+      {
+        id: 'settings-general',
+        label: 'Quản lý Thông tin chung',
+        icon: Globe,
+        path: '/admin/cai-dat?tab=general',
+        apiLink: 'setting',
+      },
       {
         id: 'settings-appearance',
         label: 'Quản lý Giao diện',

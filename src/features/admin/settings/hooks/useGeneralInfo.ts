@@ -26,6 +26,8 @@ export function useGeneralInfo() {
   const toast = useToast();
   const [info, setInfo] = useState<GeneralInfo>(DEFAULT_GENERAL_INFO);
 
+  const [savedInfo, setSavedInfo] = useState<GeneralInfo>(DEFAULT_GENERAL_INFO);
+
   const [editInfo, setEditInfo] = useState<GeneralInfo>(DEFAULT_GENERAL_INFO);
 
   const [loading, setLoading] = useState(false);
@@ -51,6 +53,7 @@ export function useGeneralInfo() {
 
       const generalInfo = normalizeGeneralInfoMap(response.data);
       setInfo(generalInfo);
+      setSavedInfo(generalInfo);
 
       return generalInfo;
     } catch (error) {
@@ -213,6 +216,7 @@ export function useGeneralInfo() {
        * làm source of truth.
        */
       setInfo(response.data);
+      setSavedInfo(response.data);
 
       setEditInfo({
         ...response.data,
@@ -232,8 +236,13 @@ export function useGeneralInfo() {
     }
   };
 
+  const discardChanges = () => {
+    setInfo(savedInfo);
+  };
+
   return {
     info,
+    savedInfo,
     editInfo,
 
     loading,
@@ -245,6 +254,7 @@ export function useGeneralInfo() {
 
     handleChange,
     handleEditChange,
+    discardChanges,
 
     openFooterModal,
     closeFooterModal,
