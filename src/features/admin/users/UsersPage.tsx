@@ -235,27 +235,47 @@ export default function Users() {
     setSelectedUserIds(checked ? pageIds : []);
   }
 
+  function requestBulkDelete() {
+    if (user.saving) {
+      toast.error('Đang xử lý thao tác khác. Vui lòng đợi hoàn tất.');
+      return;
+    }
+    if (selectedUsers.length === 0) {
+      toast.error('Vui lòng chọn ít nhất một tài khoản trong danh sách hiện tại.');
+      return;
+    }
+    if (selectedUsers.length > 100) {
+      toast.error('Chỉ được thao tác tối đa 100 tài khoản mỗi lần.');
+      return;
+    }
+    if (selectedUsers.some((item) => user.isSecurityActionDisabled(item))) {
+      toast.error(
+        'Không thể xóa tài khoản của bạn, tài khoản hệ thống hoặc quản trị viên hệ thống.'
+      );
+      return;
+    }
+    setBulkDeleteOpen(true);
+  }
+
   async function confirmBulkDelete() {
-    const result = await user.deleteSelectedUsers(
+    const ok = await user.deleteSelectedUsers(
       selectedUsers.map((item) => item.userId),
       user.activeTab === 'deleted'
     );
-    if (result) {
+    setBulkDeleteOpen(false);
+    if (ok) {
       clearSelection();
-      setBulkDeleteOpen(false);
     }
   }
 
   async function confirmBulkAction() {
     if (!bulkAction) return;
 
-    const result = await user.executeBulkAction(validSelectedIds, bulkAction);
-    if (!result) return;
-
-    setSelectedUserIds((current) =>
-      current.filter((id) => visibleUserIds.has(id) && !result.succeededIds.includes(id))
-    );
+    const ok = await user.executeBulkAction(validSelectedIds, bulkAction);
     setBulkAction(null);
+    if (ok) {
+      clearSelection();
+    }
   }
 
   function requestBulkAction(action: UserBulkAction) {
@@ -269,9 +289,14 @@ export default function Users() {
       return;
     }
 
+    if (selectedUsers.length > 100) {
+      toast.error('Chỉ được thao tác tối đa 100 tài khoản mỗi lần.');
+      return;
+    }
+
     if (action !== 'restore' && selectedUsers.some((item) => user.isSecurityActionDisabled(item))) {
       toast.error(
-        'Không thể thực hiện thao tác với tài khoản của bạn hoặc quản trị viên hệ thống.'
+        'Không thể thực hiện thao tác với tài khoản của bạn, tài khoản hệ thống hoặc quản trị viên hệ thống.'
       );
       return;
     }
@@ -305,7 +330,7 @@ export default function Users() {
           onCreate={user.openCreateModal}
           onView={() => user.openDetail(selectedUsers[0])}
           onEdit={() => user.openEditModal(selectedUsers[0])}
-          onDelete={() => setBulkDeleteOpen(true)}
+          onDelete={requestBulkDelete}
           canCreate
           canView={selectedUsers.length === 1 && user.activeTab !== 'deleted'}
           canEdit={selectedUsers.length === 1 && user.activeTab !== 'deleted'}
