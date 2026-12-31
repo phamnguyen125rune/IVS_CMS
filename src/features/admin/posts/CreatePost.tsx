@@ -73,7 +73,7 @@ export default function PostEditor() {
     setActionBusy(true);
     try {
       if (pendingAction === 'delete') {
-        await postService.deletePost(editor.id);
+        await postService.deletePosts([editor.id]);
         toast.success('Đã xóa bài viết.');
         setPendingAction(null);
         editor.navigate('/admin/bai-viet');
@@ -81,13 +81,13 @@ export default function PostEditor() {
       }
 
       if (pendingAction === 'withdraw') {
-        await postService.changeStatus(editor.id, 'DRAFT', actionReason.trim());
+        await postService.changeStatuses([editor.id], 'DRAFT', actionReason.trim());
         toast.success('Đã rút bài viết về Nháp.');
       } else if (pendingAction === 'publish') {
-        await postService.changeStatus(editor.id, 'PUBLISHED');
+        await postService.changeStatuses([editor.id], 'PUBLISHED');
         toast.success('Đã xuất bản bài viết.');
       } else if (pendingAction === 'unpublish') {
-        await postService.changeStatus(editor.id, 'UNPUBLISHED');
+        await postService.changeStatuses([editor.id], 'UNPUBLISHED');
         toast.success('Đã ngừng xuất bản bài viết.');
       }
 

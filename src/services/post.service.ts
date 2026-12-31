@@ -147,21 +147,28 @@ export class PostService {
     });
   }
 
-  deletePost(id: number): Promise<void> {
-    return apiFetch<void>(`/api/v1/posts/${id}`, { method: 'DELETE' });
-  }
-
-  changeStatus(id: number, status: PostStatus, withdrawReason?: string): Promise<void> {
-    return apiFetch<void>(`/api/v1/posts/${id}/status`, {
-      method: 'PUT',
-      body: JSON.stringify({ status, ...(withdrawReason !== undefined ? { withdrawReason } : {}) }),
+  deletePosts(ids: number[]): Promise<void> {
+    return apiFetch<void>('/api/v1/posts', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids }),
     });
   }
 
-  reviewPost(postId: number, payload: ReqPostReviewDTO): Promise<PostReviewRecord> {
-    return apiFetch<PostReviewRecord>(`/api/v1/posts/${postId}/reviews`, {
+  changeStatuses(ids: number[], status: PostStatus, withdrawReason?: string): Promise<void> {
+    return apiFetch<void>('/api/v1/posts/status', {
+      method: 'PUT',
+      body: JSON.stringify({
+        ids,
+        status,
+        ...(withdrawReason !== undefined ? { withdrawReason } : {}),
+      }),
+    });
+  }
+
+  reviewPosts(ids: number[], payload: ReqPostReviewDTO): Promise<PostReviewRecord[]> {
+    return apiFetch<PostReviewRecord[]>('/api/v1/posts/reviews', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ids, ...payload }),
     });
   }
 

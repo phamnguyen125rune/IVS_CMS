@@ -4,8 +4,6 @@ import type { PostReviewAction, ResPostReviewDTO } from '@/types/post.type';
 export type ReviewTab = Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
 export type OpenModal = 'preview' | 'reject' | null;
 
-export const BULK_REVIEW_CONCURRENCY = 10;
-
 export const REVIEW_TABS: Array<{ key: ReviewTab; label: string }> = [
   { key: 'PENDING', label: 'Chờ duyệt' },
   { key: 'APPROVED', label: 'Đã duyệt' },

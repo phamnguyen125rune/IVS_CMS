@@ -46,8 +46,6 @@ import { POST_STATUS_CONFIG } from '../posts/post.constants';
 type ReviewFilterStatus = 'ALL' | Extract<PostReviewAction, 'PENDING' | 'APPROVED' | 'REJECTED'>;
 type OpenModal = 'preview' | 'reject' | null;
 
-const BULK_REVIEW_CONCURRENCY = 10;
-
 const REVIEW_STATUS_OPTIONS: Array<{ value: ReviewFilterStatus; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
   { value: 'PENDING', label: 'Chờ duyệt' },
@@ -233,39 +231,10 @@ export default function PostApproval() {
 
     setBusy(true);
     try {
-      const results: PromiseSettledResult<number>[] = [];
-      for (let offset = 0; offset < uniqueIds.length; offset += BULK_REVIEW_CONCURRENCY) {
-        const batch = uniqueIds.slice(offset, offset + BULK_REVIEW_CONCURRENCY);
-        results.push(
-          ...(await Promise.allSettled(
-            batch.map(async (id) => {
-              await postService.reviewPost(id, payload);
-              return id;
-            })
-          ))
-        );
-      }
-
-      const succeededIds = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      );
-      const failed = results.length - succeededIds.length;
-
-      if (succeededIds.length > 0) {
-        await fetchPosts();
-      }
-
-      if (failed === 0) {
-        toast.success(`Đã ${successLabel} ${succeededIds.length} bài viết.`);
-      } else if (succeededIds.length === 0) {
-        toast.error(`Không thể ${failLabel} ${failed} bài viết đã chọn. Vui lòng thử lại.`);
-      } else {
-        toast.error(
-          `Đã ${successLabel} ${succeededIds.length} bài viết; ${failed} bài viết thất bại. Vui lòng kiểm tra và thử lại.`
-        );
-      }
-
-      return succeededIds;
+      await postService.reviewPosts(uniqueIds, payload);
+      await fetchPosts();
+      toast.success(`Đã ${successLabel} ${uniqueIds.length} bài viết.`);
+      return uniqueIds;
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : `Không thể ${failLabel} bài viết.`);
       return null;
