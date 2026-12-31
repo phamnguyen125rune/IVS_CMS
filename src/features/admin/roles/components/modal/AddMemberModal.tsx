@@ -12,6 +12,7 @@ import { RolePermissions, RoleUser2 } from '@/types';
 interface AddMemberModalProps {
   open: boolean;
   role: RolePermissions;
+  roles: RolePermissions[];
 
   members: RoleUser2[];
   availableMembers: RoleUser2[];
@@ -36,6 +37,7 @@ interface AddMemberModalProps {
 export default function AddMemberModal({
   open,
   role,
+  roles,
   members,
   availableMembers,
   selectedNewMembers,
@@ -180,9 +182,13 @@ export default function AddMemberModal({
                         {user.employeeCode || '-'}
                       </span>
                     </div>
+
                     <div className="mt-0.5 truncate text-xs text-text-secondary">{user.email}</div>
+
                     <div className="mt-0.5 text-xs text-text-muted">
-                      Đang thuộc nhóm: #{user.roleId}
+                      Đang thuộc nhóm:{' '}
+                      {roles.find((item) => item.roleId === user.roleId)?.roleName ??
+                        'Không xác định'}
                     </div>
                   </button>
                 ))}
@@ -234,6 +240,7 @@ export default function AddMemberModal({
                                 {user.employeeCode || '-'}
                               </span>
                             </div>
+
                             <div className="mt-0.5 truncate text-xs text-text-secondary">
                               {user.email}
                             </div>

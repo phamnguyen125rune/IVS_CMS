@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui';
 import { UserService } from '@/services/user.service';
 
 import { RolePermissions, RoleUser2 } from '@/types';
+import { isCustomerRoleName } from '@/features/admin/users/utils/user.utils';
 
 import { useRole } from './useRole';
 
@@ -67,6 +68,11 @@ export function useRoleManagement() {
   const [searchingMembers, setSearchingMembers] = useState(false);
 
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
+
+  const filterCustomerAccounts = (users: RoleUser2[]) =>
+    users.filter(
+      (user) => !isCustomerRoleName(roles.find((role) => role.roleId === user.roleId)?.roleName)
+    );
 
   // =========================================================
   // ROLE FORM MODAL
@@ -353,7 +359,9 @@ export function useRoleManagement() {
       const data = await searchUsersNotInRole(selectedRole.roleId, '');
 
       setAvailableMembers(
-        data.filter((user) => !members.some((member) => member.userId === user.userId))
+        filterCustomerAccounts(data).filter(
+          (user) => !members.some((member) => member.userId === user.userId)
+        )
       );
     } catch (err) {
       console.error('Failed to load available members:', err);
@@ -396,7 +404,7 @@ export function useRoleManagement() {
       const data = await searchUsersNotInRole(selectedRole.roleId, memberSearchKeyword.trim());
 
       setAvailableMembers(
-        data.filter(
+        filterCustomerAccounts(data).filter(
           (user) =>
             // Không hiển thị nhân sự đã có trong nhóm
             !members.some((member) => member.userId === user.userId) &&
