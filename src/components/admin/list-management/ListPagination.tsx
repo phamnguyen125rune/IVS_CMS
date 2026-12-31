@@ -1,11 +1,12 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, CornerDownRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 
-export const LIST_PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000] as const;
+export const LIST_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+export const LIST_MAX_PAGE_SIZE = 100;
 
 export interface ListPaginationProps {
   totalItems: number;
@@ -26,24 +27,31 @@ export function ListPagination({
   onPageSizeChange,
   pageSizeOptions = LIST_PAGE_SIZE_OPTIONS,
 }: ListPaginationProps) {
-  const [pageInput, setPageInput] = useState(String(page));
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(safeTotalPages, Math.max(1, page));
+  const safePageSize = Math.max(1, pageSize);
+  const maxOption = pageSizeOptions.reduce(
+    (max, current) => Math.max(max, current),
+    LIST_MAX_PAGE_SIZE
+  );
+  const [pageInput, setPageInput] = useState(String(safePage));
   const pageInputId = useId();
 
   useEffect(() => {
-    setPageInput(String(page));
-  }, [page]);
+    setPageInput(String(safePage));
+  }, [safePage]);
 
-  const firstItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
-  const lastItem = Math.min(page * pageSize, totalItems);
+  const firstItem = totalItems === 0 ? 0 : (safePage - 1) * safePageSize + 1;
+  const lastItem = Math.min(safePage * safePageSize, totalItems);
 
   const goToPage = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const requestedPage = Number(pageInput);
     if (!Number.isInteger(requestedPage)) {
-      setPageInput(String(page));
+      setPageInput(String(safePage));
       return;
     }
-    onPageChange(Math.min(totalPages, Math.max(1, requestedPage)));
+    onPageChange(Math.min(safeTotalPages, Math.max(1, requestedPage)));
   };
 
   return (
@@ -52,9 +60,13 @@ export function ListPagination({
         <span className="shrink-0">Số dòng / trang</span>
         <Select
           aria-label="Số dòng trên mỗi trang"
-          value={pageSize}
+          value={safePageSize}
           options={pageSizeOptions.map((size) => ({ value: size, label: String(size) }))}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          onChange={(event) => {
+            const nextSize = Number(event.target.value);
+            if (!Number.isFinite(nextSize)) return;
+            onPageSizeChange(Math.min(maxOption, Math.max(1, Math.trunc(nextSize))));
+          }}
           className="h-9 w-auto min-w-20 py-1"
         />
       </label>
@@ -72,7 +84,7 @@ export function ListPagination({
             id={pageInputId}
             type="number"
             min={1}
-            max={totalPages}
+            max={safeTotalPages}
             value={pageInput}
             onChange={(event) => setPageInput(event.target.value)}
             className="h-9 w-20 rounded-lg border border-border bg-surface px-2 text-center text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -89,8 +101,8 @@ export function ListPagination({
             variant="outline"
             size="compact-sm"
             aria-label="Trang trước"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
+            disabled={safePage <= 1}
+            onClick={() => onPageChange(safePage - 1)}
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Trước
@@ -100,8 +112,8 @@ export function ListPagination({
             variant="outline"
             size="compact-sm"
             aria-label="Trang sau"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
+            disabled={safePage >= safeTotalPages}
+            onClick={() => onPageChange(safePage + 1)}
           >
             Sau
             <ChevronRight className="h-3.5 w-3.5" />

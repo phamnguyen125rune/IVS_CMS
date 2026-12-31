@@ -66,9 +66,12 @@ interface AppearanceStyle extends CSSProperties {
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
+const CLIENT_THEME_STORAGE_KEY = 'client_theme';
+const ADMIN_THEME_STORAGE_KEY = 'theme';
 const THEME_TRANSITION_CLASS = 'theme-transitioning';
 const THEME_WIPE_CLASS = 'theme-wipe-transition';
 const THEME_TRANSITION_DURATION_MS = 380;
+const CLIENT_APPEARANCE_RELOAD_DELAY_MS = 1200;
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (callback: () => void) => {
@@ -110,14 +113,61 @@ export function ThemeProvider({
 
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem('theme');
+      if (scope === 'client') {
+        const savedClientTheme = sessionStorage.getItem(CLIENT_THEME_STORAGE_KEY);
+        if (savedClientTheme === 'light' || savedClientTheme === 'dark') {
+          setLoadingThemeMode(savedClientTheme);
+          setAppearance((prev) =>
+            prev.themeMode === savedClientTheme ? prev : { ...prev, themeMode: savedClientTheme }
+          );
+        }
+        return;
+      }
+
+      const savedTheme = localStorage.getItem(ADMIN_THEME_STORAGE_KEY);
       if (savedTheme === 'light' || savedTheme === 'dark') {
         setLoadingThemeMode(savedTheme);
       }
     } catch (error) {
       console.error('Không thể tải tùy chọn theme từ trình duyệt:', error);
     }
-  }, []);
+  }, [scope]);
+
+  useEffect(() => {
+    if (scope !== 'client' || typeof EventSource === 'undefined') {
+      return;
+    }
+
+    let reloadTimer: number | null = null;
+    const eventSource = new EventSource('/api/appearance/client/events');
+
+    const handleAppearanceUpdated = (event: MessageEvent<string>) => {
+      if (reloadTimer !== null) return;
+      let message = 'Giao diện vừa được cập nhật. Đang tải lại trang...';
+      try {
+        const payload = JSON.parse(event.data) as { message?: string };
+        if (payload?.message) {
+          message = `${payload.message}`;
+        }
+      } catch {
+        // Ignore malformed SSE payload and still reload with default notice
+      }
+      toast.info(message);
+      reloadTimer = window.setTimeout(() => {
+        window.location.reload();
+      }, CLIENT_APPEARANCE_RELOAD_DELAY_MS);
+    };
+
+    eventSource.addEventListener('appearance_updated', handleAppearanceUpdated);
+
+    return () => {
+      if (reloadTimer !== null) {
+        window.clearTimeout(reloadTimer);
+      }
+      eventSource.removeEventListener('appearance_updated', handleAppearanceUpdated);
+      eventSource.close();
+    };
+  }, [scope, toast]);
 
   useEffect(() => {
     let active = true;
@@ -210,10 +260,10 @@ export function ThemeProvider({
 
     if (scope === 'client') {
       try {
-        localStorage.setItem('theme', next.themeMode);
+        sessionStorage.setItem(CLIENT_THEME_STORAGE_KEY, next.themeMode);
       } catch (error) {
-        console.error('Không thể lưu theme trên trình duyệt:', error);
-        toast.error('Không thể lưu lựa chọn theme trên trình duyệt.');
+        console.error('Không thể lưu theme theo phiên trên trình duyệt:', error);
+        toast.error('Không thể lưu lựa chọn theme cho phiên hiện tại.');
       }
       return;
     }
@@ -222,7 +272,7 @@ export function ThemeProvider({
       .saveAdminAppearance(next)
       .then(() => {
         try {
-          localStorage.setItem('theme', next.themeMode);
+          localStorage.setItem(ADMIN_THEME_STORAGE_KEY, next.themeMode);
         } catch (error) {
           console.error('Không thể lưu theme Admin vào trình duyệt:', error);
         }

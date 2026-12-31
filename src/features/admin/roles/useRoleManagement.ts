@@ -44,13 +44,13 @@ export function useRoleManagement() {
 
   const [members, setMembers] = useState<RoleUser2[]>([]);
 
-  const [hasChanged, setHasChanged] = useState(false);
-
   // Nhân sự mới đã xác nhận trong modal nhưng chưa lưu Backend
   const [addedMembers, setAddedMembers] = useState<RoleUser2[]>([]);
 
-  // Nhân sự đã bỏ khỏi nhóm nhưng chưa lưu Backend
+  // Nhân sự đã đánh dấu bỏ khỏi nhóm nhưng chưa lưu Backend
   const [removedUserIds, setRemovedUserIds] = useState<number[]>([]);
+
+  const hasChanged = addedMembers.length > 0 || removedUserIds.length > 0;
 
   // =========================================================
   // ADD MEMBER MODAL
@@ -96,7 +96,6 @@ export function useRoleManagement() {
     setMembers([]);
     setAddedMembers([]);
     setRemovedUserIds([]);
-    setHasChanged(false);
 
     setIsAddMemberModalOpen(false);
     setAvailableMembers([]);
@@ -114,6 +113,24 @@ export function useRoleManagement() {
       toast.error('Không thể tải danh sách thành viên.');
     }
   };
+
+  // Tự động chọn nhóm đầu tiên khi mới vào trang (giống màn hình Phân quyền)
+  useEffect(() => {
+    if (roles.length === 0) {
+      return;
+    }
+
+    if (selectedRole) {
+      const updated = roles.find((item) => item.roleId === selectedRole.roleId);
+      if (updated && updated !== selectedRole) {
+        setSelectedRole(updated);
+      }
+      return;
+    }
+
+    void handleSelectRole(roles[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roles]);
 
   // =========================================================
   // CURRENT USER
@@ -141,23 +158,74 @@ export function useRoleManagement() {
   }, [currentUserId]);
 
   // =========================================================
-  // MEMBER - REMOVE
+  // MEMBER - REMOVE (ĐÁNH DẤU CHỜ BỎ, CHƯA XÓA NGAY)
   // =========================================================
 
-  const handleRemoveMember = (userId: number) => {
-    const isNewMember = addedMembers.some((user) => user.userId === userId);
-
-    setMembers((prev) => prev.filter((user) => user.userId !== userId));
-
-    if (isNewMember) {
-      // Nhân sự mới chưa lưu: chỉ xóa khỏi danh sách chờ
-      setAddedMembers((prev) => prev.filter((user) => user.userId !== userId));
-    } else {
-      // Nhân sự cũ: ghi nhận để xử lý khi nhấn Lưu thay đổi
-      setRemovedUserIds((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
+  const handleRemoveMembers = (userIds: number[]) => {
+    const uniqueIds = Array.from(new Set(userIds));
+    if (uniqueIds.length === 0) {
+      return;
     }
 
-    setHasChanged(true);
+    let skippedCurrentUser = false;
+    const newIdsToCancel: number[] = [];
+    const existingIdsToMark: number[] = [];
+
+    uniqueIds.forEach((userId) => {
+      if (userId === currentUserId) {
+        skippedCurrentUser = true;
+        return;
+      }
+
+      const isNewMember = addedMembers.some((user) => user.userId === userId);
+      if (isNewMember) {
+        newIdsToCancel.push(userId);
+      } else if (members.some((user) => user.userId === userId)) {
+        existingIdsToMark.push(userId);
+      }
+    });
+
+    if (newIdsToCancel.length > 0) {
+      const cancelSet = new Set(newIdsToCancel);
+      setMembers((prev) => prev.filter((user) => !cancelSet.has(user.userId)));
+      setAddedMembers((prev) => prev.filter((user) => !cancelSet.has(user.userId)));
+    }
+
+    if (existingIdsToMark.length > 0) {
+      setRemovedUserIds((prev) => {
+        const next = new Set(prev);
+        existingIdsToMark.forEach((id) => next.add(id));
+        return Array.from(next);
+      });
+    }
+
+    if (skippedCurrentUser) {
+      toast.warning('Không thể bỏ tài khoản đang đăng nhập khỏi nhóm.');
+    }
+
+    if (existingIdsToMark.length > 0) {
+      toast.info(
+        `Đã đánh dấu bỏ ${existingIdsToMark.length} thành viên. Nhấn Lưu thay đổi để xác nhận.`
+      );
+    } else if (newIdsToCancel.length > 0) {
+      toast.info(`Đã hủy ${newIdsToCancel.length} thành viên chờ thêm.`);
+    }
+  };
+
+  const handleKeepMembers = (userIds: number[]) => {
+    const idSet = new Set(userIds);
+    const unmarkedCount = removedUserIds.filter((id) => idSet.has(id)).length;
+    if (unmarkedCount === 0) {
+      toast.warning('Không có thành viên đang chờ bỏ trong lựa chọn hiện tại.');
+      return;
+    }
+
+    setRemovedUserIds((prev) => prev.filter((id) => !idSet.has(id)));
+    toast.success(`Đã giữ lại ${unmarkedCount} thành viên trong nhóm.`);
+  };
+
+  const handleRemoveMember = (userId: number) => {
+    handleRemoveMembers([userId]);
   };
 
   // =========================================================
@@ -165,11 +233,12 @@ export function useRoleManagement() {
   // =========================================================
 
   const handleSaveMembers = async () => {
-    if (!selectedRole) {
+    if (!selectedRole || saving) {
       return;
     }
 
     if (addedMembers.length === 0 && removedUserIds.length === 0) {
+      toast.warning('Chưa có thay đổi nào để lưu.');
       return;
     }
 
@@ -178,16 +247,16 @@ export function useRoleManagement() {
     // Lấy snapshot dữ liệu tại thời điểm nhấn lưu
     const pendingAddedMembers = [...addedMembers];
     const pendingRemovedUserIds = [...removedUserIds];
+    const pendingRemovedSet = new Set(pendingRemovedUserIds);
 
     try {
       // -----------------------------------------------------
-      // SAVE NEW MEMBERS
+      // SAVE NEW MEMBERS (loại trừ những thành viên đã đánh dấu bỏ)
       // -----------------------------------------------------
 
       if (pendingAddedMembers.length > 0) {
-        // Giữ nguyên cách gọi API của source hiện tại:
-        // Gửi danh sách thành viên đầy đủ của nhóm.
-        await saveRoleMembers(roleId, members);
+        const nextMembers = members.filter((user) => !pendingRemovedSet.has(user.userId));
+        await saveRoleMembers(roleId, nextMembers);
 
         // Chỉ xóa trạng thái chờ sau khi API thành công
         setAddedMembers((prev) =>
@@ -208,16 +277,14 @@ export function useRoleManagement() {
         );
       }
 
-      setHasChanged(false);
-
       toast.success('Đã lưu thay đổi thành viên.');
 
       // -----------------------------------------------------
-      // RELOAD MEMBERS
+      // RELOAD MEMBERS & ROLES COUNT
       // -----------------------------------------------------
 
       try {
-        const updatedMembers = await fetchRoleMembers(roleId);
+        const [updatedMembers] = await Promise.all([fetchRoleMembers(roleId), fetchRoles()]);
 
         setMembers(updatedMembers);
       } catch (reloadError) {
@@ -229,9 +296,6 @@ export function useRoleManagement() {
       console.error('Lỗi khi lưu thay đổi thành viên:', error);
 
       toast.error(error instanceof Error ? error.message : 'Không thể lưu thay đổi thành viên.');
-
-      // Giữ lại những thay đổi chưa được lưu thành công
-      setHasChanged(true);
     }
   };
 
@@ -240,7 +304,7 @@ export function useRoleManagement() {
   // =========================================================
 
   const handleReset = async () => {
-    if (!selectedRole) {
+    if (!selectedRole || saving) {
       return;
     }
 
@@ -251,8 +315,6 @@ export function useRoleManagement() {
 
       setAddedMembers([]);
       setRemovedUserIds([]);
-
-      setHasChanged(false);
 
       // Xóa trạng thái modal nếu đang mở
       setIsAddMemberModalOpen(false);
@@ -441,8 +503,6 @@ export function useRoleManagement() {
       return [...prev, ...newMembers.filter((user) => !existingIds.has(user.userId))];
     });
 
-    setHasChanged(true);
-
     // Đóng modal
     setIsAddMemberModalOpen(false);
 
@@ -534,8 +594,6 @@ export function useRoleManagement() {
         setAddedMembers([]);
         setRemovedUserIds([]);
 
-        setHasChanged(false);
-
         setIsAddMemberModalOpen(false);
         setAvailableMembers([]);
         setSelectedNewMembers([]);
@@ -572,6 +630,8 @@ export function useRoleManagement() {
     // Selected role
     selectedRole,
     members,
+    addedMembers,
+    removedUserIds,
     hasChanged,
 
     // Add member
@@ -596,6 +656,8 @@ export function useRoleManagement() {
 
     // Member
     handleRemoveMember,
+    handleRemoveMembers,
+    handleKeepMembers,
     handleSaveMembers,
     handleReset,
 
